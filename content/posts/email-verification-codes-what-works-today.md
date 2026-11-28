@@ -84,7 +84,7 @@ const r = store.verify({ email: s.email, origin: req.headers.origin, code: form.
 
 Be clear about what this stops. It stops a page on another site from posting the code to your form from the user's browser, because the browser sets `Origin` and the page cannot change it. It does not stop a phishing site that asks the user to type the code and then submits it from its own server, because a server can send any `Origin` header it likes. The `OTP-Token` draft says the same about origin-bound codes in general: "This doesn't prevent phishing as users can still be tricked into typing the code manually".
 
-The demo server applies the same `Origin` check to every form post, creates sessions only when it renders the form, validates the email on the server, and has a per-IP request budget, so a cross-site form cannot make it send mail. The tests cover expiry at 10 minutes, the lock after 5 wrong attempts, the right digits from the wrong origin, the cooldown, the per-IP limit and the cross-site post. The input on the code page uses the attributes that browsers already understand:
+The demo server applies the same `Origin` check to every form post, creates sessions only when it renders the form, validates the email on the server, and has request budgets per client (an IPv4 address or an IPv6 /64), so a cross-site form cannot make it send mail and one client cannot crowd out the others. The tests cover expiry at 10 minutes, the lock after 5 wrong attempts, the right digits from the wrong origin, the cooldown, the per-IP limit and the cross-site post. The input on the code page uses the attributes that browsers already understand:
 
 ```html
 <input
