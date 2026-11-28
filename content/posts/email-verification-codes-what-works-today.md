@@ -23,12 +23,12 @@ tags:
 
 We sent the proposed `OTP-Token` email header through SMTPfast and Resend, read the raw messages on the receiving side, and then forged the header. In those messages the value arrived unchanged, and DKIM still passed after we changed it, because no DKIM signature on them covered the header. We also ran Chrome's Email Verification API end to end in Chrome 159: it verified an address without sending an email, but only after a browser prompt was accepted. While doing that, we found that the example verification code in Chrome's verifier guide never checks the token's key binding, so it accepts a token that was minted for another site.
 
-This post started from Resend's guide, [The Future of Email Verification](https://resend.com/blog/the-future-of-email-verification) (24 November 2026), which explains three things Google is working on: Gmail's "Copy code" button, the Email Verification API, and the `OTP-Token` header. It is a good overview. Here we test the parts we could test, say which part we could not, and build a sign-up flow around the emailed code that every user still needs.
+This post started from Resend's guide, [The Future of Email Verification](https://resend.com/blog/the-future-of-email-verification) (24 November 2026), which explains three things Google is working on: Gmail's "Copy code" button, the Email Verification API, and the `OTP-Token` header. It is a good overview. Here we test the parts we could test, say which part we could not, and build a sign-up flow around the emailed code, which has to stay available to every user.
 
 ## TL;DR
 
 - **Works today:** a plain emailed code with a short expiry, a few attempts, single use and rate limits, checked against your own origin. Put the code alone on its own line, and add `autocomplete="one-time-code"` to the input.
-- **`OTP-Token` header** ([draft-goto-otp-token-01](https://datatracker.ietf.org/doc/draft-goto-otp-token/), an individual Internet-Draft): Resend's guide says no email client reads it yet. In our 9 delivered test messages, the value arrived unchanged, but no DKIM signature included the header, so a forged value still passed DKIM. A message with two copies of the header, which the draft's parser rejects, was delivered by one provider.
+- **`OTP-Token` header** ([draft-goto-otp-token-01](https://datatracker.ietf.org/doc/draft-goto-otp-token/), an individual Internet-Draft): Resend's guide says no email client reads it yet. We made 10 sends and 9 were delivered. In the 7 delivered messages that carried the header, the value arrived unchanged (Resend folded two long ones, which the draft allows for), but no DKIM signature included the header, so a forged value still passed DKIM. A message with two copies of the header, which the draft's parser rejects, was delivered by one provider.
 - **Email Verification API:** an origin trial in Chrome 150 to 160. In Chrome 159 it worked with our own verifier and the mock issuer from Chrome's docs. No token was sent until the browser prompt was accepted.
 - **Chrome's verifier snippet:** it passes `{ kb: { expectedNonce, expectedAudience } }` to `@sd-jwt/core`, whose `verify()` ignores that option in the two versions we tested and skips the key binding check. In a replay harness, a token Chrome minted for our site was accepted by the snippet with another session's nonce and another site's audience. Our verifier rejected it.
 - **WebOTP:** `transport: ["email"]` is rejected with a `TypeError` in Chrome 159. Only SMS exists.
@@ -41,7 +41,7 @@ This post started from Resend's guide, [The Future of Email Verification](https:
 - For the browser part: Playwright, Xvfb, and a Chromium build between 150 and 160
 - Basic knowledge of [DKIM and DMARC](/posts/dmarcbis-what-changed-new-dmarc)
 
-Everything below comes from one repo. The 67 tests run offline in CI; the sends and the browser runs are scripts whose output is saved in `results/`, each file stamped with the commit that produced it.
+Everything below comes from one repo. The 68 tests run offline in CI; the sends and the browser runs are scripts whose output is saved in `results/`, and each JSON report is stamped with the commit that produced it.
 
 ```github
 The-DevOps-Daily/email-otp-lab
@@ -176,9 +176,10 @@ Tracking was off for the SMTPfast sends. Our Resend domain has open tracking tur
 }
 ```
 
-`identical=true` means the value matched byte for byte after unfolding and trimming whitespace; the script also records whether a field was folded in transit, and none was. For the control message, it only means that no field was added. What this shows:
+`identical=true` means the value matched byte for byte after unfolding and trimming whitespace. For the control messages, it only means that no field was added. What this shows:
 
-- **The value survived.** All seven messages that carried the header arrived with the value unchanged, including the long line and the `token` parameter. No hop added a header to either control message.
+- **The value survived.** All seven messages that carried the header arrived with the value unchanged after unfolding, including the long line and the `token` parameter. No hop added a header to either control message.
+- **Resend folded long lines.** The two Resend headers over 78 characters (v2 and v3) arrived folded after the `;`, for example `Otp-Token: "075576";` followed by a continuation line ` origin="https://a-long-subdomain-..."`. SMTPfast sent the same lines unfolded. Both are valid mail; it is why section 3.2 of the draft unfolds the field before parsing it as a Structured Field. A reader that skips that step would reject the folded copies.
 - **The name did not survive exactly.** Resend delivered it as `Otp-Token` in all three messages. Our parser matches names without regard to case; a reader that matched only the exact string `OTP-Token` would miss them.
 - **Two fields: one delivered, one missing.** SMTPfast delivered both `OTP-Token` and `otp-token`, and the draft's parser rejects such a message at step 1. Resend accepted the same request with HTTP 200, but the message had not arrived 10 minutes later. Our key can only send, so we cannot see why. Either way, a sender should refuse to add the header twice.
 
@@ -210,7 +211,7 @@ A DKIM signature only protects the headers listed in its `h=` tag. The received 
 
 All seven forged headers still passed DKIM, and all nine Subject edits failed it. If you want to see why only the listed headers count, the [email authentication lab](/games/email-auth-lab) shows DKIM and DMARC verdicts for mail sent directly and through forwarders.
 
-This does not break anything today, because no client reads the header. It matters for whoever builds the first reader: a DKIM pass on the message is not proof that the `OTP-Token` value came from the signer. The draft lists this as open. Its Security Considerations section opens with "TODO. Probably something about DKIM?", and its third open question asks whether to "only accept origin bindings that can be authenticated via DKIM/DMARC". The repo's `test/dkim-coverage.test.js` signs a message twice with a local key, once with `otp-token` in `h=` and once without, and shows that only the first one fails DKIM when the header is forged. We did not test signing messages ourselves before handing them to either provider.
+This does not break anything today, because, per Resend's guide, no client reads the header yet. It matters for whoever builds the first reader: a DKIM pass on the message is not proof that the `OTP-Token` value came from the signer. The draft lists this as open. Its Security Considerations section opens with "TODO. Probably something about DKIM?", and its third open question asks whether to "only accept origin bindings that can be authenticated via DKIM/DMARC". The repo's `test/dkim-coverage.test.js` signs a message twice with a local key, once with `otp-token` in `h=` and once without, and shows that only the first one fails DKIM when the header is forged. We did not test signing messages ourselves before handing them to either provider.
 
 ## Part 3: Chrome's Email Verification API, end to end
 
@@ -329,7 +330,7 @@ Resend's guide guesses that email may join SMS as a WebOTP transport, so that a 
 }
 ```
 
-We aborted the `sms` request after 3 seconds without receiving a credential; no phone was linked. The `email` request was rejected immediately (0 ms), because `email` is not a transport the API knows. So in Chrome 159, WebOTP cannot read an emailed code, and the browser path that skips typing a code is the Email Verification API, which does not use a code at all.
+We aborted the `sms` request after 3 seconds without receiving a credential; no phone was linked. The `email` request was rejected immediately (0 ms), because `email` is not a transport the API knows. So in Chrome 159, WebOTP cannot read an emailed code. Of the pieces we tested, the browser path that skips typing a code is the Email Verification API, which does not use a code at all.
 
 ## What we could not test, and why
 
@@ -338,7 +339,7 @@ We aborted the `sms` request after 3 seconds without receiving a credential; no 
 - **Mail clients** such as Apple Mail and Outlook, and anything they show for these messages.
 - **Why the Resend duplicate-header message did not arrive.** Our Resend key can only send.
 - **Gmail as the Email Verification issuer, and Google Chrome stable.** We used the docs' mock issuer and Chrome for Testing 159. Gmail needs a signed-in Google account.
-- **Our own origin trial token.** Our verifier ran with a command-line flag on localhost. The docs demo covered the origin trial path.
+- **Our own origin trial token.** Our verifier ran with a command-line flag on localhost. The docs demo ran without a flag on a page that carries an origin trial meta tag; we did not record the trial's activation status directly.
 - **Android and Safari.** Not run.
 
 ## What to ship this week
