@@ -41,7 +41,7 @@ This post started from Resend's guide, [The Future of Email Verification](https:
 - For the browser part: Playwright, Xvfb, and a Chromium build between 150 and 160
 - Basic knowledge of [DKIM and DMARC](/posts/dmarcbis-what-changed-new-dmarc)
 
-Everything below comes from one repo. The 68 tests run offline in CI; the sends and the browser runs are scripts whose output is saved in `results/`, and each JSON report is stamped with the commit that produced it.
+Everything below comes from one repo. The 69 tests run offline in CI; the sends and the browser runs are scripts whose output is saved in `results/`, and each JSON report is stamped with the commit that produced it.
 
 ```github
 The-DevOps-Daily/email-otp-lab
