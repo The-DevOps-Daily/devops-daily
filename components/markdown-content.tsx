@@ -1,4 +1,4 @@
-import { parseMarkdown } from '@/lib/markdown';
+import { parseMarkdown, type LinkRel } from '@/lib/markdown';
 import { MarkdownHtml } from '@/components/markdown-html';
 import { CodeBlockWrapper } from '@/components/code-block-wrapper';
 import { ChartBlockWrapper } from '@/components/post-chart-blocks';
@@ -10,11 +10,11 @@ import { HeadingWrapper } from '@/components/heading-with-anchor';
 interface MarkdownContentProps {
   content: string;
   className?: string;
-  /** A post a sponsor paid for: its outside links get rel="sponsored". */
-  sponsored?: boolean;
+  /** How outside links get rel="sponsored", see LinkRel. */
+  links?: LinkRel;
 }
 
-export function MarkdownContent({ content, className, sponsored = false }: MarkdownContentProps) {
+export function MarkdownContent({ content, className, links = 'default' }: MarkdownContentProps) {
   return (
     <HeadingWrapper>
       <CodeBlockWrapper>
@@ -23,7 +23,7 @@ export function MarkdownContent({ content, className, sponsored = false }: Markd
             <TabsBlockWrapper>
               <DiagramBlockWrapper>
                 <GithubEmbedWrapper>
-                  <MarkdownHtml html={parseMarkdown(content, sponsored)} className={className} />
+                  <MarkdownHtml html={parseMarkdown(content, links)} className={className} />
                 </GithubEmbedWrapper>
               </DiagramBlockWrapper>
             </TabsBlockWrapper>

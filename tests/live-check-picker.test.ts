@@ -62,4 +62,19 @@ describe('live check page picker', () => {
     );
     expect(page.needsDisclosure).toBe(true);
   });
+
+  it('does not expect the disclosure on an unpaid post with disclosure: false', () => {
+    const [page] = sponsoredPostPages(
+      [
+        {
+          slug: 'unpaid',
+          sponsorCampaign: 'plakar',
+          disclosure: false,
+          content: 'Try [it](https://go.devops-daily.com/plakar?p=post)',
+        },
+      ],
+      new Date('2026-11-11T00:00:00Z')
+    );
+    expect(page.needsDisclosure).toBe(false);
+  });
 });
