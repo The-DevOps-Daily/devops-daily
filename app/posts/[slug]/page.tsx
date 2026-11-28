@@ -22,7 +22,7 @@ import { truncateMetaDescription } from '@/lib/meta-description';
 import { detailPageMetadata } from '@/lib/metadata-utils';
 
 import type { Metadata } from 'next';
-import { hasAffiliateLinks as postHasAffiliateLinks } from '@/lib/affiliate-links';
+import { showsAffiliateDisclosure } from '@/lib/affiliate-links';
 
 // Disable dynamic params for static export
 export const dynamicParams = false;
@@ -77,7 +77,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
 
   const relatedPosts = await getRelatedPosts(post.slug, post.category?.slug || '', 6);
 
-  const hasAffiliateLinks = postHasAffiliateLinks(post.content);
+  const hasAffiliateLinks = showsAffiliateDisclosure(post);
 
   // Split related posts for main section and sidebar
   const mainRelatedPosts = relatedPosts.slice(0, 3);
@@ -154,7 +154,13 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
               )}
               <PostContent
                 content={post.content}
-                sponsored={!!post.sponsorCampaign && post.sponsorCampaign !== 'house'}
+                links={
+                  post.disclosure === false
+                    ? 'unpaid'
+                    : post.sponsorCampaign && post.sponsorCampaign !== 'house'
+                      ? 'sponsored'
+                      : 'default'
+                }
               />
 
               <NewsletterNudge

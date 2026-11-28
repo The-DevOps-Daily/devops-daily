@@ -28,6 +28,12 @@ export type Post = {
   /** Campaign id on go.devops-daily.com for a post written for a sponsor. Counts views in the sponsor report. */
   sponsorCampaign?: string;
   /**
+   * false for a post nobody paid for that still uses go links or a
+   * sponsorCampaign to count views and clicks: no affiliate disclosure banner
+   * and no rel="sponsored" on its links.
+   */
+  disclosure?: boolean;
+  /**
    * Keep the page online but out of search indexes and the sitemap. Used for
    * short posts that no search engine showed in 90 days, so they stop
    * counting against the site's quality while links to them still work.

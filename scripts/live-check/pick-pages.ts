@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hasAffiliateLinks } from '../../lib/affiliate-links';
+import { showsAffiliateDisclosure } from '../../lib/affiliate-links';
 import { parseFrontMatter } from '../../lib/front-matter';
 
 const SITE_ORIGIN = 'https://devops-daily.com';
@@ -26,6 +26,7 @@ export type LiveCheckPages = {
 
 type PostFrontMatter = {
   content?: string;
+  disclosure?: boolean;
   draft?: boolean;
   published?: boolean;
   publishedAt?: string;
@@ -96,7 +97,7 @@ export function sponsoredPostPages(
       url: `${SITE_ORIGIN}/posts/${post.slug}`,
       kind: 'sponsored' as const,
       sponsor: post.sponsorCampaign,
-      needsDisclosure: hasAffiliateLinks(post.content ?? ''),
+      needsDisclosure: showsAffiliateDisclosure(post),
     }));
 }
 

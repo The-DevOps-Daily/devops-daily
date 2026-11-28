@@ -402,37 +402,53 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
       if (/\bhljs\b/.test(next.class ?? '')) next.tabindex = '0';
       return { tagName, attribs: next };
     },
-    a: (tagName, attribs) => linkWithRel(tagName, attribs, false),
+    a: (tagName, attribs) => linkWithRel(tagName, attribs, 'default'),
   },
 };
 
 const PAID_LINK = new RegExp(AFFILIATE_LINK_PATTERNS.join('|'));
 const OWN_LINK = /^https?:\/\/((?!go\.)[a-z0-9-]+\.)?devops-daily\.com(\/|$)|^https?:\/\/github\.com\/The-DevOps-Daily(\/|$)/i;
 
-// Google asks for rel="sponsored" on paid and referral links. In a post a
-// sponsor paid for, every outside link gets it.
-function linkWithRel(tagName: string, attribs: sanitizeHtml.Attributes, sponsoredPost: boolean) {
+/**
+ * How a page's outside links are marked. 'default': referral and go links get
+ * rel="sponsored". 'sponsored': a post a sponsor paid for, every outside link
+ * gets it. 'unpaid': a post nobody paid for that still uses go links to count
+ * clicks, so no link gets it.
+ */
+export type LinkRel = 'default' | 'sponsored' | 'unpaid';
+
+// Google asks for rel="sponsored" on paid and referral links.
+function linkWithRel(tagName: string, attribs: sanitizeHtml.Attributes, links: LinkRel) {
   const href = attribs.href ?? '';
   if (!/^https?:\/\//i.test(href) || attribs.rel) return { tagName, attribs };
-  const paid = PAID_LINK.test(href) || (sponsoredPost && !OWN_LINK.test(href));
+  const paid =
+    links === 'sponsored' ? !OWN_LINK.test(href) : links === 'default' && PAID_LINK.test(href);
   return { tagName, attribs: { ...attribs, rel: paid ? 'sponsored noopener noreferrer' : 'noopener noreferrer' } };
 }
 
-const SPONSORED_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
-  ...SANITIZE_OPTIONS,
-  transformTags: {
-    ...SANITIZE_OPTIONS.transformTags,
-    a: (tagName, attribs) => linkWithRel(tagName, attribs, true),
-  },
-};
-
-export function sanitizeRenderedHtml(html: string, sponsoredPost = false): string {
-  return sanitizeHtml(html, sponsoredPost ? SPONSORED_SANITIZE_OPTIONS : SANITIZE_OPTIONS);
+function optionsWithLinks(links: LinkRel): sanitizeHtml.IOptions {
+  return {
+    ...SANITIZE_OPTIONS,
+    transformTags: {
+      ...SANITIZE_OPTIONS.transformTags,
+      a: (tagName, attribs) => linkWithRel(tagName, attribs, links),
+    },
+  };
 }
 
-export function parseMarkdown(content: string, sponsoredPost = false): string {
+const SANITIZE_OPTIONS_BY_LINKS: Record<LinkRel, sanitizeHtml.IOptions> = {
+  default: SANITIZE_OPTIONS,
+  sponsored: optionsWithLinks('sponsored'),
+  unpaid: optionsWithLinks('unpaid'),
+};
+
+export function sanitizeRenderedHtml(html: string, links: LinkRel = 'default'): string {
+  return sanitizeHtml(html, SANITIZE_OPTIONS_BY_LINKS[links]);
+}
+
+export function parseMarkdown(content: string, links: LinkRel = 'default'): string {
   usedHeadingIds.clear();
   reserveHeadingIds(content);
   const result = marked.parse(content);
-  return typeof result === 'string' ? sanitizeRenderedHtml(result, sponsoredPost) : '';
+  return typeof result === 'string' ? sanitizeRenderedHtml(result, links) : '';
 }

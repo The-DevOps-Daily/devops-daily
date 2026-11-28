@@ -125,7 +125,7 @@ describe('parseMarkdown link rel', () => {
   it('marks every outside link in a sponsored post, but not our own links', () => {
     const html = parseMarkdown(
       '[a](https://neon.com/docs) [b](https://devops-daily.com/posts/x) [c](https://github.com/The-DevOps-Daily/repo) [d](/posts/y)',
-      true
+      'sponsored'
     );
     expect(html).toContain('<a href="https://neon.com/docs" rel="sponsored noopener noreferrer"');
     expect(html).toContain('<a href="https://devops-daily.com/posts/x" rel="noopener noreferrer"');
@@ -133,7 +133,13 @@ describe('parseMarkdown link rel', () => {
     expect(html).toContain('<a href="/posts/y">');
   });
 
+  it('marks no link in an unpaid post, not even a go link', () => {
+    const html = parseMarkdown('[a](https://go.devops-daily.com/x?p=post) [b](https://example.com)', 'unpaid');
+    expect(html).toContain('<a href="https://go.devops-daily.com/x?p=post" rel="noopener noreferrer"');
+    expect(html).toContain('<a href="https://example.com" rel="noopener noreferrer"');
+  });
+
   it('keeps a rel the author wrote', () => {
-    expect(parseMarkdown('<a href="https://example.com" rel="nofollow">x</a>', true)).toContain('rel="nofollow"');
+    expect(parseMarkdown('<a href="https://example.com" rel="nofollow">x</a>', 'sponsored')).toContain('rel="nofollow"');
   });
 });

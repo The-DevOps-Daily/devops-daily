@@ -1,10 +1,11 @@
 import { MarkdownContent } from '@/components/markdown-content';
+import type { LinkRel } from '@/lib/markdown';
 
 interface PostContentProps {
   content: string;
-  sponsored?: boolean;
+  links?: LinkRel;
 }
 
-export function PostContent({ content, sponsored }: PostContentProps) {
-  return <MarkdownContent content={content} sponsored={sponsored} />;
+export function PostContent({ content, links }: PostContentProps) {
+  return <MarkdownContent content={content} links={links} />;
 }

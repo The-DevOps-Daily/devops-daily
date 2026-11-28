@@ -15,3 +15,15 @@ export const AFFILIATE_LINK_PATTERNS = [
 export function hasAffiliateLinks(content: string): boolean {
   return AFFILIATE_LINK_PATTERNS.some((pattern) => new RegExp(pattern).test(content));
 }
+
+/**
+ * Whether a post shows the affiliate disclosure banner. A post nobody paid for
+ * can set `disclosure: false` and still link through go.devops-daily.com to
+ * count clicks for a vendor's report.
+ */
+export function showsAffiliateDisclosure(post: {
+  content?: string;
+  disclosure?: boolean;
+}): boolean {
+  return post.disclosure !== false && hasAffiliateLinks(post.content ?? '');
+}
