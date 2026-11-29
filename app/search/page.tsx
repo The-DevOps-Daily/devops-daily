@@ -69,13 +69,16 @@ export default function SearchPage() {
       <Suspense
         fallback={
           <div className="container mx-auto px-4 py-8">
-            <div className="animate-pulse max-w-5xl">
-              <div className="h-14 bg-muted rounded-md w-full mb-6" />
-              <div className="h-9 bg-muted rounded-md w-48 mb-6" />
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-24 bg-muted rounded-lg" />
-                ))}
+            <div className="grid animate-pulse gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+              <div className="hidden h-96 rounded-lg bg-muted lg:block" />
+              <div>
+                <div className="h-14 bg-muted rounded-md w-full mb-6" />
+                <div className="h-9 bg-muted rounded-md w-48 mb-6 lg:hidden" />
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-24 bg-muted rounded-lg" />
+                  ))}
+                </div>
               </div>
             </div>
           </div>

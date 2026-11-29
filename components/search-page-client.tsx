@@ -1,6 +1,15 @@
 'use client';
 
-import { memo, useEffect, useState, useCallback, useMemo, useRef, useDeferredValue } from 'react';
+import {
+  memo,
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  useDeferredValue,
+  useSyncExternalStore,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Fuse from 'fuse.js';
@@ -48,7 +57,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from '@/components/ui/sheet';
-import { useIsMobile } from '@/components/ui/use-mobile';
+import { StickySidebar } from '@/components/sticky-sidebar';
 import {
   type SearchItem,
   type SearchResult,
@@ -80,11 +89,23 @@ const TYPE_ICONS: Record<string, React.ElementType> = {
   challenge: Swords,
 };
 
+// The filter sidebar shows from lg up; below that the filters open in a sheet.
+const LG_QUERY = '(min-width: 1024px)';
+function subscribeLg(onChange: () => void) {
+  const mql = window.matchMedia(LG_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+const getIsLg = () => window.matchMedia(LG_QUERY).matches;
+const getIsLgServer = () => false;
+
+const typeLabel = (type: string) => (TYPE_LABELS as Record<string, string>)[type] || type;
+
 export function SearchPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
-  const isMobile = useIsMobile();
+  const isLg = useSyncExternalStore(subscribeLg, getIsLg, getIsLgServer);
 
   const [searchIndex, setSearchIndex] = useState<SearchItem[]>([]);
   const [fuse, setFuse] = useState<Fuse<SearchItem> | null>(null);
@@ -170,6 +191,12 @@ export function SearchPageClient() {
   // Available filter options
   const filterOptions = useMemo(() => {
     return extractFiltersFromItems(searchIndex);
+  }, [searchIndex]);
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of searchIndex) counts[item.type] = (counts[item.type] ?? 0) + 1;
+    return counts;
   }, [searchIndex]);
 
   // Update suggestions when query changes
@@ -301,427 +328,388 @@ export function SearchPageClient() {
     filters.sortBy !== 'relevance' ||
     filters.sortDirection !== 'desc';
 
+  const activeFilterCount = filters.types.length + filters.categories.length + filters.tags.length;
+
+  const sortControl = (
+    <div className="flex items-center gap-2">
+      <Select
+        value={filters.sortBy}
+        onValueChange={(value) =>
+          handleFilterChange({ ...filters, sortBy: value as SearchFilters['sortBy'] })
+        }
+      >
+        <SelectTrigger className="w-32 lg:w-full" aria-label="Sort results">
+          <SelectValue placeholder="Sort by" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="relevance">Relevance</SelectItem>
+          <SelectItem value="title">Title</SelectItem>
+          <SelectItem value="type">Type</SelectItem>
+          <SelectItem value="date">Date</SelectItem>
+        </SelectContent>
+      </Select>
+      {filters.sortBy !== 'relevance' && (
+        <Button
+          variant="outline"
+          size="icon"
+          className="shrink-0"
+          onClick={() =>
+            handleFilterChange({
+              ...filters,
+              sortDirection: filters.sortDirection === 'asc' ? 'desc' : 'asc',
+            })
+          }
+          title={filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+          aria-label={filters.sortDirection === 'asc' ? 'Sort ascending' : 'Sort descending'}
+        >
+          {filters.sortDirection === 'asc' ? (
+            <ArrowUp className="w-4 h-4" />
+          ) : (
+            <ArrowDown className="w-4 h-4" />
+          )}
+        </Button>
+      )}
+    </div>
+  );
+
+  const filterControls = (
+    <div className="space-y-6">
+      <div>
+        <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+          <Filter className="w-4 h-4" />
+          Content type
+        </h3>
+        <div className="space-y-0.5">
+          {filterOptions.types.map((type) => {
+            const Icon = TYPE_ICONS[type] || FileText;
+            return (
+              <label
+                key={type}
+                className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60"
+              >
+                <Checkbox
+                  checked={filters.types.includes(type)}
+                  onCheckedChange={() => toggleType(type)}
+                />
+                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="flex-1">{typeLabel(type)}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {typeCounts[type] ?? 0}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {filterOptions.categories.length > 0 && (
+        <Collapsible>
+          <CollapsibleTrigger className="flex w-full items-center gap-2 text-sm font-semibold">
+            <Hash className="w-4 h-4" />
+            Categories
+            <ChevronDown className="ml-auto w-4 h-4" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="mt-2 space-y-0.5">
+              {filterOptions.categories.slice(0, 20).map((category) => (
+                <label
+                  key={category}
+                  className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60"
+                >
+                  <Checkbox
+                    checked={filters.categories.includes(category)}
+                    onCheckedChange={() => toggleCategory(category)}
+                  />
+                  <span>{category}</span>
+                </label>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+
+      {filterOptions.tags.length > 0 && (
+        <Collapsible>
+          <CollapsibleTrigger className="flex w-full items-center gap-2 text-sm font-semibold">
+            <Hash className="w-4 h-4" />
+            Tags
+            <ChevronDown className="ml-auto w-4 h-4" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="mt-3 flex max-h-60 flex-wrap gap-2 overflow-y-auto">
+              {filterOptions.tags.slice(0, 50).map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => toggleTag(tag)}
+                  className={`px-2 py-1 rounded text-xs border transition-colors ${
+                    filters.tags.includes(tag)
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-background hover:bg-muted'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </div>
+  );
+
   return (
     <div className="container mx-auto px-4 py-8">
-      <div className="max-w-5xl">
-        {/* Search Input */}
-        <div className="relative mb-6">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input
-              ref={inputRef}
-              type="text"
-              aria-label="Search DevOps Daily"
-              placeholder="Search for tutorials, guides, quizzes..."
-              value={query}
-              onChange={(e) => handleQueryChange(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              className="h-14 pl-12 pr-12 text-base sm:text-lg shadow-sm focus-visible:border-primary"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => handleQueryChange('')}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
-          </div>
-
-          {/* Suggestions Dropdown */}
-          {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute z-50 w-full mt-2 bg-popover text-popover-foreground border rounded-lg shadow-lg overflow-hidden">
-              <div className="p-2">
-                <div className="text-xs text-muted-foreground px-3 py-2">Suggestions</div>
-                {suggestions.map((suggestion, index) => (
-                  <button
-                    key={index}
-                    onMouseDown={(e) => {
-                      if (e.button !== 0) return;
-                      selectSuggestion(suggestion);
-                    }}
-                    onClick={(e) => {
-                      if (e.detail === 0) {
-                        selectSuggestion(suggestion);
-                      }
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-md flex items-center gap-2 ${
-                      index === suggestionIndex
-                        ? 'bg-primary text-primary-foreground'
-                        : 'hover:bg-muted'
-                    }`}
+      <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+        {/* Desktop filter sidebar */}
+        <aside aria-label="Search filters" className="hidden lg:block">
+          <StickySidebar>
+            <div className="space-y-6 rounded-lg border bg-card p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <SlidersHorizontal className="w-4 h-4" />
+                  Filters
+                </h2>
+                {hasActiveFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearFilters}
+                    className="h-7 px-2 text-xs"
                   >
-                    <Sparkles className="w-4 h-4 text-muted-foreground" />
-                    <span>{suggestion}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Filter Toggle & Sort */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-2">
-            <Button
-              variant={showFilters ? 'secondary' : 'outline'}
-              size="sm"
-              onClick={() => setShowFilters(!showFilters)}
-              className="gap-2"
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-              Filters
-              {hasActiveFilters && (
-                <Badge variant="secondary" className="ml-1">
-                  {filters.types.length + filters.categories.length + filters.tags.length}
-                </Badge>
-              )}
-            </Button>
-            {hasActiveFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters}>
-                Clear all
-              </Button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Select
-              value={filters.sortBy}
-              onValueChange={(value) =>
-                handleFilterChange({ ...filters, sortBy: value as SearchFilters['sortBy'] })
-              }
-            >
-              <SelectTrigger className="w-32">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="relevance">Relevance</SelectItem>
-                <SelectItem value="title">Title</SelectItem>
-                <SelectItem value="type">Type</SelectItem>
-                <SelectItem value="date">Date</SelectItem>
-              </SelectContent>
-            </Select>
-            {filters.sortBy !== 'relevance' && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() =>
-                  handleFilterChange({
-                    ...filters,
-                    sortDirection: filters.sortDirection === 'asc' ? 'desc' : 'asc',
-                  })
-                }
-                title={filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'}
-              >
-                {filters.sortDirection === 'asc' ? (
-                  <ArrowUp className="w-4 h-4" />
-                ) : (
-                  <ArrowDown className="w-4 h-4" />
+                    Clear all
+                  </Button>
                 )}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Filters Sheet */}
-        <Sheet open={isMobile && showFilters} onOpenChange={setShowFilters}>
-          <SheetContent side="left" className="w-[300px] sm:w-[350px] overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>Filters</SheetTitle>
-              <SheetDescription>Refine your search results</SheetDescription>
-            </SheetHeader>
-            <div className="mt-6 space-y-6">
-              {/* Content Type Filter */}
+              </div>
               <div>
-                <h3 className="font-semibold mb-3 flex items-center gap-2">
-                  <Filter className="w-4 h-4" />
-                  Content Type
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {filterOptions.types.map((type) => (
+                <h3 className="mb-2 text-sm font-semibold">Sort by</h3>
+                {sortControl}
+              </div>
+              {filterControls}
+            </div>
+          </StickySidebar>
+        </aside>
+
+        <div className="min-w-0">
+          {/* Search Input */}
+          <div className="relative mb-6">
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+              <Input
+                ref={inputRef}
+                type="text"
+                aria-label="Search DevOps Daily"
+                placeholder="Search for tutorials, guides, quizzes..."
+                value={query}
+                onChange={(e) => handleQueryChange(e.target.value)}
+                onKeyDown={handleKeyDown}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                className="h-14 pl-12 pr-12 text-base sm:text-lg shadow-sm focus-visible:border-primary"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => handleQueryChange('')}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {/* Suggestions Dropdown */}
+            {showSuggestions && suggestions.length > 0 && (
+              <div className="absolute z-50 w-full mt-2 bg-popover text-popover-foreground border rounded-lg shadow-lg overflow-hidden">
+                <div className="p-2">
+                  <div className="text-xs text-muted-foreground px-3 py-2">Suggestions</div>
+                  {suggestions.map((suggestion, index) => (
                     <button
-                      key={type}
-                      onClick={() => toggleType(type)}
-                      className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                        filters.types.includes(type)
-                          ? TYPE_COLORS[type]
-                          : 'bg-background hover:bg-muted'
+                      key={index}
+                      onMouseDown={(e) => {
+                        if (e.button !== 0) return;
+                        selectSuggestion(suggestion);
+                      }}
+                      onClick={(e) => {
+                        if (e.detail === 0) {
+                          selectSuggestion(suggestion);
+                        }
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-md flex items-center gap-2 ${
+                        index === suggestionIndex
+                          ? 'bg-primary text-primary-foreground'
+                          : 'hover:bg-muted'
                       }`}
                     >
-                      {TYPE_LABELS[type] || type}
+                      <Sparkles className="w-4 h-4 text-muted-foreground" />
+                      <span>{suggestion}</span>
                     </button>
                   ))}
                 </div>
               </div>
+            )}
+          </div>
 
-              {/* Category Filter */}
-              {filterOptions.categories.length > 0 && (
-                <Collapsible defaultOpen>
-                  <CollapsibleTrigger className="flex items-center gap-2 font-semibold">
-                    <Hash className="w-4 h-4" />
-                    Categories
-                    <ChevronDown className="w-4 h-4" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {filterOptions.categories.slice(0, 20).map((category) => (
-                        <label
-                          key={category}
-                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background border hover:bg-muted cursor-pointer"
-                        >
-                          <Checkbox
-                            checked={filters.categories.includes(category)}
-                            onCheckedChange={() => toggleCategory(category)}
-                          />
-                          <span className="text-sm">{category}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-
-              {/* Tags Filter */}
-              {filterOptions.tags.length > 0 && (
-                <Collapsible>
-                  <CollapsibleTrigger className="flex items-center gap-2 font-semibold">
-                    <Hash className="w-4 h-4" />
-                    Tags
-                    <ChevronDown className="w-4 h-4" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <div className="flex flex-wrap gap-2 mt-3 max-h-60 overflow-y-auto">
-                      {filterOptions.tags.slice(0, 50).map((tag) => (
-                        <button
-                          key={tag}
-                          onClick={() => toggleTag(tag)}
-                          className={`px-2 py-1 rounded text-xs border transition-colors ${
-                            filters.tags.includes(tag)
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-background hover:bg-muted'
-                          }`}
-                        >
-                          #{tag}
-                        </button>
-                      ))}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-
-              {/* Clear Filters Button */}
+          {/* Filter toggle and sort, below lg only */}
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6 lg:hidden">
+            <div className="flex items-center gap-2">
+              <Button
+                variant={showFilters ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => setShowFilters(!showFilters)}
+                className="gap-2"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                Filters
+                {activeFilterCount > 0 && (
+                  <Badge variant="secondary" className="ml-1">
+                    {activeFilterCount}
+                  </Badge>
+                )}
+              </Button>
               {hasActiveFilters && (
-                <Button variant="outline" onClick={clearFilters} className="w-full">
-                  Clear all filters
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                  Clear all
                 </Button>
               )}
             </div>
-          </SheetContent>
-        </Sheet>
-
-        {/* Desktop Filters Panel */}
-        {!isMobile && showFilters && (
-          <div className="overflow-hidden">
-            <div className="rounded-lg border bg-card p-6 mb-6 space-y-6">
-              {/* Content Type Filter */}
-              <div>
-                <h3 className="font-semibold mb-3 flex items-center gap-2">
-                  <Filter className="w-4 h-4" />
-                  Content Type
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {filterOptions.types.map((type) => (
-                    <button
-                      key={type}
-                      onClick={() => toggleType(type)}
-                      className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                        filters.types.includes(type)
-                          ? TYPE_COLORS[type]
-                          : 'bg-background hover:bg-muted'
-                      }`}
-                    >
-                      {TYPE_LABELS[type] || type}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Category Filter */}
-              {filterOptions.categories.length > 0 && (
-                <Collapsible>
-                  <CollapsibleTrigger className="flex items-center gap-2 font-semibold">
-                    <Hash className="w-4 h-4" />
-                    Categories
-                    <ChevronDown className="w-4 h-4" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {filterOptions.categories.slice(0, 20).map((category) => (
-                        <label
-                          key={category}
-                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background border hover:bg-muted cursor-pointer"
-                        >
-                          <Checkbox
-                            checked={filters.categories.includes(category)}
-                            onCheckedChange={() => toggleCategory(category)}
-                          />
-                          <span className="text-sm">{category}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-
-              {/* Tags Filter */}
-              {filterOptions.tags.length > 0 && (
-                <Collapsible>
-                  <CollapsibleTrigger className="flex items-center gap-2 font-semibold">
-                    <Hash className="w-4 h-4" />
-                    Tags
-                    <ChevronDown className="w-4 h-4" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <div className="flex flex-wrap gap-2 mt-3 max-h-40 overflow-y-auto">
-                      {filterOptions.tags.slice(0, 50).map((tag) => (
-                        <button
-                          key={tag}
-                          onClick={() => toggleTag(tag)}
-                          className={`px-2 py-1 rounded text-xs border transition-colors ${
-                            filters.tags.includes(tag)
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-background hover:bg-muted'
-                          }`}
-                        >
-                          #{tag}
-                        </button>
-                      ))}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-            </div>
+            {sortControl}
           </div>
-        )}
 
-        {/* Loading State */}
-        {loading && (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          </div>
-        )}
-
-        {/* Results */}
-        {!loading && (
-          <>
-            {(resultsQuery || results.length > 0) && (
-              <div className="mb-4 text-sm text-muted-foreground">
-                Found {results.length} result{results.length !== 1 ? 's' : ''}
-                {resultsQuery ? <> for &quot;{resultsQuery}&quot;</> : ' matching your filters'}
-              </div>
-            )}
-
-            {resultsQuery && results.length === 0 && (
-              <div className="rounded-lg border border-dashed bg-card px-6 py-12 text-center">
-                <Search className="w-10 h-10 mx-auto mb-4 text-muted-foreground" />
-                <h2 className="text-lg font-semibold mb-2">No results found</h2>
-                <p className="text-muted-foreground mb-4">
-                  No matches for &quot;{resultsQuery}&quot;
-                </p>
-
-                {/* Did you mean suggestions */}
-                {(() => {
-                  const didYouMean = getDidYouMean(resultsQuery, searchIndex);
-                  if (didYouMean.length > 0) {
-                    return (
-                      <div className="mb-6">
-                        <p className="text-sm text-muted-foreground mb-2">Did you mean:</p>
-                        <div className="flex flex-wrap justify-center gap-2">
-                          {didYouMean.map((term) => (
-                            <Button
-                              key={term}
-                              variant="outline"
-                              size="sm"
-                              onClick={() => selectSuggestion(term)}
-                              className="gap-1"
-                            >
-                              <Sparkles className="w-3 h-3" />
-                              {term}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
-
+          <Sheet open={!isLg && showFilters} onOpenChange={setShowFilters}>
+            <SheetContent side="left" className="w-[300px] sm:w-[350px] overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>Filters</SheetTitle>
+                <SheetDescription>Refine your search results</SheetDescription>
+              </SheetHeader>
+              <div className="mt-6 space-y-6">
+                {filterControls}
                 {hasActiveFilters && (
-                  <Button variant="outline" onClick={clearFilters} className="mb-6">
-                    Clear filters
+                  <Button variant="outline" onClick={clearFilters} className="w-full">
+                    Clear all filters
                   </Button>
                 )}
+              </div>
+            </SheetContent>
+          </Sheet>
 
-                {/* Popular searches */}
-                <div className="mt-8 pt-6 border-t">
-                  <p className="text-sm text-muted-foreground mb-3">Popular searches:</p>
-                  <div className="flex flex-wrap justify-center gap-2">
+          {/* Loading State */}
+          {loading && (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          )}
+
+          {/* Results */}
+          {!loading && (
+            <>
+              {(resultsQuery || results.length > 0) && (
+                <div className="mb-4 text-sm text-muted-foreground">
+                  Found {results.length} result{results.length !== 1 ? 's' : ''}
+                  {resultsQuery ? <> for &quot;{resultsQuery}&quot;</> : ' matching your filters'}
+                </div>
+              )}
+
+              {resultsQuery && results.length === 0 && (
+                <div className="rounded-lg border border-dashed bg-card px-6 py-12 text-center">
+                  <Search className="w-10 h-10 mx-auto mb-4 text-muted-foreground" />
+                  <h2 className="text-lg font-semibold mb-2">No results found</h2>
+                  <p className="text-muted-foreground mb-4">
+                    No matches for &quot;{resultsQuery}&quot;
+                  </p>
+
+                  {/* Did you mean suggestions */}
+                  {(() => {
+                    const didYouMean = getDidYouMean(resultsQuery, searchIndex);
+                    if (didYouMean.length > 0) {
+                      return (
+                        <div className="mb-6">
+                          <p className="text-sm text-muted-foreground mb-2">Did you mean:</p>
+                          <div className="flex flex-wrap justify-center gap-2">
+                            {didYouMean.map((term) => (
+                              <Button
+                                key={term}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => selectSuggestion(term)}
+                                className="gap-1"
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                {term}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+
+                  {hasActiveFilters && (
+                    <Button variant="outline" onClick={clearFilters} className="mb-6">
+                      Clear filters
+                    </Button>
+                  )}
+
+                  {/* Popular searches */}
+                  <div className="mt-8 pt-6 border-t">
+                    <p className="text-sm text-muted-foreground mb-3">Popular searches:</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {POPULAR_SEARCHES.map((term) => (
+                        <Button
+                          key={term}
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => selectSuggestion(term)}
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          {term}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {!resultsQuery && results.length === 0 && (
+                <div className="rounded-lg border border-dashed bg-card px-6 py-12 text-center">
+                  <Search className="w-10 h-10 mx-auto mb-4 text-muted-foreground" />
+                  <h2 className="text-lg font-semibold mb-2">Start searching</h2>
+                  <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                    Type above to search across {searchIndex.length} items, or use filters to
+                    browse.
+                  </p>
+                  <div className="mt-6 flex flex-wrap justify-center gap-2">
                     {POPULAR_SEARCHES.map((term) => (
-                      <Button
+                      <button
                         key={term}
-                        variant="ghost"
-                        size="sm"
+                        type="button"
                         onClick={() => selectSuggestion(term)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="inline-flex items-center rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:border-primary/40"
                       >
                         {term}
-                      </Button>
+                      </button>
                     ))}
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {!resultsQuery && results.length === 0 && (
-              <div className="rounded-lg border border-dashed bg-card px-6 py-12 text-center">
-                <Search className="w-10 h-10 mx-auto mb-4 text-muted-foreground" />
-                <h2 className="text-lg font-semibold mb-2">Start searching</h2>
-                <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                  Type above to search across {searchIndex.length} items, or use filters to browse.
-                </p>
-                <div className="mt-6 flex flex-wrap justify-center gap-2">
-                  {POPULAR_SEARCHES.map((term) => (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => selectSuggestion(term)}
-                      className="inline-flex items-center rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:border-primary/40"
-                    >
-                      {term}
-                    </button>
+              {/* Results Grid */}
+              {results.length > 0 && (
+                <div className="grid grid-cols-1 gap-3">
+                  {results.map((result, index) => (
+                    <SearchResultCard
+                      key={result.id}
+                      result={result}
+                      isSelected={index === selectedIndex}
+                    />
                   ))}
                 </div>
-              </div>
-            )}
-
-            {/* Results Grid */}
-            {results.length > 0 && (
-              <div className="grid grid-cols-1 gap-3">
-                {results.map((result, index) => (
-                  <SearchResultCard
-                    key={result.id}
-                    result={result}
-                    isSelected={index === selectedIndex}
-                  />
-                ))}
-              </div>
-            )}
-          </>
-        )}
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
