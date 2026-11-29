@@ -1,47 +1,53 @@
-import { Metadata } from 'next';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import Link from 'next/link';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
+  ArrowRight,
   BookOpen,
-  Sparkles,
-  Code2,
+  Check,
   Cloud,
-  Server,
-  GitBranch,
+  Code2,
   Container,
+  Database,
+  ExternalLink,
+  FileText,
+  GitBranch,
+  Library,
+  Lightbulb,
+  Mail,
+  Rocket,
+  Server,
   Shield,
   Terminal,
-  Rocket,
-  Star,
-  ExternalLink,
-  Library,
   Wrench,
-  Database,
-  BookMarked,
-  Award,
   Zap,
+  type LucideIcon,
 } from 'lucide-react';
+import { PageHero } from '@/components/page-hero';
+import { BreadcrumbSchema } from '@/components/schema-markup';
+import { SectionHeader } from '@/components/section-header';
+import { SectionSeparator } from '@/components/section-separator';
+import { toJsonLd } from '@/lib/json-ld';
+import { cn } from '@/lib/utils';
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://devops-daily.com';
+const OUR_BOOK_PATH = '/books/devops-survival-guide';
+const OUR_BOOK_COVER = '/images/books/devops-survival-guide/cover.webp';
+const SAMPLE_PDF = '/books/the-devops-survival-guide-sample.pdf';
+
+const title = 'DevOps Books';
+const description =
+  'The DevOps, SRE, cloud, Kubernetes, Linux, IaC and database books we recommend, plus The DevOps Survival Guide with a free sample.';
 
 export const metadata: Metadata = {
-  title: 'DevOps Books',
-  description:
-    'Curated collection of the best DevOps, SRE, and Cloud Engineering books. From beginner guides to advanced practices.',
+  title,
+  description,
   alternates: {
     canonical: '/books',
   },
   openGraph: {
-    title: 'DevOps Books | DevOps Daily',
-    description:
-      'Curated collection of the best DevOps, SRE, and Cloud Engineering books. From beginner guides to advanced practices.',
+    title: `${title} | DevOps Daily`,
+    description,
     type: 'website',
     url: '/books',
     images: [
@@ -55,9 +61,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DevOps Books | DevOps Daily',
-    description:
-      'Curated collection of the best DevOps, SRE, and Cloud Engineering books. From beginner guides to advanced practices.',
+    title: `${title} | DevOps Daily`,
+    description,
     images: ['/images/pages/books.jpg'],
   },
 };
@@ -68,7 +73,9 @@ interface Book {
   description: string;
   href: string;
   category: string;
-  icon: React.ElementType;
+  icon: LucideIcon;
+  /** Real cover image, when we have one. Other books get a plain title cover. */
+  cover?: { src: string; width: number; height: number };
   badges?: {
     text: string;
     variant?: 'default' | 'secondary' | 'outline' | 'destructive';
@@ -80,8 +87,7 @@ interface Book {
   publishYear?: string;
 }
 
-const categories = [
-  { id: 'all', name: 'All Books', icon: Sparkles },
+const categories: { id: string; name: string; icon: LucideIcon }[] = [
   { id: 'devops', name: 'DevOps & CI/CD', icon: GitBranch },
   { id: 'sre', name: 'SRE & Reliability', icon: Shield },
   { id: 'cloud', name: 'Cloud & Infrastructure', icon: Cloud },
@@ -90,6 +96,13 @@ const categories = [
   { id: 'automation', name: 'Automation & IaC', icon: Wrench },
   { id: 'database', name: 'Databases', icon: Database },
 ];
+
+const COVERS = {
+  phoenix: { src: '/images/posts/books/phoenix-project.jpg', width: 334, height: 500 },
+  sre: { src: '/images/posts/books/sre-book.jpg', width: 381, height: 500 },
+  k8sInAction: { src: '/images/posts/books/k8s-in-action.jpg', width: 399, height: 500 },
+  linuxBundle: { src: '/images/posts/books/linux-devops-bundle.png', width: 600, height: 800 },
+};
 
 const books: Book[] = [
   // DevOps & CI/CD
@@ -101,6 +114,7 @@ const books: Book[] = [
     href: 'https://amzn.to/4tnqnBZ',
     category: 'devops',
     icon: Rocket,
+    cover: COVERS.phoenix,
     publishYear: '2013',
     badges: [{ text: 'Must Read', variant: 'default' }],
     isClassic: true,
@@ -156,6 +170,7 @@ const books: Book[] = [
     href: 'https://sre.google/books/sre-book/',
     category: 'sre',
     icon: Shield,
+    cover: COVERS.sre,
     publishYear: '2016',
     badges: [{ text: 'Free Online', variant: 'default' }],
     isClassic: true,
@@ -224,6 +239,7 @@ const books: Book[] = [
     href: 'https://amzn.to/3OsD7XM',
     category: 'containers',
     icon: Container,
+    cover: COVERS.k8sInAction,
     publishYear: '2018',
     badges: [{ text: 'In-Depth', variant: 'secondary' }],
     isPopular: true,
@@ -275,6 +291,7 @@ const books: Book[] = [
     href: 'https://leanpub.com/b/linux-devops-ebook-bundle',
     category: 'linux',
     icon: Library,
+    cover: COVERS.linuxBundle,
     publishYear: '2024',
     badges: [
       { text: 'Bundle', variant: 'default' },
@@ -377,179 +394,19 @@ const books: Book[] = [
   },
 ];
 
-export default function BooksPage() {
-  const getCategoryCount = (categoryId: string) => {
-    if (categoryId === 'all') return books.length;
-    return books.filter((book) => book.category === categoryId).length;
-  };
+const isFreeOnline = (book: Book) => book.badges?.some((badge) => badge.text === 'Free Online');
+const freeOnlineCount = books.filter(isFreeOnline).length;
 
-  return (
-    <div className="min-h-screen">
-      {/* Hero Section with Wow Effects */}
-      <section className="relative overflow-hidden py-16 sm:py-20 lg:py-24">
-        {/* Background decorations */}
-        <div className="absolute inset-0 -z-10">
-          {/* Gradient background */}
-          <div className="absolute inset-0 bg-primary/5" />
+const OUR_BOOK_POINTS = [
+  '14 chapters, first edition 2026',
+  'Free sample: the introduction and chapter 13',
+  'PDF, EPUB, Kindle and paperback at launch',
+];
 
-          {/* Grid pattern */}
-          <div
-            className="absolute inset-0 opacity-[0.02] dark:opacity-[0.05]"
-            style={{
-              backgroundImage: `
-                linear-gradient(90deg, currentColor 1px, transparent 1px),
-                linear-gradient(currentColor 1px, transparent 1px)
-              `,
-              backgroundSize: '50px 50px',
-            }}
-          />
-
-          {/* Gradient orbs */}
-          <div className="absolute top-20 left-10 w-72 h-72 bg-primary/20 rounded-full filter blur-[100px] animate-pulse" />
-          <div className="absolute bottom-20 right-10 w-96 h-96 bg-primary/10 rounded-full filter blur-[120px]" />
-        </div>
-
-        {/* Floating book icons */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="relative h-full mx-auto max-w-7xl">
-            <BookOpen className="absolute w-8 h-8 top-20 left-10 text-primary/20 animate-float" />
-            <BookMarked className="absolute w-8 h-8 top-1/3 right-10 lg:right-20 text-primary/15 animate-float animation-delay-2000" />
-            <Library className="absolute w-8 h-8 bottom-1/3 left-10 lg:left-32 text-primary/10 animate-float animation-delay-4000" />
-            <Award className="absolute w-8 h-8 bottom-20 right-10 lg:right-40 text-primary/15 animate-float animation-delay-3000" />
-          </div>
-        </div>
-
-        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <Badge
-              variant="outline"
-              className="mb-6 border-primary/50 bg-primary/10 text-primary px-4 py-1.5"
-            >
-              <Library className="mr-2 h-3.5 w-3.5" />
-              Curated Book Collection
-            </Badge>
-            <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
-              <span className="block mb-2 text-foreground">DevOps Books</span>
-              <span className="block text-primary leading-[1.2]">
-                Level Up Your Skills
-              </span>
-            </h1>
-            <p className="mb-8 text-base sm:text-lg lg:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              Curated collection of the best DevOps, SRE, Cloud Engineering, and Infrastructure
-              books. From beginner guides to advanced practices.
-           </p>
-            <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground max-w-2xl mx-auto mb-4">
-              <p>
-                <span className="font-semibold">Affiliate Notice:</span> We earn commissions when
-                you shop through the links below.
-              </p>
-            </div>
-           <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
-              <Badge variant="secondary" className="text-xs px-3 py-1">
-                <Star className="mr-1.5 h-3 w-3 fill-current" />
-                Top Picks Only
-              </Badge>
-              <span className="text-muted-foreground/50">•</span>
-              <Badge variant="secondary" className="text-xs px-3 py-1">
-                <Sparkles className="mr-1.5 h-3 w-3" />
-                {books.length} Essential Books
-              </Badge>
-              <span className="text-muted-foreground/50">•</span>
-              <span className="text-muted-foreground text-xs">
-                Some links may be affiliate links
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Books Section */}
-      <section className="py-8 sm:py-12 lg:py-16">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <Tabs defaultValue="all" className="w-full">
-            <div className="mb-8 sm:mb-10 lg:mb-12 overflow-x-auto pb-2">
-              <TabsList className="h-14 inline-flex w-full min-w-max sm:w-auto flex-wrap justify-start sm:justify-center gap-2 bg-muted/50 p-2 rounded-xl">
-                {categories.map((category) => {
-                  const Icon = category.icon;
-                  return (
-                    <TabsTrigger
-                      key={category.id}
-                      value={category.id}
-                      className="flex items-center gap-2 px-3 sm:px-4 py-2 text-sm whitespace-nowrap data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all"
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="hidden xs:inline">{category.name}</span>
-                      <span className="xs:hidden">{category.name.split(' ')[0]}</span>
-                      <Badge variant="outline" className="ml-1 text-xs h-5 px-1.5">
-                        {getCategoryCount(category.id)}
-                      </Badge>
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-            </div>
-
-            <TabsContent value="all" className="mt-0">
-              <div className="grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                {books.map((book, index) => (
-                  <BookCard key={index} book={book} index={index} />
-                ))}
-              </div>
-            </TabsContent>
-
-            {categories
-              .filter((cat) => cat.id !== 'all')
-              .map((category) => (
-                <TabsContent key={category.id} value={category.id} className="mt-0">
-                  <div className="grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                    {books
-                      .filter((book) => book.category === category.id)
-                      .map((book, index) => (
-                        <BookCard key={index} book={book} index={index} />
-                      ))}
-                  </div>
-                </TabsContent>
-              ))}
-          </Tabs>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-12 sm:py-16 lg:py-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <Card className="border-2 bg-primary/5 overflow-hidden relative">
-            {/* Background decoration */}
-            <div className="absolute inset-0 opacity-[0.02]">
-              <div
-                className="absolute inset-0"
-                style={{
-                  backgroundImage: `
-                    linear-gradient(90deg, currentColor 1px, transparent 1px),
-                    linear-gradient(currentColor 1px, transparent 1px)
-                  `,
-                  backgroundSize: '30px 30px',
-                }}
-              />
-            </div>
-
-            <CardContent className="flex flex-col items-center justify-center p-8 sm:p-12 lg:p-16 text-center relative z-10">
-              <div className="mb-6 relative">
-                <div className="absolute inset-0 bg-blue-500/20 blur-2xl rounded-full animate-pulse" />
-                <BookOpen className="relative h-12 w-12 sm:h-16 sm:w-16 text-blue-600 dark:text-blue-400" />
-              </div>
-              <h2 className="mb-3 text-2xl sm:text-3xl lg:text-4xl font-bold">
-                Know a Great Book?
-              </h2>
-              <p className="mb-8 max-w-md text-base sm:text-lg text-muted-foreground">
-                Have a recommendation for a DevOps, SRE, or Cloud book that should be on this list?
-                Let us know!
-              </p>
-              <Button size="lg" asChild className="group">
-                <a
-                  href={`https://github.com/The-DevOps-Daily/devops-daily/issues/new?${new URLSearchParams(
-                    {
-                      title: 'Book Suggestion: [Book Title]',
-                      body: `## Book Suggestion
+const suggestBookUrl = `https://github.com/The-DevOps-Daily/devops-daily/issues/new?${new URLSearchParams(
+  {
+    title: 'Book Suggestion: [Book Title]',
+    body: `## Book Suggestion
 
 **Book Title:**
 <!-- Enter the full title of the book -->
@@ -572,116 +429,364 @@ export default function BooksPage() {
 **Additional Information:**
 <!-- Any other relevant details (free online, certification prep, beginner-friendly, etc.) -->
 `,
-                      labels: 'book-suggestion,content-request',
-                    }
-                  ).toString()}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Suggest a Book
-                  <ExternalLink className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                </a>
-              </Button>
-            </CardContent>
-          </Card>
+    labels: 'book-suggestion,content-request',
+  }
+).toString()}`;
+
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'DevOps Books',
+  numberOfItems: books.length + 1,
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      item: {
+        '@type': 'Book',
+        '@id': `${SITE_URL}${OUR_BOOK_PATH}#book`,
+        name: 'The DevOps Survival Guide',
+        url: `${SITE_URL}${OUR_BOOK_PATH}`,
+        author: { '@type': 'Organization', name: 'DevOps Daily', url: SITE_URL },
+      },
+    },
+    ...books.map((book, index) => ({
+      '@type': 'ListItem',
+      position: index + 2,
+      item: {
+        '@type': 'Book',
+        name: book.title,
+        author: book.author.split(', ').map((name) => ({ '@type': 'Person', name })),
+        ...(book.publishYear && { datePublished: book.publishYear }),
+      },
+    })),
+  ],
+};
+
+export default function BooksPage() {
+  return (
+    <div className="min-h-screen">
+      <BreadcrumbSchema
+        items={[
+          { name: 'Home', url: '/' },
+          { name: 'Books', url: '/books' },
+        ]}
+      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(itemList) }} />
+
+      <PageHero
+        title="DevOps Books"
+        accentWord="Books"
+        description="Books we recommend for DevOps, SRE, cloud, Linux and database work, from first steps to deep dives. Start with our own book, The DevOps Survival Guide."
+        icon={Library}
+        breadcrumbs={[{ label: 'Books' }]}
+        stats={[
+          { label: 'books', value: books.length },
+          { label: 'free to read online', value: freeOnlineCount },
+          { label: 'topics', value: categories.length },
+        ]}
+        sideContent={<CoverFan className="hidden w-[380px] xl:block 2xl:w-[440px]" />}
+      >
+        <CoverFan className="mx-auto mb-8 w-full max-w-[340px] sm:mx-0 sm:max-w-[400px] xl:hidden" />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <a href={SAMPLE_PDF} target="_blank" rel="noopener" className={primaryButton}>
+            <FileText className="h-4 w-4" strokeWidth={1.5} />
+            Read a free sample
+          </a>
+          <a href="#reading-list" className={secondaryButton}>
+            Browse {books.length} books
+            <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+          </a>
         </div>
-      </section>
+        <p className="mt-3 text-sm text-muted-foreground">
+          The sample is the introduction and chapter 13 of The DevOps Survival Guide, 29 pages (PDF,
+          1.5 MB). No sign-up needed.
+        </p>
+      </PageHero>
+
+      <div className="container mx-auto px-4">
+        <section aria-labelledby="our-book-heading" className="pt-10">
+          <div className="grid overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-[2fr_3fr]">
+            <Link
+              href={OUR_BOOK_PATH}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="flex items-center justify-center bg-muted/50 px-6 py-8 sm:py-10"
+            >
+              <Image
+                src={OUR_BOOK_COVER}
+                alt=""
+                width={640}
+                height={960}
+                sizes="(min-width: 1024px) 15rem, 11rem"
+                className="h-auto w-44 rounded-md border border-border shadow-xl lg:w-60"
+              />
+            </Link>
+            <div className="flex flex-col justify-center gap-5 p-6 sm:p-8 lg:p-10">
+              <span className="w-fit rounded-md border border-primary/20 bg-primary/5 px-3 py-1 font-mono text-xs text-primary">
+                Our book
+              </span>
+              <div>
+                <h2 id="our-book-heading" className="text-3xl font-bold tracking-tight sm:text-4xl">
+                  The DevOps Survival Guide
+                </h2>
+                <p className="mt-2 text-lg font-semibold text-primary sm:text-xl">
+                  Practical DevOps in the Age of AI Agents
+                </p>
+                <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground sm:text-lg">
+                  For engineers doing DevOps work now that agents are part of the team. Each chapter
+                  opens with a short scenario, gives practical advice, and ends with next steps that
+                  fit in an ordinary week.
+                </p>
+              </div>
+              <ul className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
+                {OUR_BOOK_POINTS.map((point) => (
+                  <li key={point} className="flex items-start gap-1.5">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link href={`${OUR_BOOK_PATH}#early-access`} className={primaryButton}>
+                  <Mail className="h-4 w-4" strokeWidth={1.5} />
+                  Get it at launch
+                </Link>
+                <Link href={OUR_BOOK_PATH} className={secondaryButton}>
+                  <BookOpen className="h-4 w-4" strokeWidth={1.5} />
+                  See the contents
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <SectionSeparator command="ls books/" />
+
+        <section id="reading-list" aria-labelledby="reading-list-heading" className="scroll-mt-24">
+          <SectionHeader
+            label="reading list"
+            title="Books we recommend"
+            description="Grouped by topic. Affiliate notice: links marked Affiliate are affiliate links, and we earn commissions when you shop through them."
+          />
+
+          <nav aria-label="Book topics" className="mb-10">
+            <ul className="flex flex-wrap gap-2">
+              {categories.map((category) => {
+                const Icon = category.icon;
+                return (
+                  <li key={category.id}>
+                    <a
+                      href={`#topic-${category.id}`}
+                      className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:text-primary"
+                    >
+                      <Icon className="h-4 w-4 text-primary" strokeWidth={1.5} aria-hidden="true" />
+                      {category.name}
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {books.filter((book) => book.category === category.id).length}
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <div className="space-y-12">
+            {categories.map((category) => {
+              const Icon = category.icon;
+              const topicBooks = books.filter((book) => book.category === category.id);
+              return (
+                <section
+                  key={category.id}
+                  id={`topic-${category.id}`}
+                  aria-labelledby={`topic-${category.id}-heading`}
+                  className="scroll-mt-24"
+                >
+                  <div className="mb-4 flex items-center gap-2">
+                    <Icon className="h-5 w-5 text-primary" strokeWidth={1.5} aria-hidden="true" />
+                    <h3 id={`topic-${category.id}-heading`} className="text-lg font-semibold">
+                      {category.name}
+                    </h3>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {topicBooks.length}
+                    </span>
+                  </div>
+                  <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {topicBooks.map((book) => (
+                      <li key={book.title} className="flex">
+                        <BookCard book={book} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="pb-16 pt-14">
+          <div className="flex flex-col gap-5 rounded-lg border border-border bg-muted/30 p-6 sm:flex-row sm:items-center sm:p-8">
+            <Lightbulb className="h-8 w-8 shrink-0 text-primary" strokeWidth={1.5} />
+            <div className="flex-1">
+              <h2 className="text-xl font-bold sm:text-2xl">Know a good book?</h2>
+              <p className="mt-1 text-muted-foreground">
+                Suggest a DevOps, SRE or cloud book for this list. The button opens a GitHub issue
+                with a short form.
+              </p>
+            </div>
+            <a
+              href={suggestBookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(secondaryButton, 'shrink-0 bg-background')}
+            >
+              Suggest a book
+              <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
+            </a>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
 
-function BookCard({ book, index }: { book: Book; index: number }) {
+const primaryButton =
+  'inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+const secondaryButton =
+  'inline-flex items-center justify-center gap-2 rounded-md border border-border px-6 py-3 font-medium transition-colors hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+
+// Back to front. Our book sits in the middle, in front of four covers from the list.
+const FAN = [
+  { cover: COVERS.linuxBundle, className: 'left-[4%] bottom-[8%] w-[22%] -rotate-[14deg]' },
+  { cover: COVERS.k8sInAction, className: 'right-[4%] bottom-[8%] w-[23%] rotate-[14deg]' },
+  { cover: COVERS.phoenix, className: 'left-[16%] bottom-[5%] w-[25%] -rotate-[7deg]' },
+  { cover: COVERS.sre, className: 'right-[16%] bottom-[5%] w-[26%] rotate-[7deg]' },
+];
+
+function CoverFan({ className }: { className?: string }) {
+  return (
+    <div
+      role="img"
+      aria-label="Covers of The DevOps Survival Guide, The Phoenix Project, Site Reliability Engineering, Kubernetes in Action and the Linux DevOps eBook Bundle"
+      className={cn('relative aspect-[16/9]', className)}
+    >
+      {FAN.map(({ cover, className: position }) => (
+        <Image
+          key={cover.src}
+          src={cover.src}
+          alt=""
+          width={cover.width}
+          height={cover.height}
+          sizes="8rem"
+          className={cn(
+            'absolute h-auto origin-bottom rounded-sm border border-border shadow-lg',
+            position
+          )}
+        />
+      ))}
+      <Image
+        src={OUR_BOOK_COVER}
+        alt=""
+        width={640}
+        height={960}
+        preload
+        sizes="(min-width: 1280px) 11rem, 8rem"
+        className="absolute bottom-[2%] left-1/2 h-auto w-[32%] -translate-x-1/2 rounded-md border border-border shadow-2xl"
+      />
+    </div>
+  );
+}
+
+function BookCover({ book }: { book: Book }) {
+  if (book.cover) {
+    return (
+      <Image
+        src={book.cover.src}
+        alt=""
+        width={book.cover.width}
+        height={book.cover.height}
+        sizes="6rem"
+        className="h-auto w-full rounded-sm border border-border shadow-sm"
+      />
+    );
+  }
   const Icon = book.icon;
+  // A plain title cover in the site's colours for books without a cover image.
+  return (
+    <div
+      aria-hidden="true"
+      className="relative flex aspect-[2/3] w-full flex-col overflow-hidden rounded-sm border border-border bg-muted py-2 pl-3.5 pr-2 shadow-sm"
+    >
+      <span className="absolute inset-y-0 left-0 w-1.5 bg-primary/70" />
+      <Icon className="h-4 w-4 text-primary" strokeWidth={1.5} />
+      <span className="mt-auto line-clamp-4 text-[10px] font-semibold leading-tight sm:text-[11px]">
+        {book.title}
+      </span>
+    </div>
+  );
+}
+
+const tagClass = 'rounded-md border px-2 py-0.5 font-mono text-[11px] leading-4';
+
+function BookCard({ book }: { book: Book }) {
+  const free = isFreeOnline(book);
+  const tags = [
+    ...(book.badges ?? []).map((badge) => badge.text),
+    ...(book.isClassic ? ['Classic'] : []),
+    ...(book.isPopular ? ['Popular'] : []),
+    ...(book.isNew ? ['New'] : []),
+  ];
 
   return (
-    <Card
-      className="group flex h-full flex-col transition-colors hover:border-primary/40 hover:bg-muted/30"
-      style={{
-        animation: `fade-in 0.5s ease-out ${index * 0.05}s both`,
-      }}
-    >
-      <CardHeader className="pb-4">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="relative shrink-0">
-            <div className="absolute inset-0 bg-primary/60 rounded-md blur-md opacity-50 group-hover:opacity-75 transition-opacity" />
-            <div className="relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-md bg-primary text-primary-foreground group-hover:scale-110 transition-transform">
-              <Icon className="h-6 w-6 sm:h-7 sm:w-7" />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5 justify-end flex-1 min-w-0">
-            {book.isPopular && (
-              <Badge
-                variant="default"
-                className="bg-amber-500 hover:bg-amber-600 text-primary-foreground shadow-sm text-xs h-6"
-              >
-                <Star className="mr-1 h-3 w-3 fill-current" />
-                Popular
-              </Badge>
-            )}
-            {book.isNew && (
-              <Badge
-                variant="default"
-                className="bg-green-600 hover:bg-green-700 shadow-sm text-xs h-6"
-              >
-                New
-              </Badge>
-            )}
-            {book.isClassic && (
-              <Badge
-                variant="outline"
-                className="border-purple-500 text-purple-600 dark:text-purple-400 shadow-sm text-xs h-6"
-              >
-                Classic
-              </Badge>
-            )}
-          </div>
-        </div>
-        <CardTitle className="line-clamp-2 text-lg sm:text-xl group-hover:text-primary transition-colors leading-snug">
-          {book.title}
-        </CardTitle>
-        <CardDescription className="text-xs sm:text-sm font-medium text-muted-foreground line-clamp-2">
-          {book.author}
-        </CardDescription>
-        <CardDescription className="mt-2 sm:mt-3 line-clamp-3 text-sm leading-relaxed">
-          {book.description}
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="grow pb-4">
-        <div className="flex flex-wrap gap-1.5 sm:gap-2">
-          {book.badges?.map((badge, index) => (
-            <Badge key={index} variant={badge.variant || 'secondary'} className="text-xs">
-              {badge.text}
-            </Badge>
-          ))}
-          {book.publishYear && (
-            <Badge variant="outline" className="text-xs">
-              {book.publishYear}
-            </Badge>
-          )}
-          {book.isAffiliate && (
-            <Badge
-              variant="outline"
-              className="border-blue-500 text-blue-600 dark:text-blue-400 text-xs"
-            >
-              Affiliate
-            </Badge>
-          )}
-        </div>
-      </CardContent>
-
-      <CardFooter className="pt-0">
-        <Button
-          asChild
-          className="w-full group-hover:bg-primary group-hover:shadow-lg transition-all"
-          size="sm"
-        >
-          <a href={book.href} target="_blank" rel="noopener noreferrer">
-            View Book
-            <ExternalLink className="ml-2 h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+    <article className="group relative flex w-full gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/30 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+      <div className="w-20 shrink-0 sm:w-24">
+        <BookCover book={book} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h4 className="font-semibold leading-snug transition-colors group-hover:text-primary">
+          <a
+            href={book.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none"
+          >
+            {book.title}
           </a>
-        </Button>
-      </CardFooter>
-    </Card>
+        </h4>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {book.author}
+          {book.publishYear && <span className="font-mono"> · {book.publishYear}</span>}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{book.description}</p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className={cn(
+                tagClass,
+                tag === 'Free Online'
+                  ? 'border-primary/30 bg-primary/10 text-primary'
+                  : 'border-border text-muted-foreground'
+              )}
+            >
+              {tag}
+            </span>
+          ))}
+          {book.isAffiliate && (
+            <span className={cn(tagClass, 'border-dashed border-border text-muted-foreground')}>
+              Affiliate
+            </span>
+          )}
+        </div>
+        <span
+          aria-hidden="true"
+          className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-medium text-primary"
+        >
+          {free ? 'Read free online' : 'View book'}
+          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+        </span>
+      </div>
+    </article>
   );
 }
