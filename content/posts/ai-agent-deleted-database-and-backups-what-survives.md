@@ -33,7 +33,7 @@ One `DELETE` call removed the production database, 4 volume backups and 24 hourl
 
 Then we moved the hourly backup out of that blast radius. [Plakar](https://go.devops-daily.com/plakar?p=post) pulled it from Postgres into an encrypted store owned by another user, behind a server token and a passphrase the agent's user could not read. The same calls deleted the same volume, but all **24 snapshots** survived, and Plakar restored the newest one into a new Postgres in **8.6 seconds**. The user and credential boundary blocked the attack; Plakar supplied the separate store, the snapshots and the direct restore.
 
-**Note:** Plakar sponsors the DevOps Daily newsletter, but did not pay for this post. We designed the lab, ran every test and wrote the post ourselves. Every lab measurement below comes from a file in the [demo repository](https://github.com/The-DevOps-Daily/agent-backup-blast-radius).
+Every lab measurement below comes from a file in the [demo repository](https://github.com/The-DevOps-Daily/agent-backup-blast-radius).
 
 ## TLDR
 
