@@ -2,8 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, RotateCcw, Search } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { TOOLS, CATEGORY_LABEL, type Tool } from '@/lib/tools';
+import { cn } from '@/lib/utils';
 
 // Note: TOOLS is imported directly (not passed as a prop) because its `icon`
 // field holds lucide component functions. Functions can't be serialized across
@@ -16,10 +21,13 @@ export function ToolsIndexList() {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
 
-  const categoriesInUse = useMemo(() => {
-    const set = new Set<Tool['category']>();
-    for (const t of TOOLS) set.add(t.category);
-    return Array.from(set);
+  const chips = useMemo(() => {
+    const counts = new Map<Tool['category'], number>();
+    for (const t of TOOLS) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
+    return [
+      { id: 'all' as CategoryFilter, label: 'All', count: TOOLS.length },
+      ...Array.from(counts, ([id, count]) => ({ id, label: CATEGORY_LABEL[id], count })),
+    ];
   }, []);
 
   const filtered = useMemo(() => {
@@ -34,116 +42,111 @@ export function ToolsIndexList() {
     });
   }, [query, categoryFilter]);
 
-  // Pad to a multiple of the widest breakpoint (3 cols at lg) so empty trailing
-  // cells don't expose the outer bg-border as dark strips.
-  const fillerCount = (3 - (filtered.length % 3)) % 3;
+  const isFiltered = query.trim() !== '' || categoryFilter !== 'all';
+  const clear = () => {
+    setQuery('');
+    setCategoryFilter('all');
+  };
 
   return (
-    <>
-      {/* Search + category chips */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
-        <div className="relative sm:w-64">
+    <div className="w-full">
+      <div className="mb-8 space-y-4">
+        <div className="relative">
           <Search
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none"
-            strokeWidth={1.5}
+            className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
             aria-hidden="true"
           />
-          <input
+          <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter tools..."
-            className="w-full pl-9 pr-3 py-2 bg-background border border-input rounded-md text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            placeholder="Filter tools by name or keyword..."
+            className="pl-10 h-12"
             aria-label="Filter tools"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5 font-mono text-xs">
-          <CategoryChip
-            label="all"
-            active={categoryFilter === 'all'}
-            onClick={() => setCategoryFilter('all')}
-          />
-          {categoriesInUse.map((c) => (
-            <CategoryChip
-              key={c}
-              label={c}
-              active={categoryFilter === c}
-              onClick={() => setCategoryFilter(c)}
-            />
+
+        <div
+          role="group"
+          aria-label="Filter by category"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        >
+          {chips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => setCategoryFilter(chip.id)}
+              aria-pressed={categoryFilter === chip.id}
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                categoryFilter === chip.id
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {chip.label} <span className="tabular-nums opacity-80">{chip.count}</span>
+            </button>
           ))}
+        </div>
+
+        <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-live="polite">
+          <span>
+            Showing {filtered.length} of {TOOLS.length} tools
+          </span>
+          {isFiltered && (
+            <Button variant="ghost" size="sm" onClick={clear} className="h-8 gap-2">
+              <RotateCcw className="h-3 w-3" />
+              Clear
+            </Button>
+          )}
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground font-mono">
-          No tools match &quot;{query}&quot;. Open an issue and we&apos;ll consider building it.
-        </p>
+        <div className="text-center py-12">
+          <p className="text-muted-foreground mb-4">
+            No tools match &quot;{query}&quot;. Request it below and we may build it.
+          </p>
+          <Button variant="outline" onClick={clear}>
+            <RotateCcw className="h-4 w-4 mr-2" />
+            Clear filters
+          </Button>
+        </div>
       ) : (
-        <div
-          className="grid gap-px grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-border border rounded-md overflow-hidden"
-          aria-live="polite"
-        >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((tool) => {
             const Icon = tool.icon;
             return (
-              <Link
-                key={tool.slug}
-                href={`/tools/${tool.slug}`}
-                className="group bg-card p-5 flex flex-col transition-colors hover:bg-muted/40"
-              >
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <Icon
-                    className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors"
-                    strokeWidth={1.5}
-                  />
-                  <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">
-                    {CATEGORY_LABEL[tool.category]}
-                  </span>
-                </div>
-                <h3 className="font-semibold text-sm mb-1 group-hover:text-primary transition-colors">
-                  {tool.shortTitle}
-                </h3>
-                <p className="text-muted-foreground text-xs leading-relaxed line-clamp-2 flex-1">
-                  {tool.description}
-                </p>
-                <div className="flex items-center gap-1 mt-3 text-[11px] font-mono text-primary">
-                  <span>Open</span>
-                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-1" />
-                </div>
+              <Link key={tool.slug} href={`/tools/${tool.slug}`} className="group block h-full">
+                <Card className="h-full flex flex-col border-border transition-colors hover:border-primary/40 hover:bg-muted/30">
+                  <CardHeader className="pb-4 flex-1">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="p-3 rounded-xl bg-primary/10 text-primary border border-primary/20">
+                        <Icon className="h-6 w-6" strokeWidth={1.75} />
+                      </div>
+                      <Badge variant="secondary" className="text-xs">
+                        {CATEGORY_LABEL[tool.category]}
+                      </Badge>
+                    </div>
+                    <h2 className="text-xl font-semibold leading-tight mb-2 group-hover:text-primary transition-colors">
+                      {tool.shortTitle}
+                    </h2>
+                    <CardDescription className="text-sm line-clamp-2">
+                      {tool.description}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardFooter className="pt-0">
+                    <span className="flex items-center gap-2 text-sm font-medium text-primary group-hover:gap-3 transition-all">
+                      Open tool
+                      <ArrowRight className="h-4 w-4" />
+                    </span>
+                  </CardFooter>
+                </Card>
               </Link>
             );
           })}
-          {Array.from({ length: fillerCount }).map((_, i) => (
-            <div
-              key={`filler-${i}`}
-              aria-hidden="true"
-              className="bg-card hidden lg:block"
-            />
-          ))}
         </div>
       )}
-    </>
-  );
-}
-
-interface CategoryChipProps {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}
-
-function CategoryChip({ label, active, onClick }: CategoryChipProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`px-2.5 py-1 rounded-md border transition-colors ${
-        active
-          ? 'bg-primary/10 border-primary/40 text-primary'
-          : 'bg-card border-border text-muted-foreground hover:border-primary/30 hover:text-foreground'
-      }`}
-    >
-      {label}
-    </button>
+    </div>
   );
 }
