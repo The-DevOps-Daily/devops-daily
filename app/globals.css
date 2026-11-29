@@ -981,3 +981,44 @@ html {
     }
   }
 }
+
+/* Page hero asides (components/hero-asides). The /posts cards start stacked on
+   the newest card and fan out once; the /flashcards card turns over in 3D.
+   With reduced motion the cards rest in place and the flashcard swaps faces. */
+@keyframes hero-fan-in {
+  from {
+    translate: 0 var(--fan-from, 0);
+    rotate: 0deg;
+    opacity: 0;
+  }
+}
+.hero-flip-inner {
+  transform-style: preserve-3d;
+}
+.hero-flip-face {
+  backface-visibility: hidden;
+}
+.hero-flip-back {
+  transform: rotateY(180deg);
+}
+.hero-flip[aria-pressed='true'] .hero-flip-inner {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-fan-card {
+    animation: hero-fan-in 650ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .hero-flip-inner {
+    transition: transform 500ms cubic-bezier(0.4, 0.2, 0.2, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-flip[aria-pressed='true'] .hero-flip-inner,
+  .hero-flip-back {
+    transform: none;
+  }
+  .hero-flip[aria-pressed='true'] .hero-flip-front,
+  .hero-flip[aria-pressed='false'] .hero-flip-back {
+    visibility: hidden;
+  }
+}

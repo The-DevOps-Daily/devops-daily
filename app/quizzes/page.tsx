@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { QuizManager } from '@/components/games/quiz-manager';
-import { getQuizMetadata } from '@/lib/quiz-loader';
+import { getAllQuizzes, getQuizMetadata } from '@/lib/quiz-loader';
+import { pickHeroQuizSample } from '@/lib/hero-samples';
+import { HeroQuizQuestion } from '@/components/hero-asides/hero-quiz-question';
 import { PageHero } from '@/components/page-hero';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,17 +49,25 @@ export const metadata: Metadata = {
 };
 
 export default async function QuizzesPage() {
-  const quizzes = await getQuizMetadata();
+  const [quizzes, fullQuizzes] = await Promise.all([getQuizMetadata(), getAllQuizzes()]);
+  const sample = pickHeroQuizSample(fullQuizzes);
+  const questionCount = quizzes.reduce((sum, quiz) => sum + quiz.totalQuestions, 0);
+  const topics = new Set(quizzes.map((quiz) => quiz.category)).size;
 
   return (
     <div className="min-h-screen">
       <PageHero
-        title="Challenge Yourself, Level Up Your Skills"
-        accentWord="Level Up"
-        description="Master DevOps with interactive quizzes designed by industry experts. Test your knowledge, track your progress, and earn achievements as you advance."
+        title="Free DevOps Quizzes"
+        accentWord="Quizzes"
+        description="Short quizzes on the tools you use at work. Every answer comes with an explanation, so a wrong answer still teaches you something."
         icon={Trophy}
         breadcrumbs={[{ label: 'Quizzes' }]}
-        stats={[{ label: 'quizzes', value: quizzes.length }]}
+        stats={[
+          { label: 'quizzes', value: quizzes.length },
+          { label: 'questions', value: questionCount },
+          { label: 'topics', value: topics },
+        ]}
+        aside={sample && <HeroQuizQuestion sample={sample} />}
       />
 
       {/* Quizzes Section */}

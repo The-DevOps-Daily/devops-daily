@@ -92,13 +92,14 @@ export default async function SimulatorsPage() {
           { label: 'simulators', value: simulators.length },
           { label: 'topics', value: groups.length },
         ]}
-        sideContent={
+        aside={
           <LottiePlayer
             path="/lottie/games-hero.json"
             className="h-48 w-64 xl:h-56 xl:w-72"
             ariaLabel="Animated terminal window surrounded by floating shapes"
           />
         }
+        asideOnMobile={false}
       />
 
       <section className="container mx-auto px-4 py-8">

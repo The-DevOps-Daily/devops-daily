@@ -101,10 +101,7 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
   }
 
   try {
-    return await readMarkdownFile<Post, Partial<Post>>(
-      path.join(POSTS_DIR, `${slug}.md`),
-      mapPost
-    );
+    return await readMarkdownFile<Post, Partial<Post>>(path.join(POSTS_DIR, `${slug}.md`), mapPost);
   } catch (error) {
     if (isFileNotFound(error)) {
       return null;
@@ -138,6 +135,13 @@ export async function getRelatedPosts(currentSlug: string, categorySlug: string,
 export async function getPostsByTag(tag: string) {
   const posts = await getAllPosts();
   return posts.filter((post) => post.tags && post.tags.includes(tag));
+}
+
+/** How many posts came out in the last `days` days. */
+export function countRecentPosts(posts: Post[], days: number): number {
+  const since = Date.now() - days * 24 * 60 * 60 * 1000;
+  return posts.filter((post) => new Date(post.date ?? post.publishedAt ?? 0).getTime() >= since)
+    .length;
 }
 
 export async function getLatestPosts(limit = 6) {

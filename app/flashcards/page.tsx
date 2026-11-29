@@ -1,8 +1,10 @@
-import type { Metadata } from 'next'
-import { getAllFlashCardSets } from '@/lib/flashcard-loader'
-import { PageHero } from '@/components/page-hero'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import type { Metadata } from 'next';
+import { getAllFlashCardSets, getFlashCardSetsWithCards } from '@/lib/flashcard-loader';
+import { pickHeroFlashcardSample } from '@/lib/hero-samples';
+import { HeroFlashcard } from '@/components/hero-asides/hero-flashcard';
+import { PageHero } from '@/components/page-hero';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   BookOpen,
   Clock,
@@ -14,9 +16,9 @@ import {
   Target,
   Activity,
   Trophy,
-} from 'lucide-react'
-import Link from 'next/link'
-import { FlashcardIcon } from '@/components/flashcard-icon'
+} from 'lucide-react';
+import Link from 'next/link';
+import { FlashcardIcon } from '@/components/flashcard-icon';
 
 export const metadata: Metadata = {
   title: 'DevOps Flashcards',
@@ -47,20 +49,31 @@ export const metadata: Metadata = {
       'Master DevOps concepts with interactive flashcards covering Kubernetes, Docker, Terraform, Git, and more.',
     images: ['/images/pages/flashcards.jpg'],
   },
-}
+};
 
 export default async function FlashcardsPage() {
-  const flashcardSets = await getAllFlashCardSets()
+  const [flashcardSets, fullSets] = await Promise.all([
+    getAllFlashCardSets(),
+    getFlashCardSetsWithCards(),
+  ]);
+  const sample = pickHeroFlashcardSample(fullSets);
+  const cardCount = fullSets.reduce((sum, set) => sum + set.cards.length, 0);
+  const topics = new Set(flashcardSets.map((set) => set.category)).size;
 
   return (
     <div className="min-h-screen">
       <PageHero
-        title="Learn DevOps Concepts"
-        accentWord="Concepts"
-        description="Learn and memorize key DevOps concepts with interactive flashcards. Perfect for exam prep, interviews, or daily practice."
+        title="Free DevOps Flashcards"
+        accentWord="Flashcards"
+        description="Read the question, recall the answer, then flip the card. Mark what you know and review the rest. Good for interview prep and a few minutes of daily practice."
         icon={Layers}
         breadcrumbs={[{ label: 'Flashcards' }]}
-        stats={[{ label: 'flashcard sets', value: flashcardSets.length }]}
+        stats={[
+          { label: 'sets', value: flashcardSets.length },
+          { label: 'cards', value: cardCount },
+          { label: 'topics', value: topics },
+        ]}
+        aside={sample && <HeroFlashcard sample={sample} />}
       />
 
       {/* Flashcard Sets Grid */}
@@ -79,7 +92,7 @@ export default async function FlashcardsPage() {
                 beginner: 'bg-green-500',
                 intermediate: 'bg-yellow-500',
                 advanced: 'bg-red-500',
-              }
+              };
               return (
                 <Link
                   key={set.id}
@@ -128,7 +141,7 @@ export default async function FlashcardsPage() {
                     }}
                   />
                 </Link>
-              )
+              );
             })}
           </div>
         </section>
@@ -161,7 +174,8 @@ export default async function FlashcardsPage() {
               </div>
               <h3 className="text-xl font-semibold mb-2">Active Recall</h3>
               <p className="text-muted-foreground">
-                Test yourself by actively recalling information, which strengthens memory better than passive reading.
+                Test yourself by actively recalling information, which strengthens memory better
+                than passive reading.
               </p>
             </div>
 
@@ -171,7 +185,8 @@ export default async function FlashcardsPage() {
               </div>
               <h3 className="text-xl font-semibold mb-2">Track Progress</h3>
               <p className="text-muted-foreground">
-                Mark cards as known or unknown and focus your study time on concepts you need to review.
+                Mark cards as known or unknown and focus your study time on concepts you need to
+                review.
               </p>
             </div>
 
@@ -181,7 +196,8 @@ export default async function FlashcardsPage() {
               </div>
               <h3 className="text-xl font-semibold mb-2">Quick Sessions</h3>
               <p className="text-muted-foreground">
-                Study in bite-sized sessions perfect for breaks, commutes, or whenever you have a few minutes.
+                Study in bite-sized sessions perfect for breaks, commutes, or whenever you have a
+                few minutes.
               </p>
             </div>
           </div>
@@ -195,8 +211,8 @@ export default async function FlashcardsPage() {
             <Sparkles className="h-12 w-12 mx-auto mb-6 text-primary" />
             <h2 className="text-2xl md:text-3xl font-bold mb-4">Want to contribute flashcards?</h2>
             <p className="text-lg text-muted-foreground mb-8">
-              Help us expand our flashcard collection by contributing cards for technologies you know well.
-              Share your knowledge with the DevOps community!
+              Help us expand our flashcard collection by contributing cards for technologies you
+              know well. Share your knowledge with the DevOps community!
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button size="lg">
@@ -217,5 +233,5 @@ export default async function FlashcardsPage() {
         </div>
       </section>
     </div>
-  )
+  );
 }

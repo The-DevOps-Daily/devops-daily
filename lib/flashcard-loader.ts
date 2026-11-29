@@ -60,6 +60,11 @@ export async function getFlashCardSet(id: string): Promise<FlashCardSet | null> 
   }
 }
 
+/** All flashcard sets with their cards. */
+export async function getFlashCardSetsWithCards(): Promise<FlashCardSet[]> {
+  return loadFlashCardSets();
+}
+
 /**
  * Get metadata for all flashcard sets (without full card data)
  */

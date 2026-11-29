@@ -53,6 +53,24 @@ test('games page features Opsville and links to the simulators', async ({ page }
   );
 });
 
+test('quiz and flashcard heroes answer and flip from the keyboard', async ({ page }) => {
+  await page.goto('/quizzes');
+  const options = page.getByRole('group', { name: /\?$/ }).getByRole('button');
+  // Retry until hydrated; an answered question ignores further presses.
+  await expect(async () => {
+    await options.first().press('Enter');
+    await expect(options.first()).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByRole('link', { name: /Take the full quiz/ })).toBeVisible();
+
+  await page.goto('/flashcards');
+  const card = page.getByRole('button', { name: /^Show answer/ });
+  await expect(async () => {
+    if ((await card.getAttribute('aria-pressed')) !== 'true') await card.press('Space');
+    await expect(card).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+  }).toPass();
+});
+
 test('representative article and simulator routes render', async ({ page }) => {
   await page.goto('/posts/reliable-webhook-delivery-retries-signatures-idempotency');
   await expect(page.getByRole('main')).toContainText(/webhook/i);
