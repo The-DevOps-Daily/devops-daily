@@ -288,7 +288,7 @@ export default function DevOpsSurvivalGuidePage() {
             <div className="mx-auto w-44 sm:w-52 md:w-full">
               <Image
                 src={`${IMG}/cover.webp`}
-                alt="Cover of The DevOps Survival Guide: an open, well-worn travel case packed with a map, a pager, a mug, a first-aid kit, a wrench, a network cable, a lantern and a server"
+                alt="Cover of The DevOps Survival Guide: the title in white with Survival in amber, the subtitle Practical DevOps in the Age of AI Agents and a faint terminal prompt on a near-black background"
                 width={640}
                 height={960}
                 preload
