@@ -50,6 +50,12 @@ For access to other repositories, do not use a personal access token. Create a G
 
 Pull request titles and bodies, branch names, commit messages, issue comments and labels are all chosen by whoever opens them. An expression inside `run:` is pasted into the script before the shell sees it, so `${{ github.event.pull_request.title }}` in a script runs the title as code. Here is a workflow with that mistake and several more:
 
+> **Gotcha:** If your GitHub Actions workflow fails with a "403 Forbidden"
+> error when trying to push commits or update repository files, check the
+> `GITHUB_TOKEN` permissions. Repositories can use read-only defaults for
+> the token. If the workflow needs to write repository contents, explicitly
+> grant the required permission, such as `contents: write`, in the workflow.
+
 ```yaml
 name: Triage
 
