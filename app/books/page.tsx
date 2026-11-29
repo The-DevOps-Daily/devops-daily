@@ -23,6 +23,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { SectionHeader } from '@/components/section-header';
@@ -485,9 +486,8 @@ export default function BooksPage() {
           { label: 'free to read online', value: freeOnlineCount },
           { label: 'topics', value: categories.length },
         ]}
-        sideContent={<CoverFan className="hidden w-[380px] xl:block 2xl:w-[440px]" />}
+        aside={<HeroArt name="books" />}
       >
-        <CoverFan className="mx-auto mb-8 w-full max-w-[340px] sm:mx-0 sm:max-w-[400px] xl:hidden" />
         <div className="flex flex-col gap-3 sm:flex-row">
           <a href={SAMPLE_PDF} target="_blank" rel="noopener" className={primaryButton}>
             <FileText className="h-4 w-4" strokeWidth={1.5} />
@@ -655,48 +655,6 @@ const primaryButton =
   'inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 const secondaryButton =
   'inline-flex items-center justify-center gap-2 rounded-md border border-border px-6 py-3 font-medium transition-colors hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
-
-// Back to front. Our book sits in the middle, in front of four covers from the list.
-const FAN = [
-  { cover: COVERS.linuxBundle, className: 'left-[4%] bottom-[8%] w-[22%] -rotate-[14deg]' },
-  { cover: COVERS.k8sInAction, className: 'right-[4%] bottom-[8%] w-[23%] rotate-[14deg]' },
-  { cover: COVERS.phoenix, className: 'left-[16%] bottom-[5%] w-[25%] -rotate-[7deg]' },
-  { cover: COVERS.sre, className: 'right-[16%] bottom-[5%] w-[26%] rotate-[7deg]' },
-];
-
-function CoverFan({ className }: { className?: string }) {
-  return (
-    <div
-      role="img"
-      aria-label="Covers of The DevOps Survival Guide, The Phoenix Project, Site Reliability Engineering, Kubernetes in Action and the Linux DevOps eBook Bundle"
-      className={cn('relative aspect-[16/9]', className)}
-    >
-      {FAN.map(({ cover, className: position }) => (
-        <Image
-          key={cover.src}
-          src={cover.src}
-          alt=""
-          width={cover.width}
-          height={cover.height}
-          sizes="8rem"
-          className={cn(
-            'absolute h-auto origin-bottom rounded-sm border border-border shadow-lg',
-            position
-          )}
-        />
-      ))}
-      <Image
-        src={OUR_BOOK_COVER}
-        alt=""
-        width={640}
-        height={960}
-        preload
-        sizes="(min-width: 1280px) 11rem, 8rem"
-        className="absolute bottom-[2%] left-1/2 h-auto w-[32%] -translate-x-1/2 rounded-md border border-border shadow-2xl"
-      />
-    </div>
-  );
-}
 
 function BookCover({ book }: { book: Book }) {
   if (book.cover) {

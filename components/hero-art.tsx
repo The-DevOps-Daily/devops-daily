@@ -22,6 +22,7 @@ export const HERO_ART = [
   'tshirts',
   'tools',
   'search',
+  'books',
 ] as const;
 
 export type HeroArtName = (typeof HERO_ART)[number];
