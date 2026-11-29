@@ -26,7 +26,7 @@
   /* Interactive elements should have clear focus states */
   a:focus-visible,
   button:focus-visible,
-  [role="button"]:focus-visible,
+  [role='button']:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
@@ -177,8 +177,14 @@ body[data-mobile-menu='open'] [data-cookie-banner] {
 
 /* Terminal CRT-style cursor blink — sharp on/off, not a soft pulse */
 @keyframes cursor-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
 }
 .animate-cursor-blink {
   animation: cursor-blink 1.06s steps(2, jump-none) infinite;
@@ -668,7 +674,8 @@ html {
 
 /* DevOps Survival Guide animations */
 @keyframes float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px);
   }
   50% {
@@ -677,7 +684,8 @@ html {
 }
 
 @keyframes gradient {
-  0%, 100% {
+  0%,
+  100% {
     background-position: 0% 50%;
   }
   50% {
@@ -727,7 +735,8 @@ html {
 }
 
 @keyframes shimmer {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateX(-100%);
   }
   50% {
@@ -819,12 +828,20 @@ html {
   text-transform: uppercase;
   margin-bottom: 0.3rem;
 }
-.post-callout__body { color: hsl(var(--foreground) / 0.9); }
-.post-callout__body > :first-child { margin-top: 0; }
-.post-callout__body > :last-child { margin-bottom: 0; }
+.post-callout__body {
+  color: hsl(var(--foreground) / 0.9);
+}
+.post-callout__body > :first-child {
+  margin-top: 0;
+}
+.post-callout__body > :last-child {
+  margin-bottom: 0;
+}
 /* inline code inside callouts: drop the Tailwind-typography backtick quotes */
 .post-callout code::before,
-.post-callout code::after { content: "" !important; }
+.post-callout code::after {
+  content: '' !important;
+}
 
 .post-callout--note,
 .post-callout--info {
@@ -832,41 +849,71 @@ html {
   background: rgb(59 130 246 / 0.055);
 }
 .post-callout--note .post-callout__icon,
-.post-callout--info .post-callout__icon { background: rgb(59 130 246 / 0.14); color: #3b82f6; }
+.post-callout--info .post-callout__icon {
+  background: rgb(59 130 246 / 0.14);
+  color: #3b82f6;
+}
 .post-callout--note .post-callout__label,
-.post-callout--info .post-callout__label { color: #1d4ed8; }
+.post-callout--info .post-callout__label {
+  color: #1d4ed8;
+}
 
 .post-callout--tip {
   border-color: rgb(16 185 129 / 0.3);
   background: rgb(16 185 129 / 0.055);
 }
-.post-callout--tip .post-callout__icon { background: rgb(16 185 129 / 0.14); color: #10b981; }
-.post-callout--tip .post-callout__label { color: #047857; }
+.post-callout--tip .post-callout__icon {
+  background: rgb(16 185 129 / 0.14);
+  color: #10b981;
+}
+.post-callout--tip .post-callout__label {
+  color: #047857;
+}
 
 .post-callout--warning {
   border-color: rgb(245 158 11 / 0.34);
   background: rgb(245 158 11 / 0.06);
 }
-.post-callout--warning .post-callout__icon { background: rgb(245 158 11 / 0.16); color: #d97706; }
-.post-callout--warning .post-callout__label { color: #b45309; }
+.post-callout--warning .post-callout__icon {
+  background: rgb(245 158 11 / 0.16);
+  color: #d97706;
+}
+.post-callout--warning .post-callout__label {
+  color: #b45309;
+}
 
 .post-callout--important {
   border-color: rgb(239 68 68 / 0.3);
   background: rgb(239 68 68 / 0.055);
 }
-.post-callout--important .post-callout__icon { background: rgb(239 68 68 / 0.14); color: #ef4444; }
-.post-callout--important .post-callout__label { color: #b91c1c; }
+.post-callout--important .post-callout__icon {
+  background: rgb(239 68 68 / 0.14);
+  color: #ef4444;
+}
+.post-callout--important .post-callout__label {
+  color: #b91c1c;
+}
 
 .dark .post-callout--note .post-callout__label,
-.dark .post-callout--info .post-callout__label { color: #3b82f6; }
-.dark .post-callout--tip .post-callout__label { color: #10b981; }
+.dark .post-callout--info .post-callout__label {
+  color: #3b82f6;
+}
+.dark .post-callout--tip .post-callout__label {
+  color: #10b981;
+}
 .dark .post-callout--warning .post-callout__icon,
-.dark .post-callout--warning .post-callout__label { color: #fbbf24; }
+.dark .post-callout--warning .post-callout__label {
+  color: #fbbf24;
+}
 .dark .post-callout--important .post-callout__icon,
-.dark .post-callout--important .post-callout__label { color: #f87171; }
+.dark .post-callout--important .post-callout__label {
+  color: #f87171;
+}
 
 /* Tabs code panel: no stray margin (CodeBlockWrapper is skipped via data-processed) */
-.post-tabs pre { margin: 0 !important; }
+.post-tabs pre {
+  margin: 0 !important;
+}
 
 /* Post list cards (components/posts-list.tsx). /posts renders every post, so
    each card uses these short classes instead of repeating long utility lists. */
@@ -979,5 +1026,47 @@ html {
     .group:hover .quiz-card-start::after {
       translate: calc(var(--spacing) * 1) 0;
     }
+  }
+}
+
+/* Index hero art (components/hero-art.tsx): a soft amber glow behind the
+   line drawing, softer in light mode. */
+.hero-art::before {
+  content: '';
+  position: absolute;
+  inset: 6% 4%;
+  background: radial-gradient(closest-side, hsl(var(--primary) / 0.09), transparent);
+}
+.dark .hero-art::before {
+  background: radial-gradient(closest-side, hsl(var(--primary) / 0.16), transparent);
+}
+
+/* The /flashcards sample card turns over in 3D. With reduced motion the faces
+   swap without the turn. */
+.hero-flip-inner {
+  transform-style: preserve-3d;
+}
+.hero-flip-face {
+  backface-visibility: hidden;
+}
+.hero-flip-back {
+  transform: rotateY(180deg);
+}
+.hero-flip[aria-pressed='true'] .hero-flip-inner {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-flip-inner {
+    transition: transform 500ms cubic-bezier(0.4, 0.2, 0.2, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-flip[aria-pressed='true'] .hero-flip-inner,
+  .hero-flip-back {
+    transform: none;
+  }
+  .hero-flip[aria-pressed='true'] .hero-flip-front,
+  .hero-flip[aria-pressed='false'] .hero-flip-back {
+    visibility: hidden;
   }
 }

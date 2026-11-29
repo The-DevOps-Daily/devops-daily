@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { QuizManager } from '@/components/games/quiz-manager';
-import { getQuizMetadata } from '@/lib/quiz-loader';
+import { getAllQuizzes, getQuizMetadata } from '@/lib/quiz-loader';
+import { pickHeroQuizSample } from '@/lib/hero-samples';
+import { HeroQuizQuestion } from '@/components/hero-asides/hero-quiz-question';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,18 +50,43 @@ export const metadata: Metadata = {
 };
 
 export default async function QuizzesPage() {
-  const quizzes = await getQuizMetadata();
+  const [quizzes, fullQuizzes] = await Promise.all([getQuizMetadata(), getAllQuizzes()]);
+  const sample = pickHeroQuizSample(fullQuizzes);
+  const questionCount = quizzes.reduce((sum, quiz) => sum + quiz.totalQuestions, 0);
+  const topics = new Set(quizzes.map((quiz) => quiz.category)).size;
 
   return (
     <div className="min-h-screen">
       <PageHero
-        title="Challenge Yourself, Level Up Your Skills"
-        accentWord="Level Up"
-        description="Master DevOps with interactive quizzes designed by industry experts. Test your knowledge, track your progress, and earn achievements as you advance."
+        title="Free DevOps Quizzes"
+        accentWord="Quizzes"
+        description="Short quizzes on the tools you use at work. Every answer comes with an explanation, so a wrong answer still teaches you something."
         icon={Trophy}
         breadcrumbs={[{ label: 'Quizzes' }]}
-        stats={[{ label: 'quizzes', value: quizzes.length }]}
+        stats={[
+          { label: 'quizzes', value: quizzes.length },
+          { label: 'questions', value: questionCount },
+          { label: 'topics', value: topics },
+        ]}
+        aside={<HeroArt name="quizzes" />}
       />
+
+      {sample && (
+        <section aria-labelledby="try-question" className="container mx-auto px-4 pt-10">
+          <div className="mx-auto flex max-w-4xl flex-col gap-6 rounded-md border border-border bg-muted/30 p-5 sm:p-6 md:flex-row md:items-center md:gap-10">
+            <div className="md:flex-1">
+              <h2 id="try-question" className="text-xl font-bold">
+                Warm up with one question
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                A real question from the {sample.category} quiz. Pick an answer to check it, then
+                take the full quiz or choose another one below.
+              </p>
+            </div>
+            <HeroQuizQuestion sample={sample} />
+          </div>
+        </section>
+      )}
 
       {/* Quizzes Section */}
       {quizzes.length > 0 ? (
@@ -143,9 +171,9 @@ export default async function QuizzesPage() {
               passionate about. Share your expertise with the DevOps community!
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg">
-                <GitFork className="mr-2 h-4 w-4" />
+              <Button size="lg" asChild>
                 <Link href="https://github.com/The-DevOps-Daily/devops-daily/issues/new/choose">
+                  <GitFork className="mr-2 h-4 w-4" />
                   Contribute Questions
                 </Link>
               </Button>

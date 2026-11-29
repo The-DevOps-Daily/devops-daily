@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Search } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { SearchPageClient } from '@/components/search-page-client';
 
@@ -64,6 +65,7 @@ export default function SearchPage() {
         icon={Search}
         breadcrumbs={[{ label: 'Search' }]}
         stats={getIndexStats()}
+        aside={<HeroArt name="search" />}
       />
 
       <Suspense

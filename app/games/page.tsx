@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, Dice6, FlaskConical, Gamepad2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { CarbonAds } from '@/components/carbon-ads';
@@ -89,6 +90,7 @@ export default async function GamesPage() {
           { label: 'arcade and party games', value: games.length },
           { label: 'simulators', value: simulators.length },
         ]}
+        aside={<HeroArt name="games" />}
       >
         <Link
           href="/simulators"

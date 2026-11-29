@@ -1,3 +1,4 @@
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { getPagedTags } from '@/lib/tags';
 import { BreadcrumbSchema } from '@/components/schema-markup';
@@ -41,6 +42,10 @@ export const metadata: Metadata = {
 
 export default async function TagsPage() {
   const tags = await getPagedTags();
+  const topTag = tags.reduce<(typeof tags)[number] | undefined>(
+    (top, tag) => (!top || tag.count > top.count ? tag : top),
+    undefined
+  );
 
   const schemaItems = [
     { name: 'Home', url: '/' },
@@ -52,11 +57,16 @@ export default async function TagsPage() {
       <BreadcrumbSchema items={schemaItems} />
 
       <PageHero
-        title="Tags"
-        description="Browse all DevOps topics and tags."
+        title="DevOps Tags"
+        accentWord="Tags"
+        description="Narrower than categories: one tag per tool or idea, like Docker, Terraform or Postgres. Each tag lists every post about it."
         icon={Tags}
         breadcrumbs={[{ label: 'Tags' }]}
-        stats={[{ label: 'tags', value: tags.length }]}
+        stats={[
+          { label: 'tags', value: tags.length },
+          ...(topTag ? [{ label: `posts tagged ${topTag.name}`, value: topTag.count }] : []),
+        ]}
+        aside={<HeroArt name="tags" />}
       />
 
       <div className="container mx-auto px-4 py-8">

@@ -1,6 +1,7 @@
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { StickySidebar } from '@/components/sticky-sidebar';
-import { getAllNews } from '@/lib/news';
+import { countDigestUpdates, getAllNews } from '@/lib/news';
+import { HeroArt } from '@/components/hero-art';
 import Link from 'next/link';
 import Image from 'next/image';
 import { CalendarDays, Newspaper } from 'lucide-react';
@@ -42,19 +43,24 @@ export const metadata = {
 
 export default async function NewsPage() {
   const news = await getAllNews();
+  const latest = news[0];
 
   return (
     <div className="min-h-screen">
       <PageHero
         icon={Newspaper}
         title="DevOps Weekly Digest"
-        description="Curated weekly updates from 70+ DevOps sources covering the latest in Kubernetes, cloud native, CI/CD, and more."
+        accentWord="Weekly"
+        description="Every week we read 70+ DevOps sources and keep what is worth your time: releases, security fixes and changes you may need to act on."
         breadcrumbs={[{ label: 'News' }]}
         stats={[
-          { label: 'Sources', value: '70+' },
-          { label: news.length === 1 ? 'Digest' : 'Digests', value: news.length },
-          { label: 'Updates', value: 'Weekly' },
+          { label: 'sources', value: '70+' },
+          { label: news.length === 1 ? 'digest' : 'digests', value: news.length },
+          ...(latest
+            ? [{ label: 'updates this week', value: countDigestUpdates(latest.content) }]
+            : []),
         ]}
+        aside={<HeroArt name="news" />}
       />
 
       <div className="container mx-auto px-4 py-8 max-w-7xl">

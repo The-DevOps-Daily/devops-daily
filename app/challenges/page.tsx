@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { GitPullRequest, ShieldCheck, Swords } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { InlineSponsors } from '@/components/inline-sponsors';
 import { ChallengeCard } from '@/components/challenges/challenge-card';
@@ -72,6 +73,7 @@ export default async function ChallengesPage() {
           { label: 'challenges', value: challenges.length },
           { label: 'graded checks', value: checks },
         ]}
+        aside={<HeroArt name="challenges" />}
       />
 
       <section className="container mx-auto max-w-6xl px-4 py-10">

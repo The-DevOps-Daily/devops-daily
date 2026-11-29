@@ -45,6 +45,7 @@ export default async function NewslettersPage() {
       <PageHero
         icon={Mail}
         title="Newsletter Archive"
+        accentWord="Newsletter"
         description="Every Monday we send a roundup of the week's posts, simulators, and learning resources. Browse past issues or subscribe to get the next one."
         breadcrumbs={[{ label: 'Newsletter Archive' }]}
         stats={[

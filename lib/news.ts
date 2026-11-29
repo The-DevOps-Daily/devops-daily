@@ -137,3 +137,10 @@ export async function getNewsYears(): Promise<number[]> {
     throw error;
   }
 }
+
+const HEADLINE_LINE = /^\*\*\[(.+)\]\((https?:\/\/[^\s)]+)\)\*\*$/;
+
+/** How many linked updates a digest has. */
+export function countDigestUpdates(content: string): number {
+  return content.split('\n').filter((line) => HEADLINE_LINE.test(line.trim())).length;
+}

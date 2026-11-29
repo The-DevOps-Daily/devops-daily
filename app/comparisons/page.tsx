@@ -1,3 +1,4 @@
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { ComparisonsList } from '@/components/comparisons/comparisons-list';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
@@ -39,16 +40,23 @@ export const metadata: Metadata = {
 
 export default async function ComparisonsPage() {
   const comparisons = await getAllComparisons();
+  const toolCount = new Set(
+    comparisons.flatMap((c) => [c.toolA.name.toLowerCase(), c.toolB.name.toLowerCase()])
+  ).size;
 
   return (
     <div className="min-h-screen">
       <PageHero
         title="DevOps Tool Comparisons"
         accentWord="Comparisons"
-        description="Compare popular DevOps tools side by side. Feature comparison tables, pros and cons, use cases, and honest verdicts."
+        description="Two tools side by side: feature tables, pros and cons, use cases and a clear verdict on when to pick which."
         icon={Scale}
         breadcrumbs={[{ label: 'Comparisons' }]}
-        stats={[{ label: 'comparisons', value: comparisons.length }]}
+        stats={[
+          { label: 'comparisons', value: comparisons.length },
+          { label: 'tools compared', value: toolCount },
+        ]}
+        aside={<HeroArt name="comparisons" />}
       />
 
       <div className="py-8 container mx-auto px-4 grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -62,8 +70,8 @@ export default async function ComparisonsPage() {
               <MessageSquarePlus className="w-10 h-10 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">Suggest a Comparison</h3>
               <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">
-                Have two DevOps tools you want compared? Open an issue on our GitHub
-                repository and we will add it to the list.
+                Have two DevOps tools you want compared? Open an issue on our GitHub repository and
+                we will add it to the list.
               </p>
               <a
                 href="https://github.com/The-DevOps-Daily/devops-daily/issues/new?title=Comparison+Suggestion:+Tool+A+vs+Tool+B&labels=comparison,content"
