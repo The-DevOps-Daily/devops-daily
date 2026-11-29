@@ -171,9 +171,9 @@ export default async function QuizzesPage() {
               passionate about. Share your expertise with the DevOps community!
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg">
-                <GitFork className="mr-2 h-4 w-4" />
+              <Button size="lg" asChild>
                 <Link href="https://github.com/The-DevOps-Daily/devops-daily/issues/new/choose">
+                  <GitFork className="mr-2 h-4 w-4" />
                   Contribute Questions
                 </Link>
               </Button>
