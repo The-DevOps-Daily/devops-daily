@@ -19,13 +19,14 @@ interface PageHeroProps {
   badge?: string;
   children?: React.ReactNode;
   /**
-   * A small live preview of the page's content. On lg+ it sits right of the
-   * text, vertically centred; below lg it goes under the text. Give it a fixed
+   * Art for the page, usually <HeroArt>. On lg+ it sits right of the text,
+   * vertically centred; on tablets it goes under the text. Give it a fixed
    * size so it causes no layout shift.
    */
   aside?: React.ReactNode;
-  /** Set false to hide the aside below lg, when it adds nothing on a phone. */
-  asideOnMobile?: boolean;
+  /** Phones skip the aside, so the page content stays near the top. Set true
+   *  to show it under the text there too. */
+  asideOnPhones?: boolean;
   /**
    * Older overlay slot in the decorative right region on lg+ screens (hidden
    * below). Prefer `aside` for new pages.
@@ -48,7 +49,7 @@ export function PageHero({
   badge,
   children,
   aside,
-  asideOnMobile = true,
+  asideOnPhones = false,
   sideContent,
   interactiveSideContent = false,
 }: PageHeroProps) {
@@ -275,7 +276,7 @@ export function PageHero({
           </div>
 
           {aside && (
-            <div className={cn('mt-8 lg:mt-0 lg:shrink-0', !asideOnMobile && 'hidden lg:block')}>
+            <div className={cn('mt-8 lg:mt-0 lg:shrink-0', !asideOnPhones && 'hidden sm:block')}>
               {aside}
             </div>
           )}

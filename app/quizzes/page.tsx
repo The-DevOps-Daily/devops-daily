@@ -3,6 +3,7 @@ import { QuizManager } from '@/components/games/quiz-manager';
 import { getAllQuizzes, getQuizMetadata } from '@/lib/quiz-loader';
 import { pickHeroQuizSample } from '@/lib/hero-samples';
 import { HeroQuizQuestion } from '@/components/hero-asides/hero-quiz-question';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { Button } from '@/components/ui/button';
 import {
@@ -67,8 +68,25 @@ export default async function QuizzesPage() {
           { label: 'questions', value: questionCount },
           { label: 'topics', value: topics },
         ]}
-        aside={sample && <HeroQuizQuestion sample={sample} />}
+        aside={<HeroArt name="quizzes" />}
       />
+
+      {sample && (
+        <section aria-labelledby="try-question" className="container mx-auto px-4 pt-10">
+          <div className="mx-auto flex max-w-4xl flex-col gap-6 rounded-md border border-border bg-muted/30 p-5 sm:p-6 md:flex-row md:items-center md:gap-10">
+            <div className="md:flex-1">
+              <h2 id="try-question" className="text-xl font-bold">
+                Warm up with one question
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                A real question from the {sample.category} quiz. Pick an answer to check it, then
+                take the full quiz or choose another one below.
+              </p>
+            </div>
+            <HeroQuizQuestion sample={sample} />
+          </div>
+        </section>
+      )}
 
       {/* Quizzes Section */}
       {quizzes.length > 0 ? (

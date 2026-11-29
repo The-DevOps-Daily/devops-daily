@@ -138,28 +138,7 @@ export async function getNewsYears(): Promise<number[]> {
   }
 }
 
-/** A linked headline from a digest, with the source line under it. */
-export type DigestHeadline = { title: string; url: string; source?: string };
-
 const HEADLINE_LINE = /^\*\*\[(.+)\]\((https?:\/\/[^\s)]+)\)\*\*$/;
-
-/**
- * The first linked headlines of a digest. Digests open with the editor's top
- * picks, so these are the week's lead stories.
- */
-export function getDigestHeadlines(content: string, limit = 3): DigestHeadline[] {
-  const lines = content.split('\n').map((line) => line.trim());
-  const headlines: DigestHeadline[] = [];
-  for (let i = 0; i < lines.length && headlines.length < limit; i++) {
-    const match = HEADLINE_LINE.exec(lines[i]);
-    if (!match) continue;
-    const next = lines[i + 1];
-    const headline: DigestHeadline = { title: match[1], url: match[2] };
-    if (next && !next.startsWith('**') && !next.startsWith('#')) headline.source = next;
-    headlines.push(headline);
-  }
-  return headlines;
-}
 
 /** How many linked updates a digest has. */
 export function countDigestUpdates(content: string): number {

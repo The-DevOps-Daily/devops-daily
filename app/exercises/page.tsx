@@ -3,6 +3,7 @@ import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { getAllExercises, getExerciseStats } from '@/lib/exercises';
 import { Target } from 'lucide-react';
 import type { Metadata } from 'next';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 
 export const metadata: Metadata = {
@@ -42,15 +43,16 @@ export default async function ExercisesPage() {
   return (
     <div className="min-h-screen">
       <PageHero
-        title="Learn DevOps Through Real-World Exercises"
-        accentWord="Real-World"
-        description="Strengthen your DevOps expertise with hands-on exercises designed to simulate real-world environments. Build skills through practice, not theory."
+        title="Hands-On DevOps Exercises"
+        accentWord="Exercises"
+        description="Real tasks with a goal, the commands to run and a way to check each step. Run them on your machine, in a container or in the cloud."
         icon={Target}
         breadcrumbs={[{ label: 'Exercises' }]}
         stats={[
           { label: 'exercises', value: stats.total },
           { label: 'min avg. time', value: Math.round(stats.averageTime) },
         ]}
+        aside={<HeroArt name="exercises" />}
       />
 
       <div className="py-8 container mx-auto px-4 grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -64,7 +66,6 @@ export default async function ExercisesPage() {
           <SponsorSidebar />
         </aside>
       </div>
-
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Map } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { roadmapCatalog, type RoadmapEntry } from '@/lib/roadmap-catalog';
 
@@ -93,8 +94,15 @@ export default function RoadmapsPage() {
       <PageHero
         icon={Map}
         title="DevOps Roadmaps"
-        description="Structured learning paths with links to our guides, simulators, labs and quizzes. Start with the full DevOps roadmap, or take a shorter path to your first role or into security."
+        accentWord="Roadmaps"
+        description="Learning paths where every step links to our guides, simulators, labs and quizzes. Take the full DevOps roadmap, or a shorter path to your first role or into security."
+        stats={[
+          { label: 'roadmaps', value: roadmapCatalog.length },
+          { label: 'topics on the full roadmap', value: main.totals.topics },
+          { label: 'projects', value: main.totals.projects },
+        ]}
         breadcrumbs={[{ label: 'Roadmaps' }]}
+        aside={<HeroArt name="roadmaps" />}
       />
 
       <section className="py-10 md:py-14">

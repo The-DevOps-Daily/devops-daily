@@ -1,4 +1,5 @@
 import { CategoryGrid } from '@/components/category-grid';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { FolderOpen } from 'lucide-react';
 import { getAllCategories } from '@/lib/categories';
@@ -39,11 +40,19 @@ export default async function CategoriesPage() {
   return (
     <div>
       <PageHero
-        title="Categories"
-        description="Browse all our DevOps categories."
+        title="DevOps Topic Categories"
+        accentWord="Categories"
+        description="Every post and guide, sorted by topic: Linux, containers, Kubernetes, CI/CD, cloud, databases, security and more."
         icon={FolderOpen}
         breadcrumbs={[{ label: 'Categories' }]}
-        stats={[{ label: 'categories', value: categories.length }]}
+        stats={[
+          { label: 'categories', value: categories.length },
+          {
+            label: 'posts and guides',
+            value: categories.reduce((sum, c) => sum + (c.count ?? 0), 0),
+          },
+        ]}
+        aside={<HeroArt name="categories" />}
       />
       <div className="container mx-auto px-4">
         <CategoryGrid categories={categories} className="my-8" />

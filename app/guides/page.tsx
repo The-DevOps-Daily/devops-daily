@@ -2,10 +2,8 @@ import { GuidesList } from '@/components/guides-list';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { BookOpen } from 'lucide-react';
-import { GuideChaptersCard } from '@/components/hero-asides/guide-chapters-card';
+import { HeroArt } from '@/components/hero-art';
 import { getAllGuides, partReadingMinutes, toGuideSummary } from '@/lib/guides';
-
-const HERO_CHAPTERS = 5;
 
 export const metadata = {
   title: 'Guides',
@@ -47,12 +45,6 @@ export default async function GuidesPage() {
       0
     ) / 60
   );
-  const newest = guides[0];
-  const newestParts = newest?.parts.map((part) => ({
-    slug: part.slug,
-    title: part.navTitle ?? part.title,
-    minutes: partReadingMinutes(part.content),
-  }));
 
   return (
     <div>
@@ -67,19 +59,7 @@ export default async function GuidesPage() {
           { label: 'chapters', value: chapters },
           { label: 'hours of reading', value: readingHours },
         ]}
-        aside={
-          newest &&
-          newestParts && (
-            <GuideChaptersCard
-              slug={newest.slug}
-              title={newest.title}
-              totalMinutes={newestParts.reduce((sum, part) => sum + part.minutes, 0)}
-              partSlugs={newestParts.map((part) => part.slug)}
-              parts={newestParts.slice(0, HERO_CHAPTERS)}
-            />
-          )
-        }
-        asideOnMobile={false}
+        aside={<HeroArt name="guides" />}
       />
 
       <div className="container mx-auto px-4">

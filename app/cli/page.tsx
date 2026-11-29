@@ -11,6 +11,7 @@ import {
   Stethoscope,
   Terminal,
 } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { Button } from '@/components/ui/button';
@@ -102,6 +103,11 @@ export default function CliPage() {
         description="Learn DevOps from your terminal. Posts, quizzes, flashcards, checklists and the incident of the day, free and open source."
         icon={Terminal}
         breadcrumbs={[{ label: 'CLI' }]}
+        stats={[
+          { label: 'commands', value: FEATURES.length },
+          { label: 'ways to install', value: INSTALL.length },
+        ]}
+        aside={<HeroArt name="cli" />}
       />
       <div className="container mx-auto max-w-4xl space-y-12 px-4 py-10">
         <section aria-labelledby="try">

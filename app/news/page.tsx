@@ -1,7 +1,7 @@
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { StickySidebar } from '@/components/sticky-sidebar';
-import { countDigestUpdates, getAllNews, getDigestHeadlines } from '@/lib/news';
-import { DigestHeadlines } from '@/components/hero-asides/digest-headlines';
+import { countDigestUpdates, getAllNews } from '@/lib/news';
+import { HeroArt } from '@/components/hero-art';
 import Link from 'next/link';
 import Image from 'next/image';
 import { CalendarDays, Newspaper } from 'lucide-react';
@@ -44,7 +44,6 @@ export const metadata = {
 export default async function NewsPage() {
   const news = await getAllNews();
   const latest = news[0];
-  const headlines = latest ? getDigestHeadlines(latest.content, 3) : [];
 
   return (
     <div className="min-h-screen">
@@ -61,18 +60,7 @@ export default async function NewsPage() {
             ? [{ label: 'updates this week', value: countDigestUpdates(latest.content) }]
             : []),
         ]}
-        aside={
-          latest &&
-          headlines.length > 0 && (
-            <DigestHeadlines
-              digestSlug={latest.slug}
-              week={latest.week}
-              date={latest.date}
-              headlines={headlines}
-              updateCount={countDigestUpdates(latest.content)}
-            />
-          )
-        }
+        aside={<HeroArt name="news" />}
       />
 
       <div className="container mx-auto px-4 py-8 max-w-7xl">

@@ -6,6 +6,7 @@ import {
   getQuestionCountsByTier,
   getAllTopics,
 } from '@/content/interview-questions';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { QuestionBrowser } from '@/components/interview-questions/question-browser';
 import { toQuestionSummary, type ExperienceTier } from '@/lib/interview-utils';
@@ -114,6 +115,7 @@ export default function InterviewQuestionsPage() {
           { label: 'topics', value: topics.length },
           { label: 'levels', value: 3 },
         ]}
+        aside={<HeroArt name="interview-questions" />}
       />
 
       <div className="container mx-auto px-4 max-w-4xl py-10">

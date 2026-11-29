@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ArrowRight, Calculator, Lightbulb, Wrench } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,7 @@ export default function ToolsIndexPage() {
           { label: 'tools', value: TOOLS.length },
           { label: 'categories', value: categoryCount },
         ]}
+        aside={<HeroArt name="tools" />}
       />
 
       <section className="container mx-auto px-4 py-8">

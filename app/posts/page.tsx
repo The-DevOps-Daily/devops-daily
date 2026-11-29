@@ -3,7 +3,7 @@ import { PageHero } from '@/components/page-hero';
 import { FileText } from 'lucide-react';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { InlineSponsors } from '@/components/inline-sponsors';
-import { LatestPostsFan } from '@/components/hero-asides/latest-posts-fan';
+import { HeroArt } from '@/components/hero-art';
 import { countRecentPosts, getAllPosts, toPostSummary } from '@/lib/posts';
 
 export const metadata = {
@@ -56,8 +56,7 @@ export default async function PostsPage() {
           { label: 'new in 30 days', value: newThisMonth },
           { label: 'categories', value: categories },
         ]}
-        aside={<LatestPostsFan posts={summaries.slice(0, 3)} />}
-        asideOnMobile={false}
+        aside={<HeroArt name="posts" />}
       />
 
       <div className="container mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8 my-8">

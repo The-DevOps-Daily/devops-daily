@@ -1,3 +1,4 @@
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -109,10 +110,11 @@ const tools: Tool[] = [
       { text: 'Cloud Provider', variant: 'outline' },
       { text: 'SaaS', variant: 'secondary' },
     ],
- },
- {
+  },
+  {
     name: 'Acronis',
-    description: 'Cyber protection solution providing backup, disaster recovery, and ransomware protection for hybrid cloud environments.',
+    description:
+      'Cyber protection solution providing backup, disaster recovery, and ransomware protection for hybrid cloud environments.',
     href: 'https://www.acronis.com/',
     category: 'security',
     icon: Shield,
@@ -124,8 +126,8 @@ const tools: Tool[] = [
     ],
   },
   {
-   name: 'Terraform',
-   description: 'Infrastructure as code tool for provisioning and managing cloud infrastructure.',
+    name: 'Terraform',
+    description: 'Infrastructure as code tool for provisioning and managing cloud infrastructure.',
     href: 'https://www.terraform.io/',
     category: 'infrastructure',
     icon: Server,
@@ -270,10 +272,10 @@ const tools: Tool[] = [
     description:
       'Monitoring service for cloud-scale applications, providing observability of servers, databases, tools, and services.',
     href: 'https://www.datadoghq.com/',
-   category: 'monitoring',
-   icon: Gauge,
-   isPremium: true,
-   badges: [
+    category: 'monitoring',
+    icon: Gauge,
+    isPremium: true,
+    badges: [
       { text: 'Monitoring', variant: 'outline' },
       { text: 'APM', variant: 'secondary' },
       { text: 'SaaS', variant: 'default' },
@@ -310,10 +312,10 @@ const tools: Tool[] = [
     category: 'infrastructure',
     icon: PencilRuler,
     badges: [{ text: 'Configuration Management', variant: 'outline' }],
- },
- {
-   name: 'HashiCorp Vault',
-   description: 'Tool for securely accessing secrets like API keys, passwords, and certificates.',
+  },
+  {
+    name: 'HashiCorp Vault',
+    description: 'Tool for securely accessing secrets like API keys, passwords, and certificates.',
     href: 'https://www.vaultproject.io/',
     category: 'security',
     icon: Lock,
@@ -339,10 +341,10 @@ const tools: Tool[] = [
     name: 'MongoDB',
     description: 'Document-oriented NoSQL database used for high volume data storage.',
     href: 'https://www.mongodb.com/',
-   category: 'database',
-   icon: Database,
-   badges: [
-     { text: 'NoSQL', variant: 'outline' },
+    category: 'database',
+    icon: Database,
+    badges: [
+      { text: 'NoSQL', variant: 'outline' },
       { text: 'Document DB', variant: 'secondary' },
     ],
   },
@@ -424,10 +426,10 @@ const tools: Tool[] = [
     description:
       'Developer security platform to find and fix vulnerabilities in code, containers, and dependencies.',
     href: 'https://snyk.io/',
-   category: 'security',
-   icon: Shield,
-   isNew: true,
-   badges: [
+    category: 'security',
+    icon: Shield,
+    isNew: true,
+    badges: [
       { text: 'Security', variant: 'outline' },
       { text: 'Vulnerability Scanning', variant: 'secondary' },
       { text: 'New', variant: 'default' },
@@ -446,13 +448,15 @@ export default function ToolboxPage() {
     <div className="min-h-screen pb-16">
       <PageHero
         title="DevOps Toolbox"
-        description="Curated tools and resources to streamline your DevOps workflow."
+        accentWord="Toolbox"
+        description="Hand-picked tools and services for DevOps work, from cloud and CI/CD to monitoring and security, each with a short note on what it does."
         icon={PencilRuler}
         breadcrumbs={[{ label: 'Toolbox' }]}
         stats={[
           { label: 'tools', value: tools.length },
           { label: 'categories', value: categories.length - 1 },
         ]}
+        aside={<HeroArt name="toolbox" />}
       />
 
       {/* Cross-link to /tools */}
@@ -462,13 +466,10 @@ export default function ToolboxPage() {
           <div className="flex-1 text-sm">
             <span className="text-foreground font-medium">Need a calculator or decoder?</span>{' '}
             <span className="text-muted-foreground">
-              For first-party browser tools (CIDR, JWT, cron, base64, UUID, K8s resources),
-              head to{' '}
+              For first-party browser tools (CIDR, JWT, cron, base64, UUID, K8s resources), head
+              to{' '}
             </span>
-            <Link
-              href="/tools"
-              className="text-primary hover:underline font-medium"
-            >
+            <Link href="/tools" className="text-primary hover:underline font-medium">
               /tools
             </Link>
             <span className="text-muted-foreground">.</span>

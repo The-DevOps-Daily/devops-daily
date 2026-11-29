@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getFlashCardSetsWithCards } from '../lib/flashcard-loader';
 import { pickHeroFlashcardSample, pickHeroQuizSample } from '../lib/hero-samples';
-import { countDigestUpdates, getAllNews, getDigestHeadlines } from '../lib/news';
+import { countDigestUpdates } from '../lib/news';
 import { getAllQuizzes } from '../lib/quiz-loader';
 import type { QuizConfig, QuizQuestion } from '../lib/quiz-types';
 
@@ -73,34 +73,20 @@ describe('pickHeroFlashcardSample', () => {
   });
 });
 
-describe('digest headlines', () => {
-  const content = [
-    '## This week in short',
-    '',
-    '**[First story](https://example.com/1)**',
-    'Example Blog · Nov 20',
-    'Summary.',
-    '',
-    '**[Second story](https://example.com/2)**',
-    '',
-    '## Releases',
-    '- **Helm** [4.3.2](https://example.com/helm)',
-    '**[Third story](https://example.com/3)**',
-    'Other Blog · Nov 19',
-  ].join('\n');
-
-  it('reads the first linked headlines with their source line', () => {
-    expect(getDigestHeadlines(content, 2)).toEqual([
-      { title: 'First story', url: 'https://example.com/1', source: 'Example Blog · Nov 20' },
-      { title: 'Second story', url: 'https://example.com/2' },
-    ]);
+describe('countDigestUpdates', () => {
+  it('counts the linked headlines of a digest', () => {
+    const content = [
+      '## This week in short',
+      '',
+      '**[First story](https://example.com/1)**',
+      'Example Blog · Nov 20',
+      '',
+      '**[Second story](https://example.com/2)**',
+      '',
+      '## Releases',
+      '- **Helm** [4.3.2](https://example.com/helm)',
+      '**[Third story](https://example.com/3)**',
+    ].join('\n');
     expect(countDigestUpdates(content)).toBe(3);
-  });
-
-  it('finds three headlines in the newest real digest', async () => {
-    const [latest] = await getAllNews();
-    const headlines = getDigestHeadlines(latest.content, 3);
-    expect(headlines).toHaveLength(3);
-    for (const headline of headlines) expect(headline.url).toMatch(/^https:\/\//);
   });
 });

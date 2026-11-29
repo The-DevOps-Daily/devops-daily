@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, FlaskConical, Gamepad2, Lightbulb } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHero } from '@/components/page-hero';
-import { LottiePlayer } from '@/components/lottie-player';
+import { HeroArt } from '@/components/hero-art';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { CarbonAds } from '@/components/carbon-ads';
 import { GameCard, toCardGame } from '@/components/game-card';
@@ -92,14 +92,7 @@ export default async function SimulatorsPage() {
           { label: 'simulators', value: simulators.length },
           { label: 'topics', value: groups.length },
         ]}
-        aside={
-          <LottiePlayer
-            path="/lottie/games-hero.json"
-            className="h-48 w-64 xl:h-56 xl:w-72"
-            ariaLabel="Animated terminal window surrounded by floating shapes"
-          />
-        }
-        asideOnMobile={false}
+        aside={<HeroArt name="simulators" />}
       />
 
       <section className="container mx-auto px-4 py-8">

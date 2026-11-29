@@ -53,7 +53,7 @@ test('games page features Opsville and links to the simulators', async ({ page }
   );
 });
 
-test('quiz and flashcard heroes answer and flip from the keyboard', async ({ page }) => {
+test('quiz and flashcard samples answer and flip from the keyboard', async ({ page }) => {
   await page.goto('/quizzes');
   const options = page.getByRole('group', { name: /\?$/ }).getByRole('button');
   // Retry until hydrated; an answered question ignores further presses.
@@ -69,6 +69,24 @@ test('quiz and flashcard heroes answer and flip from the keyboard', async ({ pag
     if ((await card.getAttribute('aria-pressed')) !== 'true') await card.press('Space');
     await expect(card).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
   }).toPass();
+});
+
+test('index hero art loads the drawing for the active theme', async ({ page }) => {
+  test.skip(test.info().project.name === 'mobile-chromium', 'Phones skip the hero art.');
+  for (const theme of ['light', 'dark']) {
+    await page.addInitScript((selected) => localStorage.setItem('theme', selected), theme);
+    await page.goto('/quizzes');
+    await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
+    const art = page.locator('.hero-art img:visible');
+    await expect(art).toHaveCount(1);
+    await expect(art).toHaveAttribute(
+      'src',
+      theme === 'light' ? /-light\.webp$/ : /\/quizzes\.webp$/
+    );
+    await expect
+      .poll(() => art.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  }
 });
 
 test('representative article and simulator routes render', async ({ page }) => {
@@ -127,6 +145,7 @@ const A11Y_PAGES = [
   { name: 'comparison', path: '/comparisons/argocd-vs-flux' },
   { name: 'game', path: '/games/webhook-delivery-simulator' },
   { name: 'challenges listing', path: '/challenges' },
+  { name: 'quizzes listing', path: '/quizzes' },
 ];
 
 // Known issue, tracked in #539: the light-mode brand amber (--primary, rendered

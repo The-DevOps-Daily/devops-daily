@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getAllFlashCardSets, getFlashCardSetsWithCards } from '@/lib/flashcard-loader';
 import { pickHeroFlashcardSample } from '@/lib/hero-samples';
 import { HeroFlashcard } from '@/components/hero-asides/hero-flashcard';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -73,8 +74,25 @@ export default async function FlashcardsPage() {
           { label: 'cards', value: cardCount },
           { label: 'topics', value: topics },
         ]}
-        aside={sample && <HeroFlashcard sample={sample} />}
+        aside={<HeroArt name="flashcards" />}
       />
+
+      {sample && (
+        <section aria-labelledby="try-card" className="container mx-auto px-4 pt-10">
+          <div className="mx-auto flex max-w-4xl flex-col gap-6 rounded-md border border-border bg-muted/30 p-5 sm:p-6 md:flex-row md:items-center md:gap-10">
+            <div className="md:flex-1">
+              <h2 id="try-card" className="text-xl font-bold">
+                Try one card
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                A real card from the {sample.setTitle} set. Answer it in your head, then flip it to
+                check.
+              </p>
+            </div>
+            <HeroFlashcard sample={sample} />
+          </div>
+        </section>
+      )}
 
       {/* Flashcard Sets Grid */}
       {flashcardSets.length > 0 ? (
