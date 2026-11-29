@@ -43,7 +43,7 @@ export default function TshirtsPage() {
         badge="New"
         icon={Shirt}
         description="Funny developer, DevOps, and SRE quotes as clean, print-ready designs. Download the SVG or PNG and print your own. Free to use, no attribution required."
-        breadcrumbs={[{ label: 'Home', href: '/' }, { label: 'T-Shirts' }]}
+        breadcrumbs={[{ label: 'T-Shirts' }]}
         stats={[
           { label: 'designs', value: tshirtDesigns.length },
           { label: 'price', value: 'Free' },

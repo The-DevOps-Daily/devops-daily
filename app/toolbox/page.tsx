@@ -449,6 +449,10 @@ export default function ToolboxPage() {
         description="Curated tools and resources to streamline your DevOps workflow."
         icon={PencilRuler}
         breadcrumbs={[{ label: 'Toolbox' }]}
+        stats={[
+          { label: 'tools', value: tools.length },
+          { label: 'categories', value: categories.length - 1 },
+        ]}
       />
 
       {/* Cross-link to /tools */}
@@ -477,7 +481,7 @@ export default function ToolboxPage() {
         <div className="container mx-auto px-4">
           <Tabs defaultValue="all" className="w-full">
             <div className="mb-8 overflow-x-auto pb-2">
-              <TabsList className="h-auto p-1 w-full sm:w-auto inline-flex">
+              <TabsList className="h-auto p-1 w-max sm:w-auto inline-flex justify-start">
                 {categories.map((category) => (
                   <TabsTrigger
                     key={category.id}
