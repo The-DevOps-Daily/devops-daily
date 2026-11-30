@@ -1,5 +1,5 @@
 ---
-title: 'Best Supabase Alternatives in 2026: Free Plans Side by Side, and What Happens When a Project Goes Idle'
+title: 'Best Supabase Alternatives in 2027: Free Plans Side by Side, and What Happens When a Project Goes Idle'
 excerpt: 'We compared the free plans of Neon, Firebase, Appwrite, Convex, Nhost, AWS Amplify and PocketBase with Supabase: projects, database storage, compute, auth users, file storage and functions, read from each live pricing page on 24 November 2026. Then we timed what idle costs: a Neon compute that had scaled to zero answered its first query in 0.7 to 3.4 seconds, and a paused Supabase project took 185 to 201 seconds from the restore request to its first query.'
 category:
   name: 'Cloud'
@@ -43,7 +43,7 @@ Most "Supabase alternatives" lists compare features. This one compares the thing
 
 ## How we compared
 
-**Prices and limits.** Every limit in this post comes from the vendor's live pricing page or its docs, read on 24 November 2026 (verified on 2026-11-24). Each vendor section links the pages we used. Free plans change often: Neon raised its storage from 0.5 GB to 1 GB on 2 October 2026, Supabase now keeps a paused project restorable for up to a year, and Xata and PlanetScale no longer have free tiers at all. Check the linked page before you commit.
+**Prices and limits.** Every limit in this post comes from the vendor's live pricing page or its docs, read on 24 November 2026 (verified on 2026-11-24). Each vendor section links the pages we used. Free plans change often: Neon raised its storage from 0.5 GB to 1 GB on 2 October 2026, Supabase now keeps a paused project restorable for up to a year, and Xata and PlanetScale no longer have free tiers at all. We re-check these limits during 2027, but check the linked page before you commit.
 
 **Where a page did not say, we say so.** Several vendors do not state whether a card is needed to sign up, how many projects a free account can have, or what happens on the free plan at a limit. Where a cell depends on that, it says "not stated" or "none documented" instead of a guess.
 
