@@ -6,7 +6,7 @@ category:
   slug: 'kubernetes'
 date: '2026-09-29'
 publishedAt: '2026-09-29T09:00:00Z'
-updatedAt: '2026-09-29T09:00:00Z'
+updatedAt: '2026-11-30T09:00:00Z'
 readingTime: '12 min read'
 author:
   name: 'DevOps Daily Team'
@@ -20,7 +20,7 @@ tags:
   - Docker
 ---
 
-containerd 1.7 reaches the end of its support window this month, and Kubernetes has already moved on: 1.35 is the last Kubernetes release that supports containerd 1.x, and 1.36 dropped it. So the question for most clusters is no longer whether to move to containerd 2, but what the move will break.
+containerd 1.7 reaches the end of its support window this month, and Kubernetes plans to stop supporting containerd 1.x in 1.38. So the question for most clusters is no longer whether to move to containerd 2, but what the move will break.
 
 The changelog makes it sound like a lot: a new config format, removed CRI APIs, registry mirrors on their way out, schema 1 images gone. We wanted to know which of those actually bite, so we ran the upgrade. Same old node config, same data directory, containerd 1.7.36, then 2.3.6, then 2.4.1, recording everything each version said. The config still loaded. The mirrors still worked. What broke was pulling schema 1 images, even on the upgraded node. The catch is that nothing pulls on an upgraded node until something forces it, so the failure tends to appear later, on the next fresh node.
 
@@ -30,7 +30,7 @@ The-DevOps-Daily/containerd-2-upgrade-check
 
 ## TLDR
 
-- **containerd 1.7 support ends in September 2026**, and Kubernetes dropped containerd 1.x support in 1.36.0. Recent EKS AL2023 node images already ship containerd 2.2.7.
+- **containerd 1.7 support ends in September 2026**, and Kubernetes plans to drop containerd 1.x support in 1.38. Kubernetes 1.36 and 1.37 still run on containerd 1.7 and only flag the node. Recent EKS AL2023 node images already ship containerd 2.2.7.
 - **An old version 2 config still loads on 2.x.** containerd migrates it in memory at startup and logs a warning. `containerd config migrate` writes `version = 4`, and it copies the dead sections into the new file.
 - **Inline registry mirrors still work on 2.3 and 2.4.** Our logging mirror received five requests per pull on all three versions. Their removal date has moved from v2.1 to v2.4 to v2.7 depending on which version you ask.
 - **Pulling schema 1 images is the real break.** An image pulled and converted under 1.7 is still in the image store after the upgrade, but any schema 1 pull on 2.x fails: `schema 1 image manifests are no longer supported`. It shows up when a node has to pull: a fresh node, a garbage-collected image, or `imagePullPolicy: Always`.
@@ -47,7 +47,7 @@ The-DevOps-Daily/containerd-2-upgrade-check
 Three dates line up:
 
 - **containerd's own release table** lists 1.7 as an LTS release with end of life in September 2026, extended to that date for Kubernetes 1.30 to 1.32 on GKE. See [RELEASES.md](https://github.com/containerd/containerd/blob/main/RELEASES.md).
-- **Kubernetes** agreed that the last release to support containerd 1.x is 1.35, with support dropped in 1.36.0. The kubelet exposes a `kubelet_cri_losing_support` metric: when it appears with a version label of `1.36.0`, that node's containerd is too old for the next Kubernetes version. See the [Kubernetes v1.35 sneak peek](https://kubernetes.io/blog/2025/11/26/kubernetes-v1-35-sneak-peek/).
+- **Kubernetes** first planned to drop containerd 1.x in 1.36, as the [Kubernetes v1.35 sneak peek](https://kubernetes.io/blog/2025/11/26/kubernetes-v1-35-sneak-peek/) said. The date then moved twice: to 1.37 ([#136846](https://github.com/kubernetes/kubernetes/pull/136846), in 1.36) and to 1.38 ([#139121](https://github.com/kubernetes/kubernetes/pull/139121), in 1.37), to line up with containerd 1.7's end of life. [KEP-4033](https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/4033-group-driver-detection-over-cri) now plans to remove the kubelet's `cgroupDriver` fallback in 1.38 (it is still there in 1.38.0-beta.0). After that, the kubelet will not start on containerd 1.7, because only containerd 2.0 and later report the cgroup driver over the CRI. Until then the kubelet falls back to its own `cgroupDriver` setting, logs that the runtime should be updated, and sets the `kubelet_cri_losing_support` metric. Its `version` label names the release that will drop support: `1.36.0` on kubelet 1.35.0, `1.37.0` on 1.36 and `1.38.0` on 1.37. Any value means that node's containerd is too old for a future Kubernetes version.
 - **Managed node images have moved already.** The EKS AL2023 AMI release [v20260923](https://github.com/awslabs/amazon-eks-ami/releases/tag/v20260923) ships containerd `2.2.7`. On managed Kubernetes the containerd version usually comes with the node image, so check your node image's release notes before you upgrade a pool.
 
 To see what every node in a cluster runs today:
@@ -277,3 +277,5 @@ To find the images before they find you, look for the label containerd adds on c
 ## Summary
 
 The containerd 1.7 to 2.x upgrade is gentler than its changelog. An old config loads, deprecated mirrors keep working for now, and images already on the node stay in the image store. That gentleness is exactly what makes the one real break dangerous: schema 1 pulls fail on every node, but you only see it when a node has to pull, which usually means the fresh node next week, not the one you just upgraded. Run the check, rebuild the old images, clean up the config by hand after `config migrate`, and test the upgrade on an empty node before the node pool does it for you.
+
+**Updated 30 November 2026:** an earlier version of this post said Kubernetes 1.36 dropped containerd 1.x. It did not: the removal moved to 1.37 and then to 1.38, per KEP-4033 and the 1.36 and 1.37 changelogs.

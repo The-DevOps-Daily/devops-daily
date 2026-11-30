@@ -132,7 +132,7 @@ Most of the June plan shipped, and on schedule. The enhancements freeze closed t
 | kubelet `--cgroup-driver` flag and its fallback ([KEP-4033](https://github.com/kubernetes/enhancements/issues/4033)) | Removed in 1.37, so nodes need containerd 2.0              | Not removed. The removal moved to 1.38 "to align with containerd v1.7 support" ([#139121](https://github.com/kubernetes/kubernetes/pull/139121)). Plan the move to containerd 2.0 before 1.38 |
 | kube-proxy `ipvs` mode                                                                                               | Not in the plan                                            | Deprecated, with removal scheduled for 1.43. See [the operator checklist](#h2-the-operator-checklist-first)                                                                                   |
 
-The containerd row is the one to act on. A node on containerd 1.7 still gets the kubelet fallback in 1.37, and the kubelet reports it with the `cri_losing_support` metric. In 1.38 the fallback is gone, and that node's kubelet will not start.
+The containerd row is the one to act on. A node on containerd 1.7 still gets the kubelet fallback in 1.37, and the kubelet reports it with the `cri_losing_support` metric. KEP-4033 plans to remove the fallback in 1.38, and from then on that node's kubelet will not start.
 
 ## A note on trusting release roundups
 
