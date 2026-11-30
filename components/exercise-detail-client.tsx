@@ -45,6 +45,7 @@ import {
   Check,
 } from 'lucide-react';
 import type { Exercise } from '@/lib/exercises-types';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 import Link from 'next/link';
 
 const iconComponents: Record<string, LucideIcon> = {
@@ -65,32 +66,31 @@ interface ExerciseDetailClientProps {
   exercise: Exercise;
 }
 
+/** Saved as exercise-<id>-progress; Pro sync keeps completedSteps in step with other devices. */
+interface SavedProgress {
+  completedSteps: string[];
+  currentStep: number;
+  isStarted: boolean;
+  startTime?: string;
+}
+
+const NOT_STARTED: SavedProgress = { completedSteps: [], currentStep: 0, isStarted: false };
+
 export function ExerciseDetailClient({ exercise }: ExerciseDetailClientProps) {
-  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [startTime, setStartTime] = useState<Date | null>(null);
-  const [isStarted, setIsStarted] = useState(false);
+  const [saved, setSaved] = useLocalStorage<SavedProgress>(
+    `exercise-${exercise.id}-progress`,
+    NOT_STARTED
+  );
+  const completedSteps = Array.isArray(saved?.completedSteps) ? saved.completedSteps : [];
+  const savedStep = Number.isInteger(saved?.currentStep) ? saved.currentStep : 0;
+  const currentStep = Math.max(0, Math.min(savedStep, exercise.steps.length - 1));
+  const isStarted = saved?.isStarted === true;
+  const update = (change: Partial<SavedProgress>) =>
+    setSaved((prev) => ({ ...NOT_STARTED, ...prev, ...change }));
+  const setCurrentStep = (step: number) => update({ currentStep: step });
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowDimensions, setWindowDimensions] = useState({ width: 0, height: 0 });
-
-  useEffect(() => {
-    // Load progress from localStorage
-    const saved = localStorage.getItem(`exercise-${exercise.id}-progress`);
-    if (saved) {
-      try {
-        const progress = JSON.parse(saved);
-        setCompletedSteps(progress.completedSteps || []);
-        setCurrentStep(progress.currentStep || 0);
-        setIsStarted(progress.isStarted || false);
-        if (progress.startTime) {
-          setStartTime(new Date(progress.startTime));
-        }
-      } catch (error) {
-        console.error('Error loading exercise progress:', error);
-      }
-    }
-  }, [exercise.id]);
 
   // Set up window dimensions for confetti
   useEffect(() => {
@@ -124,36 +124,25 @@ export function ExerciseDetailClient({ exercise }: ExerciseDetailClientProps) {
     }
   }, [completedSteps.length, exercise.steps.length]);
 
-  // Save progress to localStorage
-  useEffect(() => {
-    localStorage.setItem(
-      `exercise-${exercise.id}-progress`,
-      JSON.stringify({
-        completedSteps,
-        currentStep,
-        isStarted,
-        startTime: startTime?.toISOString(),
-      })
-    );
-  }, [completedSteps, currentStep, isStarted, startTime, exercise.id]);
-
   const startExercise = () => {
-    setIsStarted(true);
-    setStartTime(new Date());
+    update({ isStarted: true, startTime: new Date().toISOString() });
   };
 
   const resetProgress = () => {
-    setCompletedSteps([]);
-    setCurrentStep(0);
-    setIsStarted(false);
-    setStartTime(null);
-    localStorage.removeItem(`exercise-${exercise.id}-progress`);
+    setSaved(NOT_STARTED);
   };
 
   const toggleStepCompletion = (stepId: string) => {
-    setCompletedSteps((prev) =>
-      prev.includes(stepId) ? prev.filter((id) => id !== stepId) : [...prev, stepId]
-    );
+    setSaved((prev) => {
+      const steps = Array.isArray(prev?.completedSteps) ? prev.completedSteps : [];
+      return {
+        ...NOT_STARTED,
+        ...prev,
+        completedSteps: steps.includes(stepId)
+          ? steps.filter((id) => id !== stepId)
+          : [...steps, stepId],
+      };
+    });
   };
 
   const navigateToStep = (stepIndex: number) => {

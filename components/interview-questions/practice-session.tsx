@@ -6,9 +6,12 @@ import { ChevronLeft, ChevronRight, Shuffle, X, Keyboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { QuestionPractice } from './question-practice';
 import { tagToSlug } from '@/lib/tag-utils';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 import {
   getInterviewProgress,
   getInterviewQuestionHref,
+  INTERVIEW_PROGRESS_KEY,
+  type InterviewQuestionProgress,
   type InterviewQuestion,
   type ExperienceTier,
   type Difficulty,
@@ -36,7 +39,9 @@ export function PracticeSession({ questions }: PracticeSessionProps) {
   const [set, setSet] = useState<InterviewQuestion[]>([]);
   const [index, setIndex] = useState(0);
   const [ready, setReady] = useState(false);
-  const [confidentCount, setConfidentCount] = useState(0);
+  // Ratings from this page, other tabs or Pro sync all land here.
+  const [progress] = useLocalStorage<InterviewQuestionProgress>(INTERVIEW_PROGRESS_KEY, {});
+  const confidentCount = set.filter((q) => progress?.[q.id]?.confident).length;
 
   // Describe where the session came from, for the header + exit link.
   const context = useMemo(() => {
@@ -77,7 +82,6 @@ export function PracticeSession({ questions }: PracticeSessionProps) {
     setSet(pool);
     const startAt = Math.max(0, Math.min(pool.length - 1, parseInt(param('i') || '0', 10) || 0));
     setIndex(startAt);
-    setConfidentCount(pool.filter((q) => progress[q.id]?.confident).length);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -126,9 +130,6 @@ export function PracticeSession({ questions }: PracticeSessionProps) {
   }, [go]);
 
   const handleRated = () => {
-    // Recount "got it" from storage against the current set.
-    const progress = getInterviewProgress();
-    setConfidentCount(set.filter((q) => progress[q.id]?.confident).length);
     // Auto-advance after a beat so the rating registers visually.
     if (index < set.length - 1) {
       setTimeout(() => go(1), 250);

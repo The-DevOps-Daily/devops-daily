@@ -2,7 +2,9 @@
 // only when the dd_s hint cookie is there. It talks to the learning app with
 // the browser's session cookie (credentials: 'include'): no token is ever
 // held in JavaScript. localStorage stays the source the pages read; this
-// module pulls newer items from other devices into it and sends the outbox.
+// module pulls newer items from other devices into it and sends the outbox:
+// roadmap topics, guide chapters, checklist items, exercise steps and
+// interview questions (lib/pro-sync/content.ts).
 
 import { clearSyncHint } from './hint';
 import {
@@ -18,13 +20,34 @@ import {
   writeTimes,
   type RoadmapName,
 } from './local';
-import { applyItems, decide, localItem, reconcile, splitItemId, type SyncItem } from './merge';
+import {
+  applyContentItems,
+  contentSource,
+  CONTENT_TYPES,
+  forgetContent,
+  type ContentItem,
+} from './content';
+import {
+  applyItems,
+  decide,
+  queueId,
+  reconcile,
+  roadmapSource,
+  splitItemId,
+  splitQueueId,
+  type ItemType,
+  type Source,
+  type SyncItem,
+} from './merge';
 
 const LEARN = (process.env.NEXT_PUBLIC_LEARN_URL || 'https://learning.devops-daily.com').replace(
   /\/$/,
   ''
 );
 const ACCOUNT_KEY = 'pro-sync:account';
+/** Item types already merged on this browser for the account; a new type gets a first merge. */
+const MERGED_KEY = 'pro-sync:merged';
+const ITEM_TYPES: ItemType[] = ['roadmap', ...CONTENT_TYPES];
 const CURSOR_KEY = 'pro-sync:cursor';
 const SKIP_KEY = 'pro-sync:skip-until';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -95,22 +118,40 @@ const read = (roadmap: RoadmapName) => ({
   times: readTimes(roadmap),
 });
 
-/** Takes the server's newer items and queues ours that are newer. */
-function merge(remote: SyncItem[], firstMerge: boolean) {
-  const { apply, push } = reconcile(remote, localState(), firstMerge);
-  const changed = Object.keys(apply) as RoadmapName[];
+function sources(): Record<ItemType, Source> {
+  const all = { roadmap: roadmapSource(localState()) } as Record<ItemType, Source>;
+  for (const type of CONTENT_TYPES) all[type] = contentSource(type);
+  return all;
+}
+
+function applyRoadmaps(items: SyncItem[]) {
+  const byRoadmap: Partial<Record<RoadmapName, SyncItem[]>> = {};
+  for (const item of items) {
+    const where = splitItemId(item.itemId);
+    if (where) (byRoadmap[where.roadmap] ??= []).push(item);
+  }
+  const changed = Object.keys(byRoadmap) as RoadmapName[];
   for (const roadmap of changed) {
     const current = read(roadmap);
-    const next = applyItems(current.progress, current.times, apply[roadmap]!);
+    const next = applyItems(current.progress, current.times, byRoadmap[roadmap]!);
     writeProgress(roadmap, next.progress);
     writeTimes(roadmap, next.times);
   }
-  if (push.length) writeOutbox([...readOutbox(), ...push]);
   if (changed.length) window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: changed }));
 }
 
-async function pull(firstMerge: boolean): Promise<boolean> {
-  let cursor = firstMerge ? null : get(CURSOR_KEY);
+/** Takes the server's newer items (open pages reload them) and queues ours that are newer. */
+function merge(remote: SyncItem[], firstMerge: ReadonlySet<ItemType> = new Set()) {
+  const { apply, push } = reconcile(remote, sources(), firstMerge);
+  for (const [type, items] of Object.entries(apply) as [ItemType, SyncItem[]][]) {
+    if (type === 'roadmap') applyRoadmaps(items);
+    else applyContentItems(type, items as ContentItem[]);
+  }
+  if (push.length) writeOutbox([...readOutbox(), ...push]);
+}
+
+async function pull(firstMerge: ReadonlySet<ItemType>): Promise<boolean> {
+  let cursor = firstMerge.size ? null : get(CURSOR_KEY);
   const items: SyncItem[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const query = cursor ? `?since=${encodeURIComponent(cursor)}` : '';
@@ -130,17 +171,17 @@ async function pull(firstMerge: boolean): Promise<boolean> {
   return true;
 }
 
+/** This browser's copy of an outbox entry. */
+function queued(id: string, all: Record<ItemType, Source>): SyncItem | null {
+  const where = splitQueueId(id);
+  if (!where) return null;
+  const source = all[where.itemType];
+  return source.valid(where.itemId) ? source.local(where.itemId) : null;
+}
+
 function outboxItems(ids: string[]): SyncItem[] {
-  const state = localState();
-  const items: SyncItem[] = [];
-  for (const id of ids) {
-    const where = splitItemId(id);
-    if (!where) continue;
-    const { progress, times } = state[where.roadmap];
-    const item = localItem(where.roadmap, progress, times, where.key);
-    if (item) items.push(item);
-  }
-  return items;
+  const all = sources();
+  return ids.map((id) => queued(id, all)).filter((item): item is SyncItem => item !== null);
 }
 
 async function send(keepalive: boolean) {
@@ -159,17 +200,14 @@ async function send(keepalive: boolean) {
       break;
     }
     const copies = (answer.body.items as SyncItem[]) ?? [];
-    for (const copy of copies) server.set(copy.itemId, copy);
-    merge(copies, false);
+    for (const copy of copies) server.set(queueId(copy), copy);
+    merge(copies);
   }
   // Keep what was not sent, and what changed again while the request was out.
-  const state = localState();
+  const all = sources();
   writeOutbox(
     readOutbox().filter((id) => {
-      const where = splitItemId(id);
-      if (!where) return false;
-      const { progress, times } = state[where.roadmap];
-      const mine = localItem(where.roadmap, progress, times, where.key);
+      const mine = queued(id, all);
       if (!mine) return false;
       const copy = server.get(id);
       return !copy || decide(mine, copy) === 'push';
@@ -196,7 +234,7 @@ function listen() {
       window.clearTimeout(timer);
       void flush(true);
     } else if (!stopped && Date.now() - pulledAt > PULL_GAP_MS) {
-      void pull(false).then((ok) => (ok ? flush() : undefined));
+      void pull(new Set()).then((ok) => (ok ? flush() : undefined));
     }
   });
 }
@@ -207,9 +245,22 @@ function forgetLocal() {
     set(ROADMAP_KEYS[roadmap], null);
     set(`pro-sync:times:${roadmap}`, null);
   }
+  forgetContent();
   set(CURSOR_KEY, null);
+  set(MERGED_KEY, null);
   writeOutbox([]);
   window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: ROADMAPS }));
+}
+
+/** Types merged before on this browser. Before this list existed, a known account meant the roadmaps. */
+function mergedTypes(): ItemType[] {
+  try {
+    const raw = JSON.parse(get(MERGED_KEY) ?? 'null') as unknown;
+    if (Array.isArray(raw)) return ITEM_TYPES.filter((type) => raw.includes(type));
+  } catch {
+    // Unreadable: merge everything again, which is safe.
+  }
+  return get(ACCOUNT_KEY) ? ['roadmap'] : [];
 }
 
 export async function startProSync(): Promise<void> {
@@ -226,9 +277,11 @@ export async function startProSync(): Promise<void> {
   const account = me.body.account;
   const known = get(ACCOUNT_KEY);
   if (known && known !== account) forgetLocal();
-  const firstMerge = known !== account;
+  const merged = known === account ? mergedTypes() : [];
+  const firstMerge = new Set(ITEM_TYPES.filter((type) => !merged.includes(type)));
   if (!(await pull(firstMerge))) return;
-  if (firstMerge) set(ACCOUNT_KEY, account);
+  set(ACCOUNT_KEY, account);
+  set(MERGED_KEY, JSON.stringify(ITEM_TYPES));
   listen();
   await flush();
 }

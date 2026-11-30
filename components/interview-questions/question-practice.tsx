@@ -19,8 +19,10 @@ import {
   getTierColor,
   getTierLabel,
   markQuestionReviewed,
-  getInterviewProgress,
+  INTERVIEW_PROGRESS_KEY,
+  type InterviewQuestionProgress,
 } from '@/lib/interview-utils';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 
 interface QuestionPracticeProps {
   question: InterviewQuestion;
@@ -44,19 +46,18 @@ export function QuestionPractice({
   onRated,
 }: QuestionPracticeProps) {
   const [revealed, setRevealed] = useState(startRevealed);
-  const [rated, setRated] = useState<boolean | null>(null);
+  // Read only: markQuestionReviewed writes, and every question on the page reloads.
+  const [progress] = useLocalStorage<InterviewQuestionProgress>(INTERVIEW_PROGRESS_KEY, {});
+  const entry = progress?.[question.id];
+  const rated = entry?.reviewed ? entry.confident === true : null;
 
   // Reset when the question changes (session mode reuses one instance).
   useEffect(() => {
     setRevealed(startRevealed);
-    const progress = getInterviewProgress();
-    const entry = progress[question.id];
-    setRated(entry?.reviewed ? entry.confident : null);
   }, [question.id, startRevealed]);
 
   const handleRate = (confident: boolean) => {
     markQuestionReviewed(question.id, confident);
-    setRated(confident);
     onRated?.(confident);
   };
 

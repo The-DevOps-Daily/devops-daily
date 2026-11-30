@@ -13,6 +13,16 @@ import {
   type ProgressStore,
   type RoadmapProgress,
 } from '@/lib/roadmap-progress';
+import {
+  APPLIED_EVENT,
+  CHANGE_EVENT,
+  readJson,
+  readOutbox,
+  writeJson,
+  writeOutbox,
+} from './storage';
+
+export { APPLIED_EVENT, CHANGE_EVENT, OUTBOX_KEY, readOutbox, writeOutbox } from './storage';
 
 export type RoadmapName = 'main' | 'junior' | 'devsecops';
 export const ROADMAPS: RoadmapName[] = ['main', 'junior', 'devsecops'];
@@ -25,33 +35,13 @@ export const ROADMAP_KEYS: Record<RoadmapName, string> = {
 
 /** The item for the topic opened last. */
 export const LAST = '_last';
-export const OUTBOX_KEY = 'pro-sync:outbox';
-export const CHANGE_EVENT = 'pro-sync:change';
-export const APPLIED_EVENT = 'pro-sync:applied';
-const timesKey = (roadmap: RoadmapName) => `pro-sync:times:${roadmap}`;
+export const timesKey = (roadmap: RoadmapName) => `pro-sync:times:${roadmap}`;
 
 /** Epoch ms of the last change per topic id (and LAST), cleared topics included. */
 export type Times = Record<string, number>;
 
 const TOPIC_ID = /^[a-z0-9]+(?:[-/][a-z0-9]+)*$/;
 export const isTopicId = (id: string) => id.length <= 120 && TOPIC_ID.test(id);
-
-function readJson(key: string): unknown {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw === null ? null : JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(key: string, value: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage full or blocked: sync catches up from the server next time.
-  }
-}
 
 export function readTimes(roadmap: RoadmapName): Times {
   const raw = readJson(timesKey(roadmap));
@@ -77,14 +67,6 @@ export function readProgress(roadmap: RoadmapName): RoadmapProgress {
 
 export const writeProgress = (roadmap: RoadmapName, progress: RoadmapProgress) =>
   writeJson(ROADMAP_KEYS[roadmap], progress);
-
-/** Item ids ("main:fundamentals/linux") changed here and not yet sent. */
-export function readOutbox(): string[] {
-  const raw = readJson(OUTBOX_KEY);
-  return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
-}
-
-export const writeOutbox = (ids: string[]) => writeJson(OUTBOX_KEY, [...new Set(ids)]);
 
 /** Topic ids (and LAST) that differ between two saved states. */
 export function changedKeys(before: RoadmapProgress, after: RoadmapProgress): string[] {
