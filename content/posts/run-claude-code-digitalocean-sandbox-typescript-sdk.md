@@ -1,13 +1,13 @@
 ---
 title: 'Run Claude Code in a DigitalOcean Sandbox from TypeScript, Then Check Its Work'
-excerpt: 'A step-by-step build with the DoTs SDK: create a Harness Runtime session, clone a repo, let Claude Code fix a real bug, verify the fix in a second sandbox, open the app through a port-forward, and clean up so the model key dies too. With the four runs that broke first and what each one taught us.'
+excerpt: 'A step-by-step build with the DoTs SDK: create a Harness Runtime session, clone a repo, let Claude Code fix a real bug, verify the fix in a second sandbox, open the app through a port-forward, and clean up everything it created. With the four runs that broke first and what each one taught us.'
 category:
   name: 'DevOps'
   slug: 'devops'
 date: '2026-12-01'
 publishedAt: '2026-12-01T15:00:00Z'
 updatedAt: '2026-12-01T15:00:00Z'
-readingTime: '18 min read'
+readingTime: '16 min read'
 author:
   name: 'DevOps Daily Team'
   slug: 'devops-daily-team'
@@ -24,7 +24,7 @@ tags:
 
 Claude Code fixed a real bug inside a DigitalOcean microVM, and the whole thing was driven from a handful of small TypeScript scripts on the [DoTs SDK](https://www.npmjs.com/package/@digitalocean/dots) 1.28.0. No Anthropic key was involved: the model was Claude Haiku 5.5 served by DigitalOcean, through a model key the API minted for that one session. We did not take the agent's word that the fix worked. A second, fresh sandbox ran the agent's file against 220 inputs and our own reference answers, and all 220 matched. Then the app answered through a port-forward, and the cleanup script proved the session, its saved config and its model key were gone.
 
-That was the fifth Claude Code session. The first two broke in ways the docs do not warn you about, and the next two worked but had approval and verify code that a security review took apart. Those failures are the useful part of this post. The `name` you pass to `sessions.create` is ignored. Files you clone with `exec` belong to root, and Claude Code runs as a different user, so every edit fails. The model key the agent holds still authenticated from our machine after the session was destroyed. And the cost the SDK reports for each run matched Opus 5.5 list prices, about 36 times what Haiku 5.5 tokens cost, though every usage event said Haiku.
+That was the fifth Claude Code session. The first two broke in ways the docs do not warn you about, and the next two worked but had approval and verify code that a security review took apart. Those failures are the useful part of this post. The `name` you pass to `sessions.create` is ignored. Files you clone with `exec` belong to root, and Claude Code runs as a different user, so every edit fails. And `destroy()` on a session you looked up later leaves its saved config behind.
 
 Everything here is in a public repo, including the runs that failed:
 
@@ -33,7 +33,7 @@ The-DevOps-Daily/do-sandbox-coding-agent
 ```
 
 :::note
-Harness Runtime is a **public preview**, and its preview terms do not allow publishing benchmarks. So this post has no speed or latency numbers of our own. It reports what worked, what broke, and what the API says each run cost.
+Harness Runtime is a **public preview**, and its preview terms do not allow publishing benchmarks. So this post has no speed or latency numbers of our own. It reports what worked and what broke.
 :::
 
 ## TLDR
@@ -41,7 +41,8 @@ Harness Runtime is a **public preview**, and its preview terms do not allow publ
 - `@digitalocean/dots/harness-runtime` covers the whole loop: `sessions.create`, `session.run` with streamed text and approval callbacks, `exec`, `spawn`, `files`, `portForward` and `destroy`.
 - Put `name:` in the manifest. The `name` option of `sessions.create({ manifest, name })` is ignored, and so is the `?name=` query on the API.
 - `exec` runs as root and Claude Code runs as user `agent` (uid 10001). Hand the agent only the folder it should edit.
-- The managed model key is a plain environment variable in the sandbox. It worked from outside the sandbox, and it kept working after the session was destroyed, until the saved config was deleted too.
+- The managed model key is a plain environment variable in the sandbox, and it works from outside the sandbox. Keep egress tight.
+- Cleanup takes two deletes: the session and the config the API saved for it.
 - Verify outside the agent's reach. Our verdict comes from a second sandbox and our own reference answers, not from tests that run next to the agent's code.
 - There is no per-session spend limit on Harness Runtime. Cap spend with a dedicated prepaid balance, a model key with a spend threshold, or a provider key from a workspace with a spend limit, and keep `idle_timeout` short.
 
@@ -50,7 +51,7 @@ Harness Runtime is a **public preview**, and its preview terms do not allow publ
 - A DigitalOcean account with funds or credits in a balance ([referral link](https://m.do.co/c/2a9bba940f39); new accounts get a sign-up credit as described in DigitalOcean's docs). Harness Runtime [only runs while a balance has funds](https://docs.digitalocean.com/products/managed-agents/agent-harness-runtime/how-to/pay-for-harness-runtime/).
 - A **full-access** personal access token. The [public token scope list](https://docs.digitalocean.com/reference/api/scopes/) has no Harness Runtime scope, and a custom-scoped token we tried got `403` on the Harness Runtime endpoints.
 - Node 20 or later (we used Node 24) and npm.
-- About 20 minutes. The SDK reported $0.14 to $0.25 per agent run here (see [What the run cost](#what-the-run-cost)); the sandbox itself cost cents.
+- About 20 minutes. The sandbox cost cents (see [What the sandbox cost](#what-the-sandbox-cost)).
 
 ## How the pieces fit
 
@@ -204,12 +205,12 @@ In the measured run, Claude Code asked twice, both times for the exact test comm
   "title": "npx tsx 03-agent.ts",
   "prompt": "$",
   "steps": [
-    { "cmd": "npx tsx 03-agent.ts", "output": "[approval] Bash: node --test /workspace/repo/fixture/test/format.test.js -> approve\n[approval] Bash: node --test /workspace/repo/fixture/test/format.test.js -> approve\nAll six tests pass when I run `node --test /workspace/repo/fixture/test/format.test.js`.\n\nThe bug was the unit-promotion loop in `fixture/src/format.js`. It promoted only when `value > 1024`, so an exact 1024 never moved up. [...] I changed only `src/format.js` and nothing under `test/`.\n\ncompleted: 10 tokens in, 4008 out, cost 143300 micro-USD" }
+    { "cmd": "npx tsx 03-agent.ts", "output": "[approval] Bash: node --test /workspace/repo/fixture/test/format.test.js -> approve\n[approval] Bash: node --test /workspace/repo/fixture/test/format.test.js -> approve\nAll six tests pass when I run `node --test /workspace/repo/fixture/test/format.test.js`.\n\nThe bug was the unit-promotion loop in `fixture/src/format.js`. It promoted only when `value > 1024`, so an exact 1024 never moved up. [...] I changed only `src/format.js` and nothing under `test/`." }
   ]
 }
 ```
 
-Two things in that last line need reading carefully. "10 tokens in" is not the prompt size: `run.completed` reports cache reads (93,777 tokens) and cache writes (8,869) in separate fields that `result.usage` leaves out. The cost is the other surprise, covered under [What the run cost](#what-the-run-cost).
+`result.usage` said 10 tokens in for this run, which is not the prompt size: `run.completed` reports cache reads (93,777 tokens) and cache writes (8,869) in separate fields that `result.usage` leaves out.
 
 The approval gate is not the security boundary. File writes are allowed, and `node --test` runs whatever test files exist, so an agent that wanted to run code could write a test file. The sandbox and its egress allowlist are the boundary. The gate keeps the run honest and the log readable. For why the boundary has to sit outside the agent, see [our prompt-injection measurements on an ops agent](/posts/prompt-injection-ops-agent-measured).
 
@@ -287,15 +288,9 @@ Nothing is published to the internet, and the tunnel authenticates with your API
 
 Cleanup takes two deletes, not one. `06-cleanup.ts` looks the session up with `sessions.get`, as any separate cleanup job would, and that is where the SDK's convenience ends: `destroy()` deletes the saved config only for a `Session` object that came from `sessions.create()` in the same process. A session you find later loses only its sandbox. So the script deletes the config by id, then checks both are gone.
 
-The model key is tied to the config, not to the session. Before cleanup, the script read `HARNESS_INFERENCE_API_KEY` inside the sandbox (into memory only) and called DigitalOcean's inference API with it from our machine:
+Before cleanup, the script also reads `HARNESS_INFERENCE_API_KEY` inside the sandbox (into memory only) and calls DigitalOcean's inference API with it from our machine. `GET /v1/models` answered HTTP 200, so anything the agent can run can read the key and send it to any host egress allows. Keep egress tight. After cleanup, the same call answered HTTP 401.
 
-| Moment                          | `GET /v1/models` with the key, from outside the sandbox  |
-| ------------------------------- | -------------------------------------------------------- |
-| Before destroy                  | HTTP 200                                                 |
-| After the session was destroyed | HTTP 200                                                 |
-| After the config was deleted    | HTTP 401 (one run needed a second try, 10 seconds later) |
-
-We saw the same order in all five Claude Code sessions. Two lessons follow. Anything the agent can run can read the key and send it to any host egress allows, so keep egress tight. And a cleanup job that only destroys sessions leaves live keys behind, so delete the config too, or create sessions with `await using` in the process that owns them:
+A cleanup job that only destroys sessions leaves their configs behind, so delete the config too, or create sessions with `await using` in the process that owns them:
 
 ```typescript
 {
@@ -311,49 +306,22 @@ We saw the same order in all five Claude Code sessions. Two lessons follow. Anyt
 The [pricing page](https://docs.digitalocean.com/products/managed-agents/agent-harness-runtime/details/pricing/) is explicit: "There is no per-session or per-product spend limit for Harness Runtime." These are the levers that do exist:
 
 - **A separate prepaid balance.** Usage draws from an Agent Droplets subscription balance if you have one, then promotional credits, then the Inference and Agents balance, then the account prepayment. When every balance is empty, [running sessions pause and nothing new starts](https://docs.digitalocean.com/products/managed-agents/agent-harness-runtime/how-to/pay-for-harness-runtime/). A [dedicated team](https://docs.digitalocean.com/platform/teams/how-to/create/) with its own Inference and Agents balance and auto-reload off is the closest thing to a cap on running work. The team has to sit outside an organization to keep its own balance, promotional credits keep sessions running even at a zero balance, and snapshot and checkpoint storage keeps accruing after the balances run out.
-- **Your own model key with a spend threshold.** Put `HARNESS_INFERENCE_API_KEY` under `secrets`, and the API no longer mints a key. The SDK sends the manifest as given and does not expand `${...}` placeholders the way `doctl` does, so build the manifest in code with the real value, held in memory and never logged. A model access key can have a [monthly budget that pauses it at 100%](https://docs.digitalocean.com/products/inference/how-to/manage-model-access-keys/), in public preview, with a lag: "requests made between the key reaching its budget and the pause taking effect are processed and billed." Keys and thresholds are created in the Control Panel only, so we did not test the pause. The trade-off is lifetime: a managed key dies with its config, your own key lives until you rotate it, and both are readable inside the sandbox.
+- **Your own model key with a spend threshold.** Put `HARNESS_INFERENCE_API_KEY` under `secrets`, and the API no longer mints a key. The SDK sends the manifest as given and does not expand `${...}` placeholders the way `doctl` does, so build the manifest in code with the real value, held in memory and never logged. A model access key can have a [monthly budget that pauses it at 100%](https://docs.digitalocean.com/products/inference/how-to/manage-model-access-keys/), in public preview, with a lag: "requests made between the key reaching its budget and the pause taking effect are processed and billed." Keys and thresholds are created in the Control Panel only, so we did not test the pause. The trade-off: your own key lives until you rotate it, and either key is readable inside the sandbox.
 - **An Anthropic key from a capped workspace.** To bill Claude to Anthropic instead, declare `ANTHROPIC_API_KEY` under `secrets`, drop the two `HARNESS_INFERENCE_*` fields, and pass `manageModelAccessKey: false` to `sessions.create`, or the SDK still asks for a managed key. Anthropic workspaces can have a [monthly spend limit](https://platform.claude.com/docs/en/manage-claude/workspaces). We did not run this path.
 - **Limits in your own code.** `timeoutMs` on `run` stops the wait, and `session.cancel(runId)` or `destroy()` stops the run. Set `idle_timeout` short, never `keep_warm` for batch work, and run the sweep.
 
 The DigitalOcean API token is the weak spot. With no Harness Runtime scope in the public scope list, the token that drives your sessions is a full-access token. Keep it out of the sandbox (the demo never passes it in) and out of command lines, where `ps` can read it.
 
-## What the run cost
+## What the sandbox cost
 
-The SDK returns `usage.costMicros` from the `run.completed` event. Every `run.usage_recorded` event in all four runs said `model_id: claude-haiku-5-5`, and the sandbox ran Claude Code with `--model anthropic-claude-5.5-haiku`. But the reported costs match [Opus 5.5 list prices](https://docs.digitalocean.com/products/inference/details/pricing/) once rounded to whole micro-dollars, about 36 times the Haiku 5.5 price for the same tokens:
-
-```chart
-{
-  "type": "bar",
-  "title": "Cost per run: what run.completed reported vs Haiku 5.5 list price",
-  "unit": "$",
-  "caption": "Token totals from each run.completed event (input, output, cache read, 5-minute cache write), priced at DigitalOcean's published Haiku 5.5 rates ($0.10 / $0.50 / $0.01 / $0.125 per million). The reported cost equals the same totals at Opus 5.5 rates ($4 / $20 / $0.20 / $5) in all four runs. Runs of 27 November 2026.",
-  "rows": [
-    { "label": "Run 1 reported", "value": 0.2464, "series": "reported" },
-    { "label": "Run 1 at Haiku 5.5 rates", "value": 0.0069, "series": "Haiku 5.5 list price" },
-    { "label": "Run 2 reported", "value": 0.1835, "series": "reported" },
-    { "label": "Run 2 at Haiku 5.5 rates", "value": 0.005, "series": "Haiku 5.5 list price" },
-    { "label": "Run 3 reported", "value": 0.1197, "series": "reported" },
-    { "label": "Run 3 at Haiku 5.5 rates", "value": 0.0034, "series": "Haiku 5.5 list price" },
-    { "label": "Measured run reported", "value": 0.1433, "series": "reported" },
-    { "label": "Measured run at Haiku 5.5 rates", "value": 0.0041, "series": "Haiku 5.5 list price" }
-  ],
-  "series": [
-    { "name": "reported", "color": "#f59e0b" },
-    { "name": "Haiku 5.5 list price", "color": "#0080ff" }
-  ]
-}
-```
-
-For the measured run: `10 x $4 + 4,008 x $20 + 93,777 x $0.20 + 8,869 x $5`, per million tokens, is $0.1433004, which rounds to the reported 143,300 micro-dollars. At Haiku 5.5 rates the same tokens cost $0.0041. We cannot tell from the events which number the invoice will use. The invoice preview had not picked up these runs when we wrote this, so check yours, and do not build a budget alert on `costMicros` alone until the two agree.
-
-The sandbox is cheap next to that. At [list price](https://docs.digitalocean.com/products/managed-agents/agent-harness-runtime/details/pricing/), memory on `mars-2vcpu-4gb` costs $0.038 per hour ($0.0095 per GB-hour), and CPU bills on use at $0.044 per vCPU-hour. The measured session existed for under 12 minutes, the idle wait included, which puts its memory under one cent. CPU bills on use, and even both vCPUs at full load for that long would be under two cents. The checker sandboxes are the smallest size, `mars-1vcpu-1gb`.
+At [list price](https://docs.digitalocean.com/products/managed-agents/agent-harness-runtime/details/pricing/), memory on `mars-2vcpu-4gb` costs $0.038 per hour ($0.0095 per GB-hour), and CPU bills on use at $0.044 per vCPU-hour. The measured session existed for under 12 minutes, the idle wait included, which puts its memory under one cent. CPU bills on use, and even both vCPUs at full load for that long would be under two cents. The checker sandboxes are the smallest size, `mars-1vcpu-1gb`.
 
 ## What breaks
 
 - **`name` is ignored** on a create from a manifest, both in the SDK and in the raw API. Put it in the manifest.
 - **Root versus `agent`.** `exec`, `spawn` and file uploads act as root, and the agent cannot edit root-owned files. Run the agent's code as `agent` too (`runuser -u agent --`), not as root.
 - **Blocked egress does not say it was blocked.** In a sandbox whose allowlist named only `github.com`, `npm view` failed with `403 Forbidden ... forbidden by your security policy`, `pip download` said `No matching distribution found for requests`, and `curl` printed `CONNECT tunnel failed, response 403`. None of them names the Harness Runtime egress allowlist: npm's "security policy" wording is generic, and pip's reads like a missing package. [The docs warn about this](https://docs.digitalocean.com/products/managed-agents/agent-harness-runtime/concepts/egress/), and a package manager reporting a missing package is the version that costs you an afternoon.
-- **`destroy()` after `sessions.get()`** leaves the saved config, and with it a working model key.
+- **`destroy()` after `sessions.get()`** leaves the saved config behind. Delete it by id.
 - **`usage.tokensIn`** excludes cached tokens, which were almost all of the input here.
 - **Buffered `exec` has 240 seconds**, and its output is cut at 1 MiB. Pass `onStdout` to stream instead, which allows 15 minutes.
 - **One region.** The regions endpoint returned only `ric1` for our team.
@@ -369,9 +337,8 @@ The sandbox is cheap next to that. At [list price](https://docs.digitalocean.com
 ## What we could not conclude
 
 - **Speed.** The preview terms rule out publishing timings, so there are none here. DigitalOcean publishes its own numbers in its [launch post](https://www.digitalocean.com/blog/managed-agents-public-preview).
-- **Which cost is billed.** The reported cost and the Haiku list price differ by a factor of about 36, and the invoice will settle it.
 - **How a run behaves at scale.** This was one small task, five sessions, one agent and one model. The [sandboxes comparison](/posts/ai-agent-sandboxes-compared-render-vercel-cloudflare-e2b-daytona) and the [managed agent runtimes comparison](/posts/managed-agent-runtimes-compared-2026) cover how the platform stacks up on limits and price.
 
 ## Summary
 
-The SDK does what it says: a session, a streamed run, approvals, commands, files, a port-forward and cleanup are each a few lines. The work is in the parts around it. Name sessions in the manifest. Give the agent's user only the files it should change. Treat the agent's sandbox as agent territory, and verify somewhere else. Delete the config along with the session, or the key outlives both. And until the reported cost and the Haiku price agree, trust the invoice, not `costMicros`.
+The SDK does what it says: a session, a streamed run, approvals, commands, files, a port-forward and cleanup are each a few lines. The work is in the parts around it. Name sessions in the manifest. Give the agent's user only the files it should change. Treat the agent's sandbox as agent territory, and verify somewhere else. Delete the config along with the session, or it stays behind.
