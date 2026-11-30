@@ -18,6 +18,7 @@ import {
   type RoadmapProgress,
   type TopicStatus,
 } from '@/lib/roadmap-progress';
+import { onSyncApplied, syncedProgressStore } from '@/lib/pro-sync/local';
 
 /** What the client parts need: no resources, so the payload stays small. */
 export interface SyllabusStageInfo {
@@ -76,11 +77,20 @@ export function SyllabusProvider({
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    store.current = localProgressStore(new Set(topics.map((t) => t.id)), progressKey(roadmap));
+    store.current = syncedProgressStore(
+      localProgressStore(new Set(topics.map((t) => t.id)), progressKey(roadmap)),
+      roadmap
+    );
     const saved = store.current.load();
     if (saved) setProgress(saved);
     setLoaded(true);
   }, [roadmap, topics]);
+
+  // Pro sync brought newer progress from another device.
+  useEffect(
+    () => onSyncApplied(roadmap, () => setProgress(store.current?.load() ?? emptyProgress())),
+    [roadmap]
+  );
 
   const update = useCallback((change: (current: RoadmapProgress) => RoadmapProgress) => {
     setProgress((current) => {
