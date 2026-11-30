@@ -21,7 +21,7 @@ import {
   layoutContentCoverTitle,
   renderContentCoverJpeg,
   renderCoverOverlay,
-  selectCoverBackground,
+  resolveCoverBackground,
   type ContentCoverType,
 } from './og-utils.js';
 
@@ -34,6 +34,8 @@ interface CoverItem {
   /** Category and tags used to pick the background illustration. */
   topicCategory?: string;
   tags?: unknown[];
+  /** Optional frontmatter/JSON override of the background, see resolveCoverBackground. */
+  coverArt?: unknown;
   typeLabel?: string;
   directory: string;
   ogSuffix: boolean;
@@ -45,6 +47,7 @@ interface JsonContentRecord {
   title?: string;
   category?: string;
   tags?: unknown[];
+  coverArt?: unknown;
   toolA?: { name?: string };
   toolB?: { name?: string };
 }
@@ -106,6 +109,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: post.category?.name || 'DevOps',
       topicCategory: post.category?.slug || post.category?.name,
       tags: post.tags,
+      coverArt: post.coverArt,
       directory: 'posts',
       ogSuffix: false,
     });
@@ -118,6 +122,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: guide.category?.name || 'DevOps',
       topicCategory: guide.category?.slug || guide.category?.name,
       tags: guide.tags,
+      coverArt: guide.coverArt,
       directory: 'guides',
       ogSuffix: false,
     });
@@ -130,6 +135,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: exercise.category?.name || 'DevOps',
       topicCategory: exercise.category?.slug || exercise.category?.name,
       tags: exercise.tags,
+      coverArt: exercise.coverArt,
       directory: 'exercises',
       ogSuffix: false,
     });
@@ -152,6 +158,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: day.category || 'DevOps',
       topicCategory: day.category,
       tags: day.tags,
+      coverArt: day.coverArt,
       typeLabel: `Advent · Day ${day.day}`,
       directory: 'advent',
       ogSuffix: false,
@@ -234,6 +241,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: checklist.category || 'DevOps',
       topicCategory: checklist.category,
       tags: checklist.tags,
+      coverArt: checklist.coverArt,
       directory: 'checklists',
       ogSuffix: true,
     });
@@ -260,6 +268,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: challenge.category || 'DevOps',
       topicCategory: challenge.category,
       tags: challenge.tags,
+      coverArt: challenge.coverArt,
       directory: 'challenges',
       ogSuffix: true,
     });
@@ -272,6 +281,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: flashcard.category || 'DevOps',
       topicCategory: flashcard.category,
       tags: flashcard.tags,
+      coverArt: flashcard.coverArt,
       directory: 'flashcards',
       ogSuffix: true,
     });
@@ -364,6 +374,14 @@ const replacedPngs: string[] = [];
 
 async function writeCover(item: CoverItem): Promise<'generated' | 'skipped' | 'validated'> {
   const { outputDirectory, baseName, jpgPath, pngPath } = coverPaths(item);
+  // Resolve first so a bad coverArt fails every run, not only the one that renders it.
+  const background = resolveCoverBackground({
+    type: item.type,
+    slug: item.slug,
+    category: item.topicCategory,
+    tags: item.tags,
+    coverArt: item.coverArt,
+  });
   if (check) {
     assertRenderedTitleBounds(item);
     return 'validated';
@@ -380,12 +398,7 @@ async function writeCover(item: CoverItem): Promise<'generated' | 'skipped' | 'v
     title: item.title,
     category: item.category,
     typeLabel: item.typeLabel,
-    background: selectCoverBackground({
-      type: item.type,
-      slug: item.slug,
-      category: item.topicCategory,
-      tags: item.tags,
-    }),
+    background,
   });
 
   const temporaryJpg = `${jpgPath}.${process.pid}-${Date.now()}.tmp`;

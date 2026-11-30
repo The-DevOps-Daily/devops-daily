@@ -37,6 +37,15 @@ npx tsx scripts/generate-content-og.ts --only=<type>/<slug>
 if it replaced a PNG, also commit the PNG removal and the new `public/_redirects`
 line.
 
+The background is the default 3D illustration for the item's topic. The
+optional `coverArt` frontmatter field selects another one: `blueprint` (the
+topic's blueprint line drawing, for posts about a mechanism, internals or how
+something is built) or the name of a background file, including a unique one
+for a flagship post in `scripts/assets/og-backgrounds/custom/`. To make a
+unique background, follow `scripts/og-art/README.md`. Custom art still goes
+through `generate-content-og.ts`; regenerate only that new item with
+`--force`.
+
 Never hand-make a cover, never write a one-off cover generator, and never add a
 PNG cover. The old dark PNG template was removed in Nov 2026.
 `tests/content-covers.test.ts` fails CI on any PNG cover, and

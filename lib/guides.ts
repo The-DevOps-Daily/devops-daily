@@ -93,6 +93,8 @@ export type Guide = {
   parts: GuidePart[];
   partsCount: number;
   readingTime?: string;
+  /** Cover background override: "blueprint" or a background name. See scripts/og-art/README.md. */
+  coverArt?: string;
 };
 
 export type Guides = Guide & {

@@ -22,6 +22,8 @@ export type AdventDay = {
   updatedAt?: string;
   image?: string;
   tags?: string[];
+  /** Cover background override: "blueprint" or a background name. See scripts/og-art/README.md. */
+  coverArt?: string;
 };
 
 export type AdventIndex = {
