@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, ArrowRight, Play, CheckCircle2, Circle } from 'lucide-react';
 import { useDeferredSearch } from '@/hooks/use-deferred-search';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 import { tagToSlug } from '@/lib/tag-utils';
 import {
   getDifficultyColor,
-  getInterviewProgress,
   getInterviewQuestionHref,
+  INTERVIEW_PROGRESS_KEY,
+  type InterviewQuestionProgress,
   type InterviewQuestionSummary,
   type ExperienceTier,
   type Difficulty,
@@ -49,13 +51,11 @@ export function QuestionBrowser({
   const [tier, setTier] = useState<ExperienceTier | ''>('');
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('');
   const [topicSlug, setTopicSlug] = useState('');
-  const [progress, setProgress] = useState<
-    Record<string, { reviewed: boolean; confident: boolean }>
-  >({});
+  const [stored] = useLocalStorage<InterviewQuestionProgress>(INTERVIEW_PROGRESS_KEY, {});
+  const progress: InterviewQuestionProgress = stored ?? {};
 
   // Hydrate filters + search from the URL on mount so a filtered view is shareable.
   useEffect(() => {
-    setProgress(getInterviewProgress());
     const q = readParam('q');
     if (q) setSearchQuery(q);
     if (!lockedTier) setTier((readParam('tier') as ExperienceTier) || '');

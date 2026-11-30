@@ -3,6 +3,7 @@
  */
 
 import { tagToSlug } from './tag-utils';
+import { writeLocalStorage } from './local-storage';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 
@@ -81,6 +82,9 @@ export interface InterviewQuestionProgress {
 
 const STORAGE_PREFIX = 'interview_progress_';
 
+/** The localStorage key the question pages use (lib/pro-sync/content.ts syncs it for Pro). */
+export const INTERVIEW_PROGRESS_KEY = `${STORAGE_PREFIX}all`;
+
 /**
  * Get interview progress from localStorage
  */
@@ -106,8 +110,8 @@ export const saveInterviewProgress = (
 ): void => {
   if (typeof window === 'undefined') return;
   
-  const key = category ? `${STORAGE_PREFIX}${category}` : `${STORAGE_PREFIX}all`;
-  localStorage.setItem(key, JSON.stringify(progress));
+  const key = category ? `${STORAGE_PREFIX}${category}` : INTERVIEW_PROGRESS_KEY;
+  writeLocalStorage(key, progress);
 };
 
 /**
@@ -139,16 +143,6 @@ export const calculateInterviewProgress = (
   const confident = questions.filter(q => progress[q.id]?.confident).length;
   
   return { reviewed, confident, total };
-};
-
-/**
- * Reset interview progress
- */
-export const resetInterviewProgress = (category?: string): void => {
-  if (typeof window === 'undefined') return;
-  
-  const key = category ? `${STORAGE_PREFIX}${category}` : `${STORAGE_PREFIX}all`;
-  localStorage.removeItem(key);
 };
 
 /**

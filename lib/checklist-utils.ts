@@ -40,35 +40,8 @@ export interface ChecklistProgress {
 
 const STORAGE_PREFIX = 'checklist_progress_';
 
-/**
- * Get checklist progress from localStorage
- */
-export const getChecklistProgress = (checklistId: string): ChecklistProgress => {
-  if (typeof window === 'undefined') return {};
-  
-  try {
-    const stored = localStorage.getItem(`${STORAGE_PREFIX}${checklistId}`);
-    const parsed = stored ? JSON.parse(stored) : {};
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-/**
- * Save checklist progress to localStorage
- */
-export const saveChecklistProgress = (
-  checklistId: string,
-  progress: ChecklistProgress
-): void => {
-  if (typeof window === 'undefined') return;
-  
-  localStorage.setItem(
-    `${STORAGE_PREFIX}${checklistId}`,
-    JSON.stringify(progress)
-  );
-};
+/** The localStorage key of one checklist's ticks (lib/pro-sync/content.ts syncs it for Pro). */
+export const checklistProgressKey = (checklistId: string) => `${STORAGE_PREFIX}${checklistId}`;
 
 /**
  * Calculate completion percentage
@@ -81,15 +54,6 @@ export const calculateProgress = (
   
   const completedCount = items.filter(item => progress[item.id]).length;
   return Math.round((completedCount / items.length) * 100);
-};
-
-/**
- * Reset checklist progress
- */
-export const resetChecklistProgress = (checklistId: string): void => {
-  if (typeof window === 'undefined') return;
-  
-  localStorage.removeItem(`${STORAGE_PREFIX}${checklistId}`);
 };
 
 /**

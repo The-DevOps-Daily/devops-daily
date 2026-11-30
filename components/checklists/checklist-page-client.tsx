@@ -8,13 +8,8 @@ import { Checklist } from '@/lib/checklist-utils';
 import { ChecklistItemComponent } from '@/components/checklists/checklist-item';
 import { ChecklistProgressBar } from '@/components/checklists/checklist-progress';
 import { ChecklistActions } from '@/components/checklists/checklist-actions';
-import {
-  ChecklistProgress,
-  getChecklistProgress,
-  saveChecklistProgress,
-  calculateProgress,
-  resetChecklistProgress,
-} from '@/lib/checklist-utils';
+import { ChecklistProgress, calculateProgress, checklistProgressKey } from '@/lib/checklist-utils';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 import {
   checklistDifficultyColors as difficultyColors,
   checklistCategoryColors as categoryColors,
@@ -25,20 +20,23 @@ interface ChecklistPageClientProps {
 }
 
 export function ChecklistPageClient({ checklist }: ChecklistPageClientProps) {
-  const [progress, setProgress] = useState<ChecklistProgress>({});
+  // Saved in this browser; Pro sync keeps it in step with other devices.
+  const [stored, setProgress] = useLocalStorage<ChecklistProgress>(
+    checklistProgressKey(checklist.id),
+    {}
+  );
+  const progress: ChecklistProgress =
+    stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
   const [showConfetti, setShowConfetti] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    const saved = getChecklistProgress(checklist.id);
-    setProgress(saved);
-  }, [checklist.id]);
+  }, []);
 
   const handleToggle = (itemId: string) => {
     const newProgress = { ...progress, [itemId]: !progress[itemId] };
     setProgress(newProgress);
-    saveChecklistProgress(checklist.id, newProgress);
 
     const progressPercentage = calculateProgress(checklist.items, newProgress);
     if (progressPercentage === 100) {
@@ -49,7 +47,6 @@ export function ChecklistPageClient({ checklist }: ChecklistPageClientProps) {
 
   const handleReset = () => {
     setProgress({});
-    resetChecklistProgress(checklist.id);
   };
 
   const progressPercentage = calculateProgress(checklist.items, progress);

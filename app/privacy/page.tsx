@@ -103,8 +103,9 @@ export default function PrivacyPage() {
           When you sign in to DevOps Daily Pro at learning.devops-daily.com, it sets a small cookie
           named <code>dd_s</code> on devops-daily.com. It holds no personal data; it only tells this
           Site that sync is worth trying. Without it, the Site loads no sync code. For Pro members,
-          the Site then saves your roadmap progress (the status of each topic and the topic you
-          opened last) to your Pro account, so it follows you to other devices. You can export or
+          the Site then saves your learning progress to your Pro account, so it follows you to other
+          devices: roadmap topics (and the topic you opened last), guide chapters read, checklist
+          items ticked, exercise steps done and interview questions you rated. You can export or
           delete it with your Pro account.
         </p>
 

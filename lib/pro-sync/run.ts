@@ -2,7 +2,9 @@
 // only when the dd_s hint cookie is there. It talks to the learning app with
 // the browser's session cookie (credentials: 'include'): no token is ever
 // held in JavaScript. localStorage stays the source the pages read; this
-// module pulls newer items from other devices into it and sends the outbox.
+// module pulls newer items from other devices into it and sends the outbox:
+// roadmap topics, guide chapters, checklist items, exercise steps and
+// interview questions (lib/pro-sync/content.ts).
 
 import { clearSyncHint } from './hint';
 import {
@@ -18,13 +20,35 @@ import {
   writeTimes,
   type RoadmapName,
 } from './local';
-import { applyItems, decide, localItem, reconcile, splitItemId, type SyncItem } from './merge';
+import {
+  applyContentItems,
+  contentSource,
+  CONTENT_TYPES,
+  forgetContent,
+  type ContentItem,
+} from './content';
+import {
+  applyItems,
+  decide,
+  isSyncItem,
+  queueId,
+  reconcile,
+  roadmapSource,
+  splitItemId,
+  splitQueueId,
+  type ItemType,
+  type Source,
+  type SyncItem,
+} from './merge';
 
 const LEARN = (process.env.NEXT_PUBLIC_LEARN_URL || 'https://learning.devops-daily.com').replace(
   /\/$/,
   ''
 );
 const ACCOUNT_KEY = 'pro-sync:account';
+/** Item types already merged on this browser for the account; a new type gets a first merge. */
+const MERGED_KEY = 'pro-sync:merged';
+const ITEM_TYPES: ItemType[] = ['roadmap', ...CONTENT_TYPES];
 const CURSOR_KEY = 'pro-sync:cursor';
 const SKIP_KEY = 'pro-sync:skip-until';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +57,8 @@ const PULL_GAP_MS = 60_000;
 /** Stays under the server's 200 items and 32 KB per write (about 230 bytes an item at most). */
 const BATCH = 100;
 const MAX_PAGES = 20;
+/** Items the server refuses (it does not know the id) are dropped, at most this many per flush. */
+const MAX_REFUSED = 20;
 
 let started = false;
 let stopped = false;
@@ -95,22 +121,40 @@ const read = (roadmap: RoadmapName) => ({
   times: readTimes(roadmap),
 });
 
-/** Takes the server's newer items and queues ours that are newer. */
-function merge(remote: SyncItem[], firstMerge: boolean) {
-  const { apply, push } = reconcile(remote, localState(), firstMerge);
-  const changed = Object.keys(apply) as RoadmapName[];
+function sources(): Record<ItemType, Source> {
+  const all = { roadmap: roadmapSource(localState()) } as Record<ItemType, Source>;
+  for (const type of CONTENT_TYPES) all[type] = contentSource(type);
+  return all;
+}
+
+function applyRoadmaps(items: SyncItem[]) {
+  const byRoadmap: Partial<Record<RoadmapName, SyncItem[]>> = {};
+  for (const item of items) {
+    const where = splitItemId(item.itemId);
+    if (where) (byRoadmap[where.roadmap] ??= []).push(item);
+  }
+  const changed = Object.keys(byRoadmap) as RoadmapName[];
   for (const roadmap of changed) {
     const current = read(roadmap);
-    const next = applyItems(current.progress, current.times, apply[roadmap]!);
+    const next = applyItems(current.progress, current.times, byRoadmap[roadmap]!);
     writeProgress(roadmap, next.progress);
     writeTimes(roadmap, next.times);
   }
-  if (push.length) writeOutbox([...readOutbox(), ...push]);
   if (changed.length) window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: changed }));
 }
 
-async function pull(firstMerge: boolean): Promise<boolean> {
-  let cursor = firstMerge ? null : get(CURSOR_KEY);
+/** Takes the server's newer items (open pages reload them) and queues ours that are newer. */
+function merge(remote: SyncItem[], firstMerge: ReadonlySet<ItemType> = new Set()) {
+  const { apply, push } = reconcile(remote, sources(), firstMerge);
+  for (const [type, items] of Object.entries(apply) as [ItemType, SyncItem[]][]) {
+    if (type === 'roadmap') applyRoadmaps(items);
+    else applyContentItems(type, items as ContentItem[]);
+  }
+  if (push.length) writeOutbox([...readOutbox(), ...push]);
+}
+
+async function pull(firstMerge: ReadonlySet<ItemType>): Promise<boolean> {
+  let cursor = firstMerge.size ? null : get(CURSOR_KEY);
   const items: SyncItem[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const query = cursor ? `?since=${encodeURIComponent(cursor)}` : '';
@@ -120,7 +164,7 @@ async function pull(firstMerge: boolean): Promise<boolean> {
       stop(answer.status);
       return false;
     }
-    items.push(...((answer.body.items as SyncItem[]) ?? []));
+    items.push(...rows(answer.body));
     cursor = typeof answer.body.cursor === 'string' ? answer.body.cursor : cursor;
     if (!answer.body.more) break;
   }
@@ -130,46 +174,71 @@ async function pull(firstMerge: boolean): Promise<boolean> {
   return true;
 }
 
+/** This browser's copy of an outbox entry. */
+function queued(id: string, all: Record<ItemType, Source>): SyncItem | null {
+  const where = splitQueueId(id);
+  if (!where) return null;
+  const source = all[where.itemType];
+  return source.valid(where.itemId) ? source.local(where.itemId) : null;
+}
+
 function outboxItems(ids: string[]): SyncItem[] {
-  const state = localState();
-  const items: SyncItem[] = [];
-  for (const id of ids) {
-    const where = splitItemId(id);
-    if (!where) continue;
-    const { progress, times } = state[where.roadmap];
-    const item = localItem(where.roadmap, progress, times, where.key);
-    if (item) items.push(item);
-  }
-  return items;
+  const all = sources();
+  return ids.map((id) => queued(id, all)).filter((item): item is SyncItem => item !== null);
+}
+
+const KNOWN_TYPES = Object.fromEntries(ITEM_TYPES.map((type) => [type, true]));
+
+/** The items of an answer that have the right shape; the rest are skipped. */
+const rows = (body: Record<string, unknown>): SyncItem[] =>
+  Array.isArray(body.items)
+    ? body.items.filter((item): item is SyncItem => isSyncItem(item, KNOWN_TYPES))
+    : [];
+
+/** The batch index of the item a 400 names ("Item 3: unknown item id."), if any. */
+function refusedAt(answer: Answer, size: number): number | null {
+  const error = answer.status === 400 ? answer.body?.error : null;
+  const match = typeof error === 'string' ? /^Item (\d+):/.exec(error) : null;
+  const index = match ? Number(match[1]) : NaN;
+  return Number.isInteger(index) && index < size ? index : null;
 }
 
 async function send(keepalive: boolean) {
-  const items = outboxItems(readOutbox());
+  let items = outboxItems(readOutbox());
   const server = new Map<string, SyncItem>();
-  for (let at = 0; at < items.length; at += BATCH) {
+  const refused = new Set<string>();
+  for (let at = 0; at < items.length;) {
+    const batch = items.slice(at, at + BATCH);
     const answer = await call('/api/sync/progress', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: items.slice(at, at + BATCH) }),
+      body: JSON.stringify({ items: batch }),
       keepalive,
     });
     if (!answer) break;
+    // One item the server does not take must not hold back the rest: drop it and resend.
+    const bad = refusedAt(answer, batch.length);
+    if (bad !== null && refused.size < MAX_REFUSED) {
+      refused.add(queueId(batch[bad]!));
+      items = items.filter((item) => item !== batch[bad]);
+      continue;
+    }
     if (answer.status !== 200 || !answer.body) {
       stop(answer.status);
       break;
     }
-    const copies = (answer.body.items as SyncItem[]) ?? [];
-    for (const copy of copies) server.set(copy.itemId, copy);
-    merge(copies, false);
+    const copies = rows(answer.body);
+    for (const copy of copies) server.set(queueId(copy), copy);
+    merge(copies);
+    at += BATCH;
   }
+  if (refused.size) unmerge(refused);
   // Keep what was not sent, and what changed again while the request was out.
-  const state = localState();
+  const all = sources();
   writeOutbox(
     readOutbox().filter((id) => {
-      const where = splitItemId(id);
-      if (!where) return false;
-      const { progress, times } = state[where.roadmap];
-      const mine = localItem(where.roadmap, progress, times, where.key);
+      if (refused.has(id)) return false;
+      const mine = queued(id, all);
       if (!mine) return false;
       const copy = server.get(id);
       return !copy || decide(mine, copy) === 'push';
@@ -196,7 +265,7 @@ function listen() {
       window.clearTimeout(timer);
       void flush(true);
     } else if (!stopped && Date.now() - pulledAt > PULL_GAP_MS) {
-      void pull(false).then((ok) => (ok ? flush() : undefined));
+      void pull(new Set()).then((ok) => (ok ? flush() : undefined));
     }
   });
 }
@@ -207,9 +276,32 @@ function forgetLocal() {
     set(ROADMAP_KEYS[roadmap], null);
     set(`pro-sync:times:${roadmap}`, null);
   }
+  forgetContent();
   set(CURSOR_KEY, null);
+  set(MERGED_KEY, null);
   writeOutbox([]);
   window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: ROADMAPS }));
+}
+
+/**
+ * A refused item may be fine for a newer server (the site shipped first):
+ * its type gets a first merge again on the next page view, which offers it
+ * once more.
+ */
+function unmerge(refused: Set<string>) {
+  const types = new Set([...refused].map((id) => splitQueueId(id)?.itemType));
+  set(MERGED_KEY, JSON.stringify(mergedTypes().filter((type) => !types.has(type))));
+}
+
+/** Types merged before on this browser. Before this list existed, a known account meant the roadmaps. */
+function mergedTypes(): ItemType[] {
+  try {
+    const raw = JSON.parse(get(MERGED_KEY) ?? 'null') as unknown;
+    if (Array.isArray(raw)) return ITEM_TYPES.filter((type) => raw.includes(type));
+  } catch {
+    // Unreadable: merge everything again, which is safe.
+  }
+  return get(ACCOUNT_KEY) ? ['roadmap'] : [];
 }
 
 export async function startProSync(): Promise<void> {
@@ -226,9 +318,11 @@ export async function startProSync(): Promise<void> {
   const account = me.body.account;
   const known = get(ACCOUNT_KEY);
   if (known && known !== account) forgetLocal();
-  const firstMerge = known !== account;
+  const merged = known === account ? mergedTypes() : [];
+  const firstMerge = new Set(ITEM_TYPES.filter((type) => !merged.includes(type)));
   if (!(await pull(firstMerge))) return;
-  if (firstMerge) set(ACCOUNT_KEY, account);
+  set(ACCOUNT_KEY, account);
+  set(MERGED_KEY, JSON.stringify(ITEM_TYPES));
   listen();
   await flush();
 }
