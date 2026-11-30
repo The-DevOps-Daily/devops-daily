@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getAllNewsletters } from '@/lib/newsletters';
 import { ArrowRight, Mail, Newspaper, Sparkles } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { NewsletterForm } from '@/components/footer/newsletter-form';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
@@ -53,17 +54,16 @@ export default async function NewslettersPage() {
           { label: 'cadence', value: 'Weekly' },
           { label: 'lands on', value: 'Monday' },
         ]}
-        interactiveSideContent
-        sideContent={
-          <div className="w-full max-w-sm">
-            <NewsletterForm
-              source="newsletters_archive"
-              headline="Get the next issue"
-              description="One email every Monday. No spam, unsubscribe anytime."
-            />
-          </div>
-        }
-      />
+        aside={<HeroArt name="newsletters" />}
+      >
+        <div className="w-full max-w-md">
+          <NewsletterForm
+            source="newsletters_archive"
+            headline="Get the next issue"
+            description="One email every Monday. No spam, unsubscribe anytime."
+          />
+        </div>
+      </PageHero>
 
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

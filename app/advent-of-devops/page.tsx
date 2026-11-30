@@ -2,6 +2,7 @@ import { getAllAdventDays, getAdventIndex } from '@/lib/advent';
 import { PostContent } from '@/components/post-content';
 import { InlineSponsors } from '@/components/inline-sponsors';
 import { AdventLandingClient } from '@/components/advent-landing-client';
+import { HeroArt } from '@/components/hero-art';
 import { AdventHeroProgress } from '@/components/advent-hero-progress';
 import { SectionSeparator } from '@/components/section-separator';
 import { AdventHero } from '@/components/advent-hero';
@@ -71,6 +72,7 @@ export default async function AdventOfDevOpsPage() {
         ]}
         cta={{ href: '#challenges', label: 'Start Challenge' }}
         progress={<AdventHeroProgress />}
+        art={<HeroArt name="advent-of-devops" />}
       />
 
       <GiveawayBanner adventKey="devops" />

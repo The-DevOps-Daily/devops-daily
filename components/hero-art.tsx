@@ -23,6 +23,10 @@ export const HERO_ART = [
   'tools',
   'search',
   'books',
+  'newsletters',
+  'experts',
+  'advent-of-devops',
+  'advent-of-postgres',
 ] as const;
 
 export type HeroArtName = (typeof HERO_ART)[number];
