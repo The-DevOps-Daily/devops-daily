@@ -6,8 +6,8 @@ category:
   slug: 'kubernetes'
 date: '2026-08-27'
 publishedAt: '2026-08-27T15:00:00Z'
-updatedAt: '2026-11-03T07:00:00Z'
-readingTime: '11 min read'
+updatedAt: '2026-11-30T09:00:00Z'
+readingTime: '12 min read'
 author:
   name: 'DevOps Daily Team'
   slug: 'devops-daily-team'
@@ -22,14 +22,14 @@ tags:
 
 Kubernetes 1.37 shipped on August 26, right on the schedule set back in June. The release is named **Garhwal**, after the Himalayan region of Uttarakhand, India, and it carries **67 enhancements: 16 graduating to stable, 23 to beta, 27 entering alpha, plus one deprecation**.
 
-When [the 1.37 feature set froze in June](https://devops-daily.com/posts/kubernetes-1-37-feature-freeze-whats-locked-in) we wrote that graduation levels could still slip and that the specifics were "the current plan, not a signed release note". The release note is signed now. This post checks what actually shipped against that plan, sourced from the [official release announcement](https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/), the [v1.37 sneak peek](https://kubernetes.io/blog/2026/07/31/kubernetes-v1-37-sneak-peek/), and the KEP files in [kubernetes/enhancements](https://github.com/kubernetes/enhancements), because third-party roundups disagree with each other on several graduations this cycle. More on that below.
+When [the 1.37 feature set froze in June](#h2-what-did-the-june-feature-freeze-plan-and-what-changed) we wrote that graduation levels could still slip and that the specifics were "the current plan, not a signed release note". The release note is signed now. This post checks what actually shipped against that plan, sourced from the [official release announcement](https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/), the [v1.37 sneak peek](https://kubernetes.io/blog/2026/07/31/kubernetes-v1-37-sneak-peek/), and the KEP files in [kubernetes/enhancements](https://github.com/kubernetes/enhancements), because third-party roundups disagree with each other on several graduations this cycle. More on that below.
 
 ## TLDR
 
 - **Went stable:** Pod Certificates, ClusterTrustBundles, configurable HPA tolerance, KYAML output for kubectl, and DRA device taints and tolerations.
 - **Slipped:** pod-level resources was planned to go stable, missed code freeze and stays beta; stable is now planned for 1.38.
 - **Did not graduate:** partitionable devices (KEP-4815), the GPU-slicing feature we called the line item to watch in June. It stays beta, where it has been since 1.36.
-- **New since the freeze post:** kube-proxy `ipvs` mode is now formally deprecated, with removal scheduled for 1.43.
+- **New since the June freeze:** kube-proxy `ipvs` mode is now formally deprecated, with removal scheduled for 1.43.
 - **Still true from June:** cgroup v1 nodes fail to start kubelet unless you explicitly opt out, so audit before you roll.
 - **Fact-check note:** at least one widely shared roundup lists the CBOR serializer as stable in 1.37. The KEP says beta. Check graduations against the KEP files, not against blog posts, ours included.
 
@@ -43,9 +43,9 @@ When [the 1.37 feature set froze in June](https://devops-daily.com/posts/kuberne
 
 Features are optional; breakage is not. Four items in 1.37 belong on the upgrade checklist.
 
-**cgroup v1 nodes will not start.** This was the headline warning in our June post and it shipped as planned. The kubelet fails to initialize on cgroup v1 nodes unless `failCgroupV1: false` is set explicitly, a default that has been in place since 1.35. Modern distributions are on cgroup v2, but long-lived on-prem hosts and custom node images are exactly where v1 lingers. Check before the upgrade, not during.
+**cgroup v1 nodes will not start.** This was the headline warning at the June freeze, and it shipped as planned. The kubelet fails to initialize on cgroup v1 nodes unless `failCgroupV1: false` is set explicitly, a default that has been in place since 1.35. Modern distributions are on cgroup v2, but long-lived on-prem hosts and custom node images are exactly where v1 lingers. Check before the upgrade, not during.
 
-**The ipvs countdown started.** This one arrived after our freeze post, announced in the July sneak peek. kube-proxy's `ipvs` mode logs a deprecation warning on startup in 1.37, is expected to be disabled by default in 1.40, and is scheduled for removal in 1.43 ([KEP-5495](https://github.com/kubernetes/enhancements/issues/5495)). The stated reason is honest engineering: the kernel ipvs API alone cannot implement Kubernetes Services, so ipvs mode has always leaned on iptables underneath. The successor is nftables mode, and 1.37 also starts alpha work toward making nftables the default backend. Find out what you are running:
+**The ipvs countdown started.** This one arrived after the June freeze, announced in the July sneak peek. kube-proxy's `ipvs` mode logs a deprecation warning on startup in 1.37, is expected to be disabled by default in 1.40, and is scheduled for removal in 1.43 ([KEP-5495](https://github.com/kubernetes/enhancements/issues/5495)). The stated reason is honest engineering: the kernel ipvs API alone cannot implement Kubernetes Services, so ipvs mode has always leaned on iptables underneath. The successor is nftables mode, and 1.37 also starts alpha work toward making nftables the default backend. Find out what you are running:
 
 ```bash
 kubectl -n kube-system get configmap kube-proxy \
@@ -79,9 +79,9 @@ We checked each of these against the KEP's `kep.yaml` and against the enhancemen
 ```yaml
 behavior:
   scaleUp:
-    tolerance: 0.03   # this HPA reacts to a 3% metric change
+    tolerance: 0.03 # this HPA reacts to a 3% metric change
   scaleDown:
-    tolerance: 0.15   # but scales down lazily
+    tolerance: 0.15 # but scales down lazily
 ```
 
 **Pod Certificates ([KEP-4317](https://github.com/kubernetes/enhancements/issues/4317), stable 1.37) and ClusterTrustBundles ([KEP-3257](https://github.com/kubernetes/enhancements/issues/3257), stable 1.37).** Together these are the release's quiet workload-identity story: pods can obtain X.509 certificates through a `PodCertificateRequest` API and a projected volume, and clusters get a first-class object for distributing trust anchors. If you run a service mesh or cert-manager purely to give workloads certificates and roots, the primitives to do it with less machinery are now GA.
@@ -100,7 +100,7 @@ kind: Pod
 metadata:
   name: app-with-sidecars
 spec:
-  resources:            # pod-level, still beta in 1.37 (stable planned for 1.38)
+  resources: # pod-level, still beta in 1.37 (stable planned for 1.38)
     requests:
       cpu: '1'
       memory: 1Gi
@@ -116,9 +116,23 @@ spec:
 
 ## The GPU story: what did not graduate
 
-In June we called **partitionable devices ([KEP-4815](https://github.com/kubernetes/enhancements/issues/4815))**, the framework for slicing one physical GPU into independently schedulable logical devices, "the 1.37 line item to read the KEP on". Checking the KEP now: alpha in 1.33, beta in 1.36, and its latest recorded milestone is still **v1.36**. It did not graduate in 1.37.
+In June we called **partitionable devices ([KEP-4815](https://github.com/kubernetes/enhancements/issues/4815))**, the framework for slicing one physical GPU into independently schedulable logical devices, "the 1.37 line item to read the KEP on". When we checked the KEP at release: alpha in 1.33, beta in 1.36, and its latest recorded milestone was still **v1.36**. It did not graduate in 1.37.
 
 That is not a failure, it is how the process is supposed to work: graduating a scheduling-critical feature takes production evidence, and one more cycle at beta is the boring, correct call. But if you planned 2026 GPU capacity around it going GA this cycle, adjust: it remains beta, feature-gated, and subject to change. The DRA work that did land, device taints going stable and device status reporting IPs and MAC addresses in resource claims, keeps hardening the platform underneath it.
+
+## What did the June feature freeze plan, and what changed?
+
+Most of the June plan shipped, and on schedule. The enhancements freeze closed the 1.37 feature list on 17 June 2026 (16 June, anywhere on Earth), code freeze followed on 23 July, and the release came out on 26 August as planned. Three things changed after the freeze: pod-level resources slipped to 1.38, partitionable devices did not graduate, and the kubelet change that would have required containerd 2.0 moved to 1.38. The cgroup v1 change shipped as warned, and the `ipvs` deprecation was added later.
+
+| Item                                                                                                                 | Plan at the June freeze                                    | What 1.37 shipped                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Partitionable devices ([KEP-4815](https://github.com/kubernetes/enhancements/issues/4815))                           | The GPU feature to watch and test in staging               | Did not graduate, still beta. See [the GPU story](#h2-the-gpu-story-what-did-not-graduate)                                                                                                    |
+| Pod-level resources ([KEP-2837](https://github.com/kubernetes/enhancements/issues/2837))                             | On the list to go stable                                   | Missed code freeze, still beta, stable planned for 1.38. See [what slipped](#h2-what-slipped-pod-level-resources)                                                                             |
+| cgroup v1 nodes                                                                                                      | kubelet fails to start unless `failCgroupV1: false` is set | Shipped as planned. The default has been `true` since 1.35, and the override still works in 1.37                                                                                              |
+| kubelet `--cgroup-driver` flag and its fallback ([KEP-4033](https://github.com/kubernetes/enhancements/issues/4033)) | Removed in 1.37, so nodes need containerd 2.0              | Not removed. The removal moved to 1.38 "to align with containerd v1.7 support" ([#139121](https://github.com/kubernetes/kubernetes/pull/139121)). Plan the move to containerd 2.0 before 1.38 |
+| kube-proxy `ipvs` mode                                                                                               | Not in the plan                                            | Deprecated, with removal scheduled for 1.43. See [the operator checklist](#h2-the-operator-checklist-first)                                                                                   |
+
+The containerd row is the one to act on. A node on containerd 1.7 still gets the kubelet fallback in 1.37, and the kubelet reports it with the `cri_losing_support` metric. In 1.38 the fallback is gone, and that node's kubelet will not start.
 
 ## A note on trusting release roundups
 

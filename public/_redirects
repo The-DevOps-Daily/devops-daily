@@ -87,7 +87,7 @@
 /images/posts/karpenter-spot-storm-fallback-gap.svg /images/posts/karpenter-spot-storm-fallback-gap.jpg 301
 /images/posts/kubectl-apply-vs-create-differences.svg /images/posts/kubectl-apply-vs-create-differences.jpg 301
 /images/posts/kubernetes-1-36-user-namespaces-pod-resize.svg /images/posts/kubernetes-1-36-user-namespaces-pod-resize.jpg 301
-/images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.svg /images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.jpg 301
+/images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.svg /images/posts/kubernetes-1-37-garhwal-what-shipped.jpg 301
 /images/posts/kubernetes-api-get-pods-on-specific-nodes.svg /images/posts/kubernetes-api-get-pods-on-specific-nodes.jpg 301
 /images/posts/mcp-design-flaw-rce-supply-chain-risk.svg /images/posts/mcp-design-flaw-rce-supply-chain-risk.jpg 301
 /images/posts/mini-shai-hulud-pytorch-lightning-supply-chain-attack.svg /images/posts/mini-shai-hulud-pytorch-lightning-supply-chain-attack.jpg 301
@@ -203,7 +203,7 @@
 /posts/emudhra-ca-compromise-trust-stores-... /posts/emudhra-ca-compromise-trust-stores-comodo-aaa 301
 /posts/docker-build-cache-bac... /posts/docker-build-cache-backends-on-ephemeral-ci-runners 301
 /posts/authorizati... /posts/authorization-if-statements-vs-cerbos-vs-spicedb 301
-/posts/kubernetes-1-37-feature-freeze-whats-locked-in) /posts/kubernetes-1-37-feature-freeze-whats-locked-in 301
+/posts/kubernetes-1-37-feature-freeze-whats-locked-in) /posts/kubernetes-1-37-garhwal-what-shipped 301
 /posts/ios-ci-m1-to-m4 /posts/ios-ci-m1-to-m4-15-minutes-to-5 301
 /posts/node-october-2026-security-release-fi... /posts/node-october-2026-security-release-find-every-node 301
 /posts/gitlab-anonymous-rat... /posts/gitlab-anonymous-rate-limit-60-per-hour 301
@@ -250,9 +250,10 @@
 /tags/cloud-costs /tags/finops 301
 /tags/cloud-economics /tags/cost-optimization 301
 /tags/cloud-migration /categories/cloud 301
+/tags/cloud-native /tags/kubernetes 301
 /tags/cloudformation /tags/infrastructure-as-code 301
 /tags/clustermesh /tags/kubernetes 301
-/tags/cncf /tags/cloud-native 301
+/tags/cncf /tags/kubernetes 301
 /tags/code-review /tags/git 301
 /tags/commit-history /tags/git 301
 /tags/commit-messages /tags/git 301
@@ -738,6 +739,11 @@
 /posts/secure-coding-practices-guide /posts/security-focused-code-reviews 301
 /posts/the-provided-execution-role-does-not-have-permissions-to-call-describenetworkinterfaces-on-ec2 /guides/introduction-to-aws/09-lambda-serverless 301
 /posts/what-is-finops-a-beginners-guide-to-cloud-cost-management /guides/finops-for-devops-engineers/01-principles 301
+
+# Kubernetes 1.37 feature freeze post merged into the release post (2026-11)
+/posts/kubernetes-1-37-feature-freeze-whats-locked-in /posts/kubernetes-1-37-garhwal-what-shipped 301
+/images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.jpg /images/posts/kubernetes-1-37-garhwal-what-shipped.jpg 301
+/images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.png /images/posts/kubernetes-1-37-garhwal-what-shipped.jpg 301
 
 # Single interview question pages merged into their topic pages (Nov 2026)
 /interview-questions/junior/argocd-bootstrapping-self-management /interview-questions/topic/gitops#argocd-bootstrapping-self-management 301

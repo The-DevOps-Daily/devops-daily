@@ -70,10 +70,10 @@ status:
   phase: Bound
   conditions:
     - type: Unused
-      status: "True"
+      status: 'True'
       reason: NoPodsUsingPVC
       message: No pods are currently referencing this PVC
-      lastTransitionTime: "2026-08-01T10:00:00Z"
+      lastTransitionTime: '2026-08-01T10:00:00Z'
 ```
 
 Same information as the screenshot, different shape: a condition you select on, not a scalar field you read. The distinction matters because every query, controller, or policy you write against this feature addresses `status.conditions[]`, and anything written against `status.unusedSince` silently matches nothing.
@@ -118,7 +118,7 @@ Put that in a weekly CronJob that posts to Slack and you have the "automated cle
 
 The same viral post credits 1.37 with "new CSI Volume Health APIs". Volume health monitoring is real but it is not a 1.37 headline: it is [KEP-1432](https://github.com/kubernetes/enhancements/issues/1432), which has been developing across releases for years, with related work continuing in newer storage KEPs. Combining a genuinely-new-in-1.37 feature with a years-old one under one "1.37 fixes storage" banner is how release folklore starts, and release folklore is how upgrade plans go wrong.
 
-Which is the general lesson we keep re-learning this release cycle: for any "Kubernetes now does X" claim, thirty seconds with the KEP's own `kep.yaml` in [kubernetes/enhancements](https://github.com/kubernetes/enhancements) tells you the real stage, the real milestone, and the real API. The features are usually good news. The screenshots are usually approximate.
+Which is the general lesson we keep re-learning [this release cycle](/posts/kubernetes-1-37-garhwal-what-shipped#h2-a-note-on-trusting-release-roundups): for any "Kubernetes now does X" claim, thirty seconds with the KEP's own `kep.yaml` in [kubernetes/enhancements](https://github.com/kubernetes/enhancements) tells you the real stage, the real milestone, and the real API. The features are usually good news. The screenshots are usually approximate.
 
 ## What to do with this
 
