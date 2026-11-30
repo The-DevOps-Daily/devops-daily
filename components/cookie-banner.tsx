@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Cookie, X, Check } from 'lucide-react';
 import { getCookieConsent, setCookieConsent } from '@/lib/cookie-consent';
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const bannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -19,6 +20,25 @@ export function CookieBanner() {
       }
     }
   }, []);
+
+  // Sticky panels near the bottom (the guide sidebar and chapter menu) read
+  // --cookie-banner-h so the banner does not cover them while it is shown.
+  useEffect(() => {
+    const el = bannerRef.current;
+    if (!visible || !el) return;
+    const root = document.documentElement;
+    const update = () => {
+      const bottom = parseFloat(getComputedStyle(el).bottom) || 0;
+      root.style.setProperty('--cookie-banner-h', `${Math.ceil(el.offsetHeight + bottom)}px`);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--cookie-banner-h');
+    };
+  }, [visible]);
 
   const acceptCookies = () => {
     setCookieConsent('accepted');
@@ -34,6 +54,7 @@ export function CookieBanner() {
 
   return (
     <div
+      ref={bannerRef}
       data-nosnippet
       data-cookie-banner
       className={`
@@ -68,9 +89,13 @@ export function CookieBanner() {
 
         {/* Content */}
         <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-          We use cookies to analyse site usage and improve DevOps Daily.
+          We use cookies to analyse site usage and improve DevOps Daily.{' '}
           <br className="hidden sm:block" />
-          See our <a href="/privacy" className="underline hover:text-foreground">Privacy Policy</a> for details.
+          See our{' '}
+          <a href="/privacy" className="underline hover:text-foreground">
+            Privacy Policy
+          </a>{' '}
+          for details.
         </p>
 
         {/* Action buttons */}
