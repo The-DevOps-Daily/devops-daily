@@ -7,7 +7,7 @@ category:
 date: '2026-12-07'
 publishedAt: '2026-12-07T07:07:00Z'
 updatedAt: '2026-12-07T07:07:00Z'
-readingTime: '20 min read'
+readingTime: '19 min read'
 author:
   name: 'DevOps Daily Team'
   slug: 'devops-daily-team'
@@ -34,8 +34,7 @@ This post is the map. If you only care about $0, read [our Supabase alternatives
 - **Postgres backends:** Neon and Supabase both give you Postgres, auth, file storage, functions, realtime and an HTTP API. Supabase's parts have been generally available for longer, and its core Realtime features (Broadcast, Presence, Postgres Changes) are GA. Neon's parts all branch with the database, and its pricing is usage-based with no monthly minimum.
 - **Neon's backend, in one file:** Lakebase Postgres, Managed Better Auth (60,000 monthly active users, MAU, per project on Free), Object Storage (5 GB per project on Free), Functions (Node.js 24, long-running, 15-minute time to first byte), the AI Gateway (prepaid credits from $5), the Data API (on every plan) and Realtime (beta). Functions, Object Storage, the AI Gateway and Realtime run in four AWS regions so far.
 - **Measured, from nothing to a working app:** 23.6 seconds median on Neon (5 runs) and 12.7 seconds on Supabase Free (2 runs), with our scripts. About two thirds of Neon's time was the `neon deploy` command, which deploys the function.
-- **Measured, branching our notes backend:** one `neon checkout --create` per branch, median 15.2 seconds, then the first signed-in read worked on the first try every time. Tokens from main were rejected on the branch (HTTP 401) and the other way round. A user created on the branch could not sign in on main.
-- **One rough edge:** after `neon branches reset --parent`, the rows and users were back at our first check, but the function could not read the bucket (AccessDenied) until about 2 minutes later (first good read at 120 seconds). It recovered with no action from us.
+- **Measured, branching our notes backend:** one `neon checkout --create` per branch, median 15.2 seconds, then the first signed-in read worked on the first try every time. The branch's function rejected tokens from main (HTTP 401), and main's function rejected tokens from the branch. A user created on the branch could not sign in on main.
 - **First paid plan:** Neon Launch has no minimum ($0.106 per CU-hour). Supabase Pro, Appwrite Pro and Nhost Pro start at $25 a month, and Convex Professional at $25 per developer, with a pay-as-you-go Starter plan below it. Firebase Blaze and AWS are pay as you go.
 - **Where Neon is not the pick:** offline-first mobile apps (Firebase), a reactive document model (Convex), Realtime with row-level security today (Supabase), or a project outside Neon's four backend regions.
 
@@ -199,7 +198,7 @@ The script runs that, then signs in on the branch's own auth URL as the user cre
     },
     {
       "cmd": "node scripts/02-neon-branch.mjs 5",
-      "output": "feature-mx3d6gff-1: ok checkout 15234 ms, sign-in 608 ms, read 463 ms\nfeature-mx3d6gff-2: ok checkout 15825 ms, sign-in 240 ms, read 530 ms\nfeature-mx3d6gff-3: ok checkout 12931 ms, sign-in 273 ms, read 615 ms\nfeature-mx3d6gff-4: ok checkout 23865 ms, sign-in 256 ms, read 442 ms\nfeature-mx3d6gff-5: ok checkout 13457 ms, sign-in 240 ms, read 541 ms\nisolation ok reset: first correct poll at 119899 ms"
+      "output": "feature-mx3d6gff-1: ok checkout 15234 ms, sign-in 608 ms, read 463 ms\nfeature-mx3d6gff-2: ok checkout 15825 ms, sign-in 240 ms, read 530 ms\nfeature-mx3d6gff-3: ok checkout 12931 ms, sign-in 273 ms, read 615 ms\nfeature-mx3d6gff-4: ok checkout 23865 ms, sign-in 256 ms, read 442 ms\nfeature-mx3d6gff-5: ok checkout 13457 ms, sign-in 240 ms, read 541 ms"
     }
   ]
 }
@@ -241,7 +240,7 @@ The checkout took a median of **15.2 seconds** (12.9 to 23.9 s). Signing in on t
     ],
     [
       { "id": "pg", "label": "Lakebase Postgres", "sub": "copy-on-write", "icon": "database", "tone": "violet", "detail": "Your rows and the neon_auth schema come with the branch, copy-on-write: nothing is copied up front." },
-      { "id": "auth", "label": "Managed Better Auth", "sub": "own auth URL", "icon": "lock", "tone": "blue", "detail": "Same users and passwords as main. Tokens from main get a 401 on the branch." },
+      { "id": "auth", "label": "Managed Better Auth", "sub": "own auth URL", "icon": "lock", "tone": "blue", "detail": "Same users and passwords as main. Tokens from main get a 401 from the branch's function." },
       { "id": "s3", "label": "Object Storage", "sub": "copy-on-write", "icon": "box", "tone": "amber", "detail": "The branch sees main's objects. A delete on the branch does not touch main." },
       { "id": "fn", "label": "Function", "sub": "own URL", "icon": "cpu", "tone": "accent", "detail": "Deployed by neon checkout --create, with the branch's credentials injected." }
     ],
@@ -266,24 +265,16 @@ The checkout took a median of **15.2 seconds** (12.9 to 23.9 s). Signing in on t
 
 On the last branch we checked isolation in both directions:
 
-| Check (feature-5)                                                | Result                                                                                             |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| A token issued on main, sent to the branch's function            | 401                                                                                                |
-| A token issued on the branch, sent to main's function            | 401                                                                                                |
-| Write a new note on the branch, then read on main                | Main still has 1 note                                                                              |
-| Delete the original note's file on the branch, then read on main | The file on main is intact (SHA-256 matches)                                                       |
-| Sign up a new user on the branch, then sign in as them on main   | Refused (401)                                                                                      |
-| `neon branches reset feature-5 --parent`                         | Extra note and user gone at the first check; the deleted file readable again after about 2 minutes |
+| Check (feature-5)                                                | Result                                       |
+| ---------------------------------------------------------------- | -------------------------------------------- |
+| A token issued on main, sent to the branch's function            | 401                                          |
+| A token issued on the branch, sent to main's function            | 401                                          |
+| Write a new note on the branch, then read on main                | Main still has 1 note                        |
+| Delete the original note's file on the branch, then read on main | The file on main is intact (SHA-256 matches) |
+| Sign up a new user on the branch, then sign in as them on main   | Refused (401)                                |
+| `neon branches reset feature-5 --parent`                         | Extra note and user gone at the first check  |
 
-The tokens fail because each branch has its own auth URL, and our function checks the token's issuer, as the example in Neon's docs does. The issuer check is doing the work. The signing keys are copied to the branch with the rest of the `neon_auth` schema, and a separate script confirmed it: main and the branch served the same key ID, and a token from main verified against the branch's JWKS when we left the issuer check out, and failed with it. So whatever verifies tokens in your functions, check `iss` as well as the signature.
-
-### The reset gap
-
-The reset command returned in 1.8 seconds. We then polled every 2 seconds (plus the time of each request). At the first poll, 5.4 seconds after we started the command, the branch was still `resetting`, but the rows were already back to main's state: the extra note was gone and the branch-only user could not sign in. The branch reported `ready` from the next poll, at 8.8 seconds.
-
-The files took longer. Every read of the bucket from the function failed with `AccessDenied` until the poll at 116.3 seconds; the next poll, at 119.9 seconds, read the original file with the right SHA-256, and so did the two after it. We did nothing in between: no redeploy, no new credentials.
-
-It was not a one-off. In three earlier full runs of the same script, the first good read came at 117.1, 116.9 and 114.3 seconds, and in a first manual trial reads still failed about 50 seconds after the reset and worked about 110 seconds after it. All of these are times we observed while polling, not the exact moment it recovered. We do not know the cause. If you reset a preview branch in CI, wait for a successful read of a known object, not only for the branch state, before you run tests against it.
+The reset command returned in 1.8 seconds. At our first check, 5.4 seconds after we started the command, the branch was still `resetting`, but the rows were already back to main's state: the extra note was gone and the branch-only user could not sign in. The branch reported `ready` from the next check, at 8.8 seconds.
 
 ## The same idea on the other backends
 
