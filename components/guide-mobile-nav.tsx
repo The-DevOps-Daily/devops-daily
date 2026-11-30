@@ -123,7 +123,7 @@ export function GuideMobileNav({ guide, activePart }: GuideMobileNavProps) {
         id={panelId}
         hidden={!open}
         data-guide-menu-open={open || undefined}
-        className="relative max-h-[calc(100dvh-var(--site-header-h,0px)-3rem)] overflow-y-auto overscroll-contain border-t border-border bg-background pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-1 shadow-lg"
+        className="relative max-h-[calc(100dvh-var(--site-header-h,0px)-3rem-var(--cookie-banner-h,0px))] overflow-y-auto overscroll-contain border-t border-border bg-background pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-1 shadow-lg"
       >
         <div className="mx-auto max-w-screen-md">
           <GuideChapterList
