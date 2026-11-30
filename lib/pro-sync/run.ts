@@ -30,6 +30,7 @@ import {
 import {
   applyItems,
   decide,
+  isSyncItem,
   queueId,
   reconcile,
   roadmapSource,
@@ -56,6 +57,8 @@ const PULL_GAP_MS = 60_000;
 /** Stays under the server's 200 items and 32 KB per write (about 230 bytes an item at most). */
 const BATCH = 100;
 const MAX_PAGES = 20;
+/** Items the server refuses (it does not know the id) are dropped, at most this many per flush. */
+const MAX_REFUSED = 20;
 
 let started = false;
 let stopped = false;
@@ -161,7 +164,7 @@ async function pull(firstMerge: ReadonlySet<ItemType>): Promise<boolean> {
       stop(answer.status);
       return false;
     }
-    items.push(...((answer.body.items as SyncItem[]) ?? []));
+    items.push(...rows(answer.body));
     cursor = typeof answer.body.cursor === 'string' ? answer.body.cursor : cursor;
     if (!answer.body.more) break;
   }
@@ -184,29 +187,57 @@ function outboxItems(ids: string[]): SyncItem[] {
   return ids.map((id) => queued(id, all)).filter((item): item is SyncItem => item !== null);
 }
 
+const KNOWN_TYPES = Object.fromEntries(ITEM_TYPES.map((type) => [type, true]));
+
+/** The items of an answer that have the right shape; the rest are skipped. */
+const rows = (body: Record<string, unknown>): SyncItem[] =>
+  Array.isArray(body.items)
+    ? body.items.filter((item): item is SyncItem => isSyncItem(item, KNOWN_TYPES))
+    : [];
+
+/** The batch index of the item a 400 names ("Item 3: unknown item id."), if any. */
+function refusedAt(answer: Answer, size: number): number | null {
+  const error = answer.status === 400 ? answer.body?.error : null;
+  const match = typeof error === 'string' ? /^Item (\d+):/.exec(error) : null;
+  const index = match ? Number(match[1]) : NaN;
+  return Number.isInteger(index) && index < size ? index : null;
+}
+
 async function send(keepalive: boolean) {
-  const items = outboxItems(readOutbox());
+  let items = outboxItems(readOutbox());
   const server = new Map<string, SyncItem>();
-  for (let at = 0; at < items.length; at += BATCH) {
+  const refused = new Set<string>();
+  for (let at = 0; at < items.length;) {
+    const batch = items.slice(at, at + BATCH);
     const answer = await call('/api/sync/progress', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: items.slice(at, at + BATCH) }),
+      body: JSON.stringify({ items: batch }),
       keepalive,
     });
     if (!answer) break;
+    // One item the server does not take must not hold back the rest: drop it and resend.
+    const bad = refusedAt(answer, batch.length);
+    if (bad !== null && refused.size < MAX_REFUSED) {
+      refused.add(queueId(batch[bad]!));
+      items = items.filter((item) => item !== batch[bad]);
+      continue;
+    }
     if (answer.status !== 200 || !answer.body) {
       stop(answer.status);
       break;
     }
-    const copies = (answer.body.items as SyncItem[]) ?? [];
+    const copies = rows(answer.body);
     for (const copy of copies) server.set(queueId(copy), copy);
     merge(copies);
+    at += BATCH;
   }
+  if (refused.size) unmerge(refused);
   // Keep what was not sent, and what changed again while the request was out.
   const all = sources();
   writeOutbox(
     readOutbox().filter((id) => {
+      if (refused.has(id)) return false;
       const mine = queued(id, all);
       if (!mine) return false;
       const copy = server.get(id);
@@ -250,6 +281,16 @@ function forgetLocal() {
   set(MERGED_KEY, null);
   writeOutbox([]);
   window.dispatchEvent(new CustomEvent(APPLIED_EVENT, { detail: ROADMAPS }));
+}
+
+/**
+ * A refused item may be fine for a newer server (the site shipped first):
+ * its type gets a first merge again on the next page view, which offers it
+ * once more.
+ */
+function unmerge(refused: Set<string>) {
+  const types = new Set([...refused].map((id) => splitQueueId(id)?.itemType));
+  set(MERGED_KEY, JSON.stringify(mergedTypes().filter((type) => !types.has(type))));
 }
 
 /** Types merged before on this browser. Before this list existed, a known account meant the roadmaps. */

@@ -57,17 +57,19 @@ export function localItem(
     }
     return times[LAST] === undefined ? null : cleared(id, times[LAST]);
   }
-  const status = progress.topics[key];
+  // Own keys only: a topic id like "constructor" must not find Object.prototype.
+  const status = Object.hasOwn(progress.topics, key) ? progress.topics[key] : undefined;
+  const at = Object.hasOwn(times, key) ? times[key] : undefined;
   if (status) {
     return {
       itemType: 'roadmap',
       itemId: id,
       state: status,
       data: null,
-      clientUpdatedAt: times[key] ?? 0,
+      clientUpdatedAt: at ?? 0,
     };
   }
-  return times[key] === undefined ? null : cleared(id, times[key]);
+  return at === undefined ? null : cleared(id, at);
 }
 
 const cleared = (id: string, at: number): SyncItem => ({
@@ -149,6 +151,25 @@ export function splitQueueId(id: string): { itemType: ItemType; itemId: string }
  * (the first sync of that type on this browser) also send every local item
  * the server does not have; after that, local changes travel in the outbox.
  */
+const STATES = new Set<unknown>(['done', 'progress', 'skip', 'cleared']);
+
+/** A server row in the shape this browser can apply; anything else is skipped, not trusted. */
+export function isSyncItem(value: unknown, types: object): value is SyncItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.itemType === 'string' &&
+    Object.hasOwn(types, item.itemType) &&
+    typeof item.itemId === 'string' &&
+    item.itemId.length <= 200 &&
+    STATES.has(item.state) &&
+    Number.isInteger(item.clientUpdatedAt) &&
+    (item.clientUpdatedAt as number) >= 0 &&
+    (item.clientUpdatedAt as number) <= 8.64e15 &&
+    (item.data === null || item.data === undefined || typeof item.data === 'object')
+  );
+}
+
 export function reconcile(
   remote: SyncItem[],
   sources: Partial<Record<ItemType, Source>>,
@@ -158,6 +179,7 @@ export function reconcile(
   const push: string[] = [];
   const seen = new Set<string>();
   for (const item of remote) {
+    if (!isSyncItem(item, sources)) continue;
     const source = sources[item.itemType];
     if (!source?.valid(item.itemId)) continue;
     const mine = source.local(item.itemId);

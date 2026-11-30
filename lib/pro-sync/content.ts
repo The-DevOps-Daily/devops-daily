@@ -54,16 +54,32 @@ interface Adapter {
 
 /** "<owner>/<part>" ids: guide chapters, checklist items, exercise steps. */
 function pairOwner(itemId: string): string | null {
+  // The server takes ids up to 140 characters; a longer one would fail the whole batch.
+  if (itemId.length > 140) return null;
   const parts = itemId.split('/');
   return parts.length === 2 && parts.every(isSlug) ? parts[0]! : null;
 }
 
 const part = (itemId: string) => itemId.slice(itemId.indexOf('/') + 1);
 
+/** The item id for one part of an owner, or null when the server would refuse it. */
+function pairId(owner: string, id: unknown): string | null {
+  const itemId = `${owner}/${String(id)}`;
+  return isSlug(id) && pairOwner(itemId) ? itemId : null;
+}
+
+/** A map without a prototype, so ids like "constructor" never find inherited values. */
+const emptyStates = (): States => Object.create(null) as States;
+
 /** For keys that hold a list of done ids: guide chapters, exercise steps. */
 function readList(owner: string, list: unknown): States {
-  const states: States = {};
-  if (Array.isArray(list)) for (const id of list) if (isSlug(id)) states[`${owner}/${id}`] = 'done';
+  const states = emptyStates();
+  if (Array.isArray(list)) {
+    for (const id of list) {
+      const itemId = pairId(owner, id);
+      if (itemId) states[itemId] = 'done';
+    }
+  }
   return states;
 }
 
@@ -100,10 +116,11 @@ export const ADAPTERS: Record<ContentType, Adapter> = {
     key: (owner) => `checklist_progress_${owner}`,
     ownerOf: pairOwner,
     read(owner, value) {
-      const states: States = {};
+      const states = emptyStates();
       if (isObject(value)) {
         for (const [id, on] of Object.entries(value)) {
-          if (on === true && isSlug(id)) states[`${owner}/${id}`] = 'done';
+          const itemId = pairId(owner, id);
+          if (on === true && itemId) states[itemId] = 'done';
         }
       }
       return states;
@@ -141,7 +158,7 @@ export const ADAPTERS: Record<ContentType, Adapter> = {
     key: () => 'interview_progress_all',
     ownerOf: (itemId) => (isSlug(itemId) ? 'all' : null),
     read(_owner, value) {
-      const states: States = {};
+      const states = emptyStates();
       if (isObject(value)) {
         for (const [id, entry] of Object.entries(value)) {
           if (isSlug(id) && isObject(entry) && entry.reviewed === true) {
@@ -182,7 +199,7 @@ const timesKey = (type: ContentType) => `pro-sync:times:${type}`;
 /** Epoch ms of the last change per item id, cleared items included. */
 export function readContentTimes(type: ContentType): Record<string, number> {
   const raw = readJson(timesKey(type));
-  const times: Record<string, number> = {};
+  const times = Object.create(null) as Record<string, number>;
   if (isObject(raw)) {
     for (const [id, at] of Object.entries(raw)) {
       if (Number.isInteger(at) && (at as number) >= 0 && ADAPTERS[type].ownerOf(id)) {

@@ -81,7 +81,10 @@ export function ExerciseDetailClient({ exercise }: ExerciseDetailClientProps) {
     `exercise-${exercise.id}-progress`,
     NOT_STARTED
   );
-  const completedSteps = Array.isArray(saved?.completedSteps) ? saved.completedSteps : [];
+  // Only steps this exercise has: an old or synced id for a removed step does not count.
+  const completedSteps = (Array.isArray(saved?.completedSteps) ? saved.completedSteps : []).filter(
+    (id) => exercise.steps.some((step) => step.id === id)
+  );
   const savedStep = Number.isInteger(saved?.currentStep) ? saved.currentStep : 0;
   const currentStep = Math.max(0, Math.min(savedStep, exercise.steps.length - 1));
   const isStarted = saved?.isStarted === true;

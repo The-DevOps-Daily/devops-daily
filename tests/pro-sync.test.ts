@@ -210,7 +210,17 @@ describe('the synced store', () => {
 });
 
 // A fake learning app with the same rule as the real one: later wins, tie keeps the server's.
-function fakeLearnApp(opts: { pro?: boolean; enabled?: boolean; signedIn?: boolean } = {}) {
+function fakeLearnApp(
+  opts: {
+    pro?: boolean;
+    enabled?: boolean;
+    signedIn?: boolean;
+    /** Items the server refuses with 400 "Item N: ...", like an id it does not know. */
+    refuse?: (item: SyncItem) => boolean;
+    /** Extra rows a GET returns, junk included. */
+    junk?: unknown[];
+  } = {}
+) {
   const rows = new Map<string, SyncItem & { updatedAt: number }>();
   let clock = T;
   const calls: string[] = [];
@@ -236,6 +246,8 @@ function fakeLearnApp(opts: { pro?: boolean; enabled?: boolean; signedIn?: boole
     if (init.method === 'PUT') {
       const { items } = JSON.parse(String(init.body)) as { items: SyncItem[] };
       puts.push(items);
+      const bad = opts.refuse ? items.findIndex(opts.refuse) : -1;
+      if (bad >= 0) return json({ error: `Item ${bad}: unknown item id.` }, 400);
       for (const i of items) {
         const row = rows.get(key(i));
         if (!row || row.clientUpdatedAt < i.clientUpdatedAt)
@@ -243,7 +255,7 @@ function fakeLearnApp(opts: { pro?: boolean; enabled?: boolean; signedIn?: boole
       }
       return json({ items: items.map((i) => rows.get(key(i))) });
     }
-    return json({ items: [...rows.values()], more: false, cursor: 'c' });
+    return json({ items: [...(opts.junk ?? []), ...rows.values()], more: false, cursor: 'c' });
   });
   return { rows, calls, puts, fetch };
 }
@@ -466,6 +478,9 @@ describe('content adapters', () => {
     expect(c.localContentItem('checklist', 'c/a')?.state).toBe('cleared');
     expect(c.localContentItem('interview', 'q1')?.state).toBe('done');
     expect(c.localContentItems('guide').map((i) => i.itemId)).toEqual(['g/01-intro']);
+    // An id the server would refuse (over 140 characters) is never queued.
+    c.writeLocalStorage(`guide-${'g'.repeat(70)}-completed`, ['p'.repeat(75)]);
+    expect(c.readOutbox()).toHaveLength(4);
   });
 
   it('progress from before sync has time 0 and still counts as an item', async () => {
@@ -675,5 +690,64 @@ describe('the pages write through the shared hook', () => {
     expect(read('components/exercise-detail-client.tsx')).toMatch(/useLocalStorage</);
     expect(read('components/guide-sidebar.tsx')).toMatch(/useLocalStorage</);
     expect(read('lib/interview-utils.ts')).toMatch(/writeLocalStorage\(key, progress\)/);
+  });
+});
+
+describe('a bad item or row does not stop sync', () => {
+  it('an item the server refuses is dropped, the rest of the batch still lands', async () => {
+    const app = fakeLearnApp({ refuse: (i) => i.itemId === 'g/02-refused' });
+    const b = await startBrowser(app);
+    const write = await writer();
+    write('guide-g-completed', ['01-intro', '02-refused']);
+    write('checklist_progress_c', { a: true });
+    flushNow(b);
+    await vi.waitFor(() => expect(app.rows.get('checklist c/a')?.state).toBe('done'));
+    expect(app.rows.get('guide g/01-intro')?.state).toBe('done');
+    expect(app.rows.has('guide g/02-refused')).toBe(false);
+    expect(JSON.parse(b.storage.getItem('pro-sync:outbox')!)).toEqual([]);
+    // The type is offered again on the next page view, in case the server is newer by then.
+    expect(JSON.parse(b.storage.getItem('pro-sync:merged')!)).not.toContain('guide');
+    // A later change still goes out.
+    write('checklist_progress_c', { a: true, b: true });
+    flushNow(b);
+    await vi.waitFor(() => expect(app.rows.get('checklist c/b')?.state).toBe('done'));
+  });
+
+  it('junk rows from the server are skipped and the good ones applied', async () => {
+    const good = {
+      itemType: 'guide',
+      itemId: 'g/01-intro',
+      state: 'done',
+      data: null,
+      clientUpdatedAt: T,
+    };
+    const app = fakeLearnApp({
+      junk: [
+        null,
+        'x',
+        { ...good, itemType: 'constructor' },
+        { ...good, itemType: '__proto__' },
+        { ...good, itemId: 'g/02-x', clientUpdatedAt: 1e300 },
+        { ...good, itemId: 'g/03-x', clientUpdatedAt: -1 },
+        { ...good, itemId: 'g/04-x', state: 'pwned' },
+        { ...good, itemId: 7 },
+        { ...good, itemType: 'interview', itemId: 'constructor' },
+        good,
+      ],
+    });
+    const b = await startBrowser(app);
+    expect(JSON.parse(b.storage.getItem('guide-g-completed')!)).toEqual(['01-intro']);
+    expect(b.storage.getItem('pro-sync:cursor')).toBe('c');
+    // "constructor" is a plain id: it is applied as an own key, nothing inherited is read.
+    expect(JSON.parse(b.storage.getItem('interview_progress_all')!)).toHaveProperty('constructor');
+  });
+
+  it('inherited object keys are never read as progress', async () => {
+    fakeBrowser();
+    vi.resetModules();
+    const c = await import('@/lib/pro-sync/content');
+    expect(c.localContentItem('interview', 'constructor')).toBeNull();
+    expect(c.localContentItem('guide', 'g/constructor')).toBeNull();
+    expect(localItem('main', { topics: {} }, {}, 'constructor')).toBeNull();
   });
 });
