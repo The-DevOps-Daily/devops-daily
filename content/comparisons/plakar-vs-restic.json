@@ -6,12 +6,16 @@
   "description": "Plakar and restic both make encrypted, deduplicated backups to disk, SFTP or S3. Compare a built-in web UI, restore straight into PostgreSQL, MySQL and MongoDB, single-file ptar archives, per-path checks and snapshot diffs, with Borg 1.4 in the FAQ.",
   "category": "Backup & Recovery",
   "tags": ["Backup", "Plakar", "restic", "Borg", "Disaster Recovery", "PostgreSQL", "Open Source"],
-  "createdDate": "2026-11-23T12:00:00Z",
-  "updatedDate": "2026-11-23T12:00:00Z",
+  "createdDate": "2026-12-01T12:00:00Z",
+  "updatedDate": "2026-12-01T12:00:00Z",
   "estimatedReadTime": "16 min read",
   "sponsorCampaign": "plakar",
-  "introduction": "Plakar and restic are both Go command-line tools that make encrypted, deduplicated backups, and both can keep the backup repository on local disk, on an SFTP server or in S3-compatible object storage (Plakar through packages you install). restic has been developed since 2014 and has about 37,400 stars on GitHub. It does one job well: it backs up files, and anything you can pipe into it, and restores them. Plakar has been open source since March 2021; the company behind it was founded in 2024, and the 1.0 line shipped in May 2025. It runs on its own storage engine, Kloset, and adds more around the backup itself: a web UI, connectors for databases and services, and a single-file archive format.\n\nThe biggest difference shows up at restore time. With restic, a PostgreSQL backup is a pg_dump or pg_dumpall command that restic runs with --stdin-from-command, and a restore is restic dump piped into pg_restore or psql, in steps you write and test. Plakar's PostgreSQL connector runs pg_dumpall for roles and one pg_dump per database, and its restore runs psql and pg_restore for you, with an option that drops and recreates the database from the backup. MySQL, MariaDB and MongoDB have connectors that work the same way. To find and download one file, Plakar has a web UI in the same binary. With restic, you use the command line, a FUSE mount or a third-party tool such as Backrest.\n\nBorg is the other tool people ask about. Borg 1.4.5 is stable and well proven, but it keeps repositories only on local disk or on a server over SSH, and has no official UI. Its append-only mode keeps old data even when delete and prune run. Borg 2 is in beta (2.0.0b25), and its README says not to use it for production backups. The FAQ below covers where Borg fits.\n\nThis page compares the documented features of Plakar v1.1.8 (20 October 2026), the latest stable release, and restic 0.20.0 (19 November 2026), taken from each project's docs, man pages, release notes and source code and checked on 23 November 2026. It covers features and design, not speed, memory use or deduplication ratios. Plakar sponsored this comparison.",
+  "introduction": "Plakar and restic are both Go command-line tools that make encrypted, deduplicated backups, and both can keep the backup repository on local disk, on an SFTP server or in S3-compatible object storage (Plakar through packages you install). restic has been developed since 2014 and has about 37,600 stars on GitHub. It does one job well: it backs up files, and anything you can pipe into it, and restores them. Plakar has been open source since March 2021; the company behind it was founded in 2024, and the 1.0 line shipped in May 2025. It runs on its own storage engine, Kloset, and adds more around the backup itself: a web UI, connectors for databases and services, and a single-file archive format.\n\nThe biggest difference shows up at restore time. With restic, a PostgreSQL backup is a pg_dump or pg_dumpall command that restic runs with --stdin-from-command, and a restore is restic dump piped into pg_restore or psql, in steps you write and test. Plakar's PostgreSQL connector runs pg_dumpall for roles and one pg_dump per database, and its restore runs psql and pg_restore for you, with an option that drops and recreates the database from the backup. MySQL, MariaDB and MongoDB have connectors that work the same way. To find and download one file, Plakar has a web UI in the same binary. With restic, you use the command line, a FUSE mount or a third-party tool such as Backrest.\n\nBorg is the other tool people ask about. Borg 1.4.5 is stable and well proven, but it keeps repositories only on local disk or on a server over SSH, and has no official UI. Its append-only mode keeps old data even when delete and prune run. Borg 2 is in beta (2.0.0b25), and its README says not to use it for production backups. The FAQ below covers where Borg fits.\n\nThis page compares the documented features of Plakar v1.1.8 (20 October 2026), the latest stable release, and restic 0.20.0 (19 November 2026), taken from each project's docs, man pages, release notes and source code and checked on 1 December 2026. It covers features and design, not speed, memory use or deduplication ratios. Plakar sponsored this comparison.",
   "relatedLinks": [
+    {
+      "label": "An AI agent deleted the database and its backups: what a separate Plakar store kept",
+      "href": "/posts/ai-agent-deleted-database-and-backups-what-survives"
+    },
     {
       "label": "Someone ran migrate:fresh on production: a timed database recovery",
       "href": "/posts/someone-ran-migrate-fresh-on-production"
@@ -46,9 +50,8 @@
       "ISC license, frequent releases, and an optional Control Plane with a free plan up to 500 GB of managed data"
     ],
     "cons": [
-      "A younger project: open source since March 2021, 1.0 since May 2025, and about 2,200 GitHub stars against restic's 37,400",
+      "A younger project: open source since March 2021, 1.0 since May 2025, and about 2,200 GitHub stars against restic's 37,600",
       "Only local disk, HTTP and ptar stores are built in. S3, SFTP and the database connectors are packages that need a free plakar login to download, or a build from source",
-      "Some connectors, such as Windows VSS and SQL Server, are closed source (free for registered users)",
       "The local cache can grow large: open issues report it filling the disk",
       "Fewer platforms than restic: Linux, macOS, Windows, FreeBSD and OpenBSD on amd64 and arm64"
     ]
@@ -60,10 +63,10 @@
     "description": "Open-source backup program (BSD 2-Clause) developed since 2014. One Go binary backs up files and command output into an encrypted, deduplicated repository, with local, SFTP, REST server, S3, B2, Azure, Google Cloud Storage, Swift and rclone backends all built in.",
     "color": "#0f766e",
     "pros": [
-      "Mature and widely used: developed since 2014, with about 37,400 GitHub stars",
+      "Mature and widely used: developed since 2014, with about 37,600 GitHub stars",
       "Every common backend is built into the binary: S3 and S3-compatible storage, B2, Azure Blob, Google Cloud Storage, Swift, SFTP, REST server and rclone, with no plugin to install and no login",
       "Built-in retention policies (forget --keep-daily, --keep-weekly and more), and restic copy to a second encrypted repository",
-      "restore exits with status 1 if there was any error, and restore --verify checks the restored files",
+      "restore --verify reads the restored files back and checks their content",
       "backup --stdin-from-command stores a database dump without a temporary file",
       "Crypto design reviewed in public by Filippo Valsorda in 2017",
       "Release binaries for many platforms, including Linux on arm, RISC-V and s390x, the BSDs and Solaris",
@@ -117,7 +120,7 @@
       "name": "Database backups",
       "category": "Integrations",
       "toolA": {
-        "value": "PostgreSQL connector runs pg_dumpall --globals-only plus one pg_dump -Fc per database, or pg_basebackup for a physical copy. On managed services it falls back to --no-role-passwords",
+        "value": "PostgreSQL connector runs pg_dumpall --globals-only plus one pg_dump -Fc per database, or pg_basebackup for a physical copy. On Linux, format=directory dumps each database in parallel (pg_dump -Fd -j) through a FUSE mount, with no local disk; you restore those with plakar mount and pg_restore. On managed services it falls back to --no-role-passwords",
         "rating": "good"
       },
       "toolB": {
@@ -285,7 +288,7 @@
       "name": "License",
       "category": "Licensing & Governance",
       "toolA": {
-        "value": "ISC for Plakar and the Kloset engine. Some connectors, such as Windows VSS and SQL Server, are closed source and free for registered users",
+        "value": "ISC for Plakar, the Kloset engine and the integration SDK",
         "rating": "good"
       },
       "toolB": {
@@ -297,7 +300,7 @@
       "name": "Release cadence",
       "category": "Licensing & Governance",
       "toolA": {
-        "value": "Nine stable releases from v1.1.0 (5 June 2026) to v1.1.8 (20 October 2026), most of them patch releases. In November, v1.1.9 reached release candidate 2 and a first v1.2.0 beta came out",
+        "value": "Nine stable releases from v1.1.0 (5 June 2026) to v1.1.8 (20 October 2026), most of them patch releases. In November, v1.1.9 reached release candidate 2 (2 November) and v1.2.0-beta.1 came out (19 November)",
         "rating": "good"
       },
       "toolB": {
@@ -313,7 +316,7 @@
         "rating": "neutral"
       },
       "toolB": {
-        "value": "Developed since 2014; about 37,400 GitHub stars and many third-party tools",
+        "value": "Developed since 2014; about 37,600 GitHub stars and many third-party tools",
         "rating": "good"
       }
     },
@@ -359,7 +362,7 @@
     {
       "scenario": "A team that values a long track record above new features",
       "recommendation": "toolB",
-      "explanation": "restic has been developed since 2014, has about 37,400 GitHub stars and a large set of third-party tools, guides and answers. Plakar has been open source since March 2021, and its 1.0 line is from May 2025. If you want the most proven option for plain file backups, restic is it."
+      "explanation": "restic has been developed since 2014, has about 37,600 GitHub stars and a large set of third-party tools, guides and answers. Plakar has been open source since March 2021, and its 1.0 line is from May 2025. If you want the most proven option for plain file backups, restic is it."
     }
   ],
   "faqs": [
@@ -381,7 +384,7 @@
     },
     {
       "question": "Is Plakar free?",
-      "answer": "Yes. Plakar and its Kloset engine are open source under the ISC license. The Kloset format and the CLI are ISC, so snapshots stay readable and restorable without the Control Plane or the company. The company sells Plakar Control Plane, a self-hosted management layer with backup policies, scheduling, secrets and a dashboard. It has a free plan for up to 500 GB of managed data, a Community plan for qualifying organizations such as non-profits and startups under three years old and before Series A, and an Enterprise plan priced on request. A few connectors, such as Windows VSS and SQL Server, are closed source but free for registered users."
+      "answer": "Yes. Plakar and its Kloset engine are open source under the ISC license. The Kloset format and the CLI are ISC, so snapshots stay readable and restorable without the Control Plane or the company. The company sells Plakar Control Plane, a self-hosted management layer with backup policies, scheduling, secrets and a dashboard. It has a free plan for up to 500 GB of managed data, a Community plan for qualifying organizations such as non-profits and startups under three years old and before Series A, and an Enterprise plan priced on request."
     },
     {
       "question": "What about Kopia?",
@@ -397,11 +400,11 @@
     },
     {
       "question": "What does Plakar's Kubernetes backup cover?",
-      "answer": "The Kubernetes package, installed separately, has four protocols. k8s backs up resource manifests and restores them for the whole cluster, one namespace or one resource. k8s+csi backs up a persistent volume through a CSI VolumeSnapshot, and k8s+pvc restores that data into a PVC. k8s+pvc can also back up a live volume when CSI snapshots are not available, but Plakar's docs warn that this copy is not point-in-time consistent and is not safe for a database data directory. With CSI snapshots, consistency depends on the CSI driver and on whether the application was quiesced first. k8s+vm backs up and restores KubeVirt virtual machines. Node configuration and in-memory state are not captured. restic can back up volume files and exported manifests that it can read, but volume snapshots, quiescing and restoring Kubernetes resources are steps you script or get from another tool."
+      "answer": "The Kubernetes package, installed separately, has four protocols. k8s backs up resource manifests and restores the whole cluster, one namespace, one kind or one object, into the original namespace or another one, on the same cluster or a new one. plakar diff -recursive between two of these snapshots shows which objects changed. k8s+csi backs up a persistent volume through a CSI VolumeSnapshot, and k8s+pvc restores that data into a PVC. k8s+pvc can also back up a live volume when CSI snapshots are not available, but Plakar's docs warn that this copy is not point-in-time consistent and is not safe for a database data directory. With CSI snapshots, consistency depends on the CSI driver and on whether the application was quiesced first. k8s+vm backs up and restores KubeVirt virtual machines. Node configuration and in-memory state are not captured. restic can back up volume files and exported manifests that it can read, but volume snapshots, quiescing and restoring Kubernetes resources are steps you script or get from another tool."
     },
     {
       "question": "What versions and evidence does this comparison use?",
-      "answer": "Core commands are compared at Plakar v1.1.8 (20 October 2026) and restic 0.20.0 (19 November 2026), the latest stable release of each, using each project's docs, man pages, release notes and source code at those versions. Plakar v1.1.9 was still a release candidate (rc.2, 2 November 2026) when we checked, so it is not covered here. Plakar integrations, such as the PostgreSQL, S3 and Kubernetes packages, are installed and versioned apart from the core binary, so those rows follow Plakar's integration docs as checked on 23 November 2026. Third-party tools such as Backrest are described from their own READMEs. This page compares documented features. It is not the result of a recovery test, and it makes no claims about speed, memory use or deduplication ratios."
+      "answer": "Core commands are compared at Plakar v1.1.8 (20 October 2026) and restic 0.20.0 (19 November 2026), the latest stable release of each, using each project's docs, man pages, release notes and source code at those versions. Plakar v1.1.9 was still a release candidate (rc.2, 2 November 2026) when we checked, and v1.2.0-beta.1 (19 November 2026) is a beta, so neither is covered here. v1.2.0 is the first release on Plakar's new integration SDK, and Plakar says restores through integrations will write files in parallel from that release. Plakar integrations, such as the PostgreSQL, S3 and Kubernetes packages, are installed and versioned apart from the core binary, so those rows follow Plakar's integration docs as checked on 1 December 2026. Third-party tools such as Backrest are described from their own READMEs. This page compares documented features. It is not the result of a recovery test, and it makes no claims about speed, memory use or deduplication ratios."
     }
   ],
   "decisionMatrix": [
