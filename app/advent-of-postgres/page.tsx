@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Calendar, Database, Target } from 'lucide-react';
 import { getPostgresAdventDays, isPreviewBuild, summarize } from '@/lib/advent-postgres';
+import { HeroArt } from '@/components/hero-art';
 import { AdventHero, AdventSectionHeader } from '@/components/advent-hero';
 import { SectionSeparator } from '@/components/section-separator';
 import { GiveawayBanner } from '@/components/advent-certificate/giveaway-banner';
@@ -80,6 +81,7 @@ export default async function AdventOfPostgresPage() {
         ]}
         cta={{ href: '#calendar', label: 'See the calendar' }}
         progress={<PostgresHeroProgress days={days} preview={preview} />}
+        art={<HeroArt name="advent-of-postgres" />}
       />
 
       <GiveawayBanner adventKey="postgres" />
