@@ -27,6 +27,8 @@ export type Post = {
   featured?: boolean;
   /** Campaign id on go.devops-daily.com for a post written for a sponsor. Counts views in the sponsor report. */
   sponsorCampaign?: string;
+  /** Campaign id whose report counts this post's views, for an unpaid post about a sponsor. Links stay normal (not rel="sponsored"). */
+  trackCampaign?: string;
   /**
    * false for a post nobody paid for that still uses go links or a
    * sponsorCampaign to count views and clicks: no affiliate disclosure banner
