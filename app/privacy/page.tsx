@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <div className="container px-4 py-8 mx-auto">
-      <PageHeader title="Privacy Policy" description="Last updated: October 10, 2026" />
+      <PageHeader title="Privacy Policy" description="Last updated: November 30, 2026" />
 
       <div className="max-w-4xl mx-auto prose dark:prose-invert">
         <h2>Introduction</h2>
@@ -97,6 +97,16 @@ export default function PrivacyPage() {
             <strong>Preference Cookies:</strong> Remember your settings and preferences
           </li>
         </ul>
+
+        <h3>Progress Sync for DevOps Daily Pro</h3>
+        <p>
+          When you sign in to DevOps Daily Pro at learning.devops-daily.com, it sets a small cookie
+          named <code>dd_s</code> on devops-daily.com. It holds no personal data; it only tells this
+          Site that sync is worth trying. Without it, the Site loads no sync code. For Pro members,
+          the Site then saves your roadmap progress (the status of each topic and the topic you
+          opened last) to your Pro account, so it follows you to other devices. You can export or
+          delete it with your Pro account.
+        </p>
 
         <h2>Sponsor Link Clicks and Impressions</h2>
         <p>

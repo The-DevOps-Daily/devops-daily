@@ -17,6 +17,7 @@ import {
   type RoadmapProgress,
   type TopicStatus,
 } from '@/lib/roadmap-progress';
+import { onSyncApplied, syncedProgressStore } from '@/lib/pro-sync/local';
 import { RoadmapPanel } from './roadmap-panel';
 
 export type PanelTarget = { kind: 'topic'; id: string } | { kind: 'stage'; id: string };
@@ -61,11 +62,17 @@ export function RoadmapProvider({
 
   useEffect(() => {
     const ids = new Set(stages.flatMap((s) => s.topics.map((t) => t.id)));
-    store.current = localProgressStore(ids);
+    store.current = syncedProgressStore(localProgressStore(ids), 'main');
     const saved = store.current.load();
     if (saved) setProgress(saved);
     setLoaded(true);
   }, [stages]);
+
+  // Pro sync brought newer progress from another device.
+  useEffect(
+    () => onSyncApplied('main', () => setProgress(store.current?.load() ?? emptyProgress())),
+    []
+  );
 
   const update = useCallback((change: (current: RoadmapProgress) => RoadmapProgress) => {
     setProgress((current) => {

@@ -13,6 +13,7 @@ import { SiteAnalytics } from '@/components/site-analytics';
 import { DeferredSiteExtras } from '@/components/deferred-site-extras';
 import { GoLinkPageTag } from '@/components/go-link-page-tag';
 import { SponsorImpressions } from '@/components/sponsor-impressions';
+import { ProSyncLoader } from '@/components/pro-sync-loader';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -148,6 +149,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </HideInGameEmbed>
           <GoLinkPageTag />
           <SponsorImpressions />
+          <ProSyncLoader />
         </SiteThemeProvider>
       </body>
     </html>
