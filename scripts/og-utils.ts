@@ -46,30 +46,42 @@ export const COVER_BACKGROUND_DIR = path.join(process.cwd(), 'scripts', 'assets'
 
 export const COVER_BACKGROUNDS = [
   'ai',
+  'ai-blueprint',
   'automation',
   'ci-cd',
+  'ci-cd-blueprint',
   'cloud',
+  'cloud-blueprint',
   'cloud-finops',
   'comparison',
   'containers',
+  'containers-blueprint',
   'databases',
   'devops-loop',
   'general',
+  'general-blueprint',
   'git',
+  'git-blueprint',
   'git-alt',
   'incident-oncall',
   'infrastructure-as-code',
+  'infrastructure-as-code-blueprint',
   'kubernetes',
+  'kubernetes-blueprint',
   'kubernetes-alt',
   'linux-networking',
   'linux-terminal',
+  'linux-terminal-blueprint',
   'news',
   'observability',
+  'observability-blueprint',
   'postgres',
+  'postgres-blueprint',
   'postgres-alt',
   'programming',
   'quiz',
   'security',
+  'security-blueprint',
   'security-alt',
   'simulator',
 ] as const;
@@ -103,8 +115,17 @@ const COVER_FONT_OPTIONS = {
  *    DevOps or platform engineering -> devops-loop.
  * 6. Otherwise general.
  *
- * Kubernetes, Postgres, security and git covers alternate between two
- * illustrations by a hash of the slug, so the same item always gets the same one.
+ * Variants, chosen by a hash of the slug so the same item always gets the same
+ * picture:
+ *
+ * - About 1 in 3 items on a topic in BLUEPRINT_BACKGROUNDS get the blueprint
+ *   line drawing (added Nov 2026). The 3D illustrations stay the majority.
+ * - Kubernetes, Postgres, security and git items that do not get the blueprint
+ *   split evenly between the base and the -alt illustration, so these topics
+ *   are about 1/3 blueprint, 1/3 base and 1/3 alt.
+ *
+ * Existing covers are kept unless generate-content-og.ts runs with --force, so
+ * a change here only affects new items.
  */
 const TYPE_BACKGROUNDS: Partial<Record<ContentCoverType, CoverBackground>> = {
   quiz: 'quiz',
@@ -198,6 +219,21 @@ function stableHash(value: string): number {
   return hash;
 }
 
+const BLUEPRINT_BACKGROUNDS: Partial<Record<CoverBackground, CoverBackground>> = {
+  ai: 'ai-blueprint',
+  'ci-cd': 'ci-cd-blueprint',
+  cloud: 'cloud-blueprint',
+  containers: 'containers-blueprint',
+  general: 'general-blueprint',
+  git: 'git-blueprint',
+  'infrastructure-as-code': 'infrastructure-as-code-blueprint',
+  kubernetes: 'kubernetes-blueprint',
+  'linux-terminal': 'linux-terminal-blueprint',
+  observability: 'observability-blueprint',
+  postgres: 'postgres-blueprint',
+  security: 'security-blueprint',
+};
+
 const ALTERNATE_BACKGROUNDS: Partial<Record<CoverBackground, CoverBackground>> = {
   kubernetes: 'kubernetes-alt',
   postgres: 'postgres-alt',
@@ -228,6 +264,9 @@ export function selectCoverBackground(topic: CoverTopic): CoverBackground {
       matchFallback([category, ...tags]) ??
       'general';
   }
+  // Salted so the blueprint pick does not follow the -alt split below.
+  const blueprint = BLUEPRINT_BACKGROUNDS[background];
+  if (blueprint && stableHash(`blueprint:${topic.slug}`) % 3 === 0) return blueprint;
   const alternate = ALTERNATE_BACKGROUNDS[background];
   if (alternate && stableHash(topic.slug) % 2 === 1) return alternate;
   return background;

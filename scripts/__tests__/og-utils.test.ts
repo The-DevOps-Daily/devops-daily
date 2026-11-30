@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import {
@@ -15,6 +16,9 @@ import {
   selectCoverBackground,
   type ContentCoverType,
 } from '../og-utils';
+
+// The illustration family without its variant suffix.
+const topicOf = (background: string) => background.replace(/-(alt|blueprint)$/, '');
 
 // Text must stay clear of the illustration, which starts around x=580.
 const TEXT_RIGHT_EDGE = 560;
@@ -227,7 +231,7 @@ describe('cover background selection', () => {
     ['Something New', 'general'],
   ])('maps category %s to %s', (category, background) => {
     const picked = selectCoverBackground({ type: 'post', slug: 'example', category });
-    expect(picked.replace(/-alt$/, '')).toBe(background);
+    expect(topicOf(picked)).toBe(background);
   });
 
   it.each([
@@ -239,20 +243,83 @@ describe('cover background selection', () => {
     const picks = ['a', 'b', 'c', 'd', 'e', 'f'].map((slug) =>
       selectCoverBackground({ type: 'post', slug, category })
     );
-    expect(new Set(picks)).toEqual(new Set([background, `${background}-alt`]));
+    expect(new Set(picks)).toEqual(
+      new Set([background, `${background}-alt`, `${background}-blueprint`])
+    );
     expect(selectCoverBackground({ type: 'post', slug: 'a', category })).toBe(picks[0]);
+  });
+
+  describe('blueprint illustrations', () => {
+    const slugs = fs
+      .readdirSync(path.join(process.cwd(), 'content', 'posts'))
+      .filter((file) => file.endsWith('.md'))
+      .map((file) => file.replace(/\.md$/, ''));
+
+    it.each([
+      ['Kubernetes', 'kubernetes'],
+      ['PostgreSQL', 'postgres'],
+      ['CI/CD', 'ci-cd'],
+      ['Security', 'security'],
+      ['AWS', 'cloud'],
+      ['Docker', 'containers'],
+      ['AI', 'ai'],
+      ['Monitoring', 'observability'],
+      ['Linux', 'linux-terminal'],
+      ['Git', 'git'],
+      ['Terraform', 'infrastructure-as-code'],
+      ['Something New', 'general'],
+    ])(
+      'gives about 1 in 3 %s items the %s blueprint, keeping the 3D art the majority',
+      (category, background) => {
+        expect(slugs.length).toBeGreaterThan(300);
+        const picks = slugs.map((slug) => selectCoverBackground({ type: 'post', slug, category }));
+        const share =
+          picks.filter((pick) => pick === `${background}-blueprint`).length / slugs.length;
+
+        expect(new Set(picks.map(topicOf))).toEqual(new Set([background]));
+        expect(share).toBeGreaterThan(0.25);
+        expect(share).toBeLessThan(0.42);
+        expect(
+          slugs.map((slug) => selectCoverBackground({ type: 'post', slug, category }))
+        ).toEqual(picks);
+      }
+    );
+
+    it('splits the alternating topics into thirds', () => {
+      const picks = slugs.map((slug) =>
+        selectCoverBackground({ type: 'post', slug, category: 'Kubernetes' })
+      );
+      for (const background of ['kubernetes', 'kubernetes-alt', 'kubernetes-blueprint']) {
+        const share = picks.filter((pick) => pick === background).length / slugs.length;
+        expect(share).toBeGreaterThan(0.25);
+        expect(share).toBeLessThan(0.42);
+      }
+    });
+
+    it('never replaces a type-specific background', () => {
+      for (const slug of slugs.slice(0, 60)) {
+        expect(selectCoverBackground({ type: 'quiz', slug, category: 'Kubernetes' })).toBe('quiz');
+        expect(selectCoverBackground({ type: 'game', slug, category: 'Git' })).toBe('simulator');
+        expect(selectCoverBackground({ type: 'comparison', slug, category: 'Docker' })).toBe(
+          'comparison'
+        );
+        expect(selectCoverBackground({ type: 'news', slug, category: 'AI' })).toBe('news');
+      }
+    });
   });
 
   it('gives Linux and Bash content the terminal illustration unless a tag is more specific', () => {
     expect(
-      selectCoverBackground({ type: 'post', slug: 'x', category: 'devops', tags: ['Bash'] })
+      topicOf(
+        selectCoverBackground({ type: 'post', slug: 'x', category: 'devops', tags: ['Bash'] })
+      )
     ).toBe('linux-terminal');
     expect(
       selectCoverBackground({ type: 'post', slug: 'x', category: 'Linux', tags: ['Shell', 'DNS'] })
     ).toBe('linux-networking');
-    expect(selectCoverBackground({ type: 'post', slug: 'x', category: 'Something New' })).toBe(
-      'general'
-    );
+    expect(
+      topicOf(selectCoverBackground({ type: 'post', slug: 'x', category: 'Something New' }))
+    ).toBe('general');
   });
 
   it('uses tags only when the category is generic', () => {
@@ -276,26 +343,30 @@ describe('cover background selection', () => {
       })
     ).toBe('linux-networking');
     expect(
-      selectCoverBackground({
-        type: 'post',
-        slug: 'x',
-        category: 'devops',
-        tags: ['LLM', 'Docker'],
-      })
+      topicOf(
+        selectCoverBackground({
+          type: 'post',
+          slug: 'x',
+          category: 'devops',
+          tags: ['LLM', 'Docker'],
+        })
+      )
     ).toBe('ai');
     expect(
-      selectCoverBackground({ type: 'post', slug: 'x', category: 'docker', tags: ['AWS'] })
+      topicOf(selectCoverBackground({ type: 'post', slug: 'x', category: 'docker', tags: ['AWS'] }))
     ).toBe('containers');
     expect(
       selectCoverBackground({ type: 'interview', slug: 'x', category: 'SRE', tags: ['scheduling'] })
     ).toBe('incident-oncall');
     expect(
-      selectCoverBackground({
-        type: 'interview',
-        slug: 'x',
-        category: 'Misc',
-        tags: ['scheduling'],
-      })
+      topicOf(
+        selectCoverBackground({
+          type: 'interview',
+          slug: 'x',
+          category: 'Misc',
+          tags: ['scheduling'],
+        })
+      )
     ).toBe('general');
   });
 
@@ -303,11 +374,11 @@ describe('cover background selection', () => {
     for (const tag of ['PostgreSQL', 'neon', 'Lakebase', 'pgvector', 'postgres-18']) {
       expect(
         selectCoverBackground({ type: 'post', slug: 'x', category: 'devops', tags: [tag] })
-      ).toMatch(/^postgres(-alt)?$/);
+      ).toMatch(/^postgres(-alt|-blueprint)?$/);
     }
     expect(
       selectCoverBackground({ type: 'post', slug: 'x', category: 'docker', tags: ['PostgreSQL'] })
-    ).toMatch(/^postgres(-alt)?$/);
+    ).toMatch(/^postgres(-alt|-blueprint)?$/);
     expect(
       selectCoverBackground({
         type: 'post',
