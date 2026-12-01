@@ -208,7 +208,7 @@ export default function ProPage() {
             <CardTitle
               icon={SquareTerminal}
               title="Real labs"
-              text="Practice on real systems, checked by real commands. Every SQL lab runs on a real, disposable Postgres. Real Linux machines come next, then Git, Docker, Terraform and Kubernetes."
+              text="Practice on real systems, checked by real commands. Every SQL lab runs on a real, disposable Postgres and the Linux lab on a real Linux machine. Git, Docker, Terraform and Kubernetes come next."
             />
             <ul className="mt-4 space-y-1.5">
               {LABS.map((lab) => (
