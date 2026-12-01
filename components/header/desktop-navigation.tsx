@@ -40,7 +40,7 @@ export const DesktopNavigation = memo(function DesktopNavigation() {
             <item.icon className="w-4 h-4" />
             <span>{item.label}</span>
             {item.badge && (
-              <span className="absolute -top-1 -right-1 whitespace-nowrap px-1.5 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-medium">
+              <span className="absolute -top-2 -right-2 whitespace-nowrap px-1.5 py-0.5 bg-primary text-primary-foreground text-[10px] leading-3 rounded-full font-medium">
                 {item.badge}
               </span>
             )}
