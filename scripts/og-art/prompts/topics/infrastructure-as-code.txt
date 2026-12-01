@@ -1,0 +1,1 @@
+Object, "infrastructure as code": an exploded isometric view of a desktop 3D printer printing a small server rack: the frame, the print head lifted on a dashed line above the half-printed rack, the build plate, and a spool of filament floated to one side. The print head outline traced green and the half-printed server rack filled solid green.

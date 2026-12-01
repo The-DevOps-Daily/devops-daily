@@ -40,6 +40,8 @@ export interface Exercise {
     slug: string;
   };
   tags?: string[];
+  /** Cover background override: "blueprint" or a background name. See scripts/og-art/README.md. */
+  coverArt?: string;
   completionCriteria: string[];
   troubleshooting?: {
     issue: string;
