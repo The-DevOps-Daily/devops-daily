@@ -53,11 +53,13 @@ const START_FREE = `${LEARN_URL}/signup`;
 const SIGN_IN = `${LEARN_URL}/auth/sign-in?next=${encodeURIComponent('https://devops-daily.com/pro')}`;
 
 const LABS: { name: string; status: 'live' | 'rolling' | 'next' }[] = [
-  { name: 'Postgres (SQL)', status: 'live' },
   { name: 'Linux', status: 'live' },
-  { name: 'Git', status: 'next' },
+  { name: 'Git', status: 'live' },
+  { name: 'Git merge conflicts', status: 'live' },
+  { name: 'Terraform', status: 'live' },
+  { name: 'Postgres (psql and SQL)', status: 'live' },
+  { name: 'PromQL', status: 'live' },
   { name: 'Docker', status: 'next' },
-  { name: 'Terraform', status: 'next' },
   { name: 'Kubernetes', status: 'next' },
 ];
 
@@ -208,7 +210,7 @@ export default function ProPage() {
             <CardTitle
               icon={SquareTerminal}
               title="Real labs"
-              text="Practice on real systems, checked by real commands. Every SQL lab runs on a real, disposable Postgres and the Linux lab on a real Linux machine. Git, Docker, Terraform and Kubernetes come next."
+              text="Practice on real systems, checked by real commands. Linux, Git, merge conflicts, Terraform, psql and PromQL run on a real machine that starts just for you, and SQL labs on a real, disposable Postgres. Docker and Kubernetes come next."
             />
             <ul className="mt-4 space-y-1.5">
               {LABS.map((lab) => (
