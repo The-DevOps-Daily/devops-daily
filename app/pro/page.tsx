@@ -54,7 +54,7 @@ const SIGN_IN = `${LEARN_URL}/auth/sign-in?next=${encodeURIComponent('https://de
 
 const LABS: { name: string; status: 'live' | 'rolling' | 'next' }[] = [
   { name: 'Postgres (SQL)', status: 'live' },
-  { name: 'Linux', status: 'rolling' },
+  { name: 'Linux', status: 'live' },
   { name: 'Git', status: 'next' },
   { name: 'Docker', status: 'next' },
   { name: 'Terraform', status: 'next' },
