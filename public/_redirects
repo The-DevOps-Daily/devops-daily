@@ -857,6 +857,9 @@
 /interview-questions/senior/system-design-reliability /interview-questions/topic/architecture#system-design-reliability 301
 /interview-questions/senior/zero-trust-architecture /interview-questions/topic/security#zero-trust-architecture 301
 
+/posts/cloudflare-free-plan-link-tracker-limits-measured /posts/edge-runtime-no-long-lived-process 301
+/images/posts/cloudflare-free-plan-link-tracker-limits-measured.jpg /images/posts/edge-runtime-no-long-lived-process.jpg 301
+
 # Dynamic redirects (splats and placeholders) stay at the end of this file.
 # Cloudflare applies static redirects only when they come before the first
 # dynamic one, and allows at most 100 dynamic redirects.
