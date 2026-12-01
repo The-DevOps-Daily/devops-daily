@@ -167,7 +167,7 @@ Two numbers do more to shape an edge service than any tutorial:
 
 The memory figure is the one that changes designs. 128 MB is not a per-request allowance you will casually exceed on a JSON response; it is the ceiling for everything your isolate holds, including the caches you were tempted to build in the previous section. It is why "just keep it in memory" stops being the cheap answer and an actual storage product starts being the answer.
 
-The CPU figure is worth reading twice, because CPU time is not wall-clock time. Waiting on a fetch is not CPU. A 10 ms CPU budget is far more generous than it sounds for a service that mostly calls other services, and completely unworkable for one that does real computation.
+The CPU figure is worth reading twice, because CPU time is not wall-clock time. Waiting on a fetch is not CPU. A 10 ms CPU budget is far more generous than it sounds for a service that mostly calls other services, and completely unworkable for one that does real computation. For what each free plan limit, including this one, actually does when a Worker hits it, see [Cloudflare Workers Free Plan Limits, Measured](/posts/cloudflare-workers-free-plan-limits-measured).
 
 ## Where the vendors actually sit
 
