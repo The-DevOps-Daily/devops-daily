@@ -19,7 +19,10 @@ export function Footer() {
   };
 
   return (
-    <footer className="border-t border-border/50 relative overflow-hidden print:hidden bg-background">
+    <footer
+      data-site-footer=""
+      className="border-t border-border/50 relative overflow-hidden print:hidden bg-background"
+    >
       <BackgroundDecoration />
 
       <div className="container mx-auto px-4 py-12 relative z-10">
