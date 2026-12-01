@@ -214,6 +214,8 @@ function fakeLearnApp(
   opts: {
     pro?: boolean;
     enabled?: boolean;
+    /** Free sync on for this free account (PROGRESS_SYNC_FREE); undefined = an older app that never sends it. */
+    free?: boolean;
     signedIn?: boolean;
     /** Items the server refuses with 400 "Item N: ...", like an id it does not know. */
     refuse?: (item: SyncItem) => boolean;
@@ -240,6 +242,7 @@ function fakeLearnApp(
         signedIn: true,
         pro: opts.pro ?? true,
         enabled: opts.enabled ?? true,
+        ...(opts.free === undefined ? {} : { free: opts.free }),
         account: 'acct1',
         firstName: 'Alex',
         initials: 'AM',
@@ -316,7 +319,12 @@ describe('sync between two browsers', () => {
   });
 
   it('a free account or sync turned off makes one call and then waits a day', async () => {
-    for (const opts of [{ pro: false }, { enabled: false }]) {
+    for (const opts of [
+      { pro: false },
+      { pro: false, free: false },
+      { enabled: false },
+      { enabled: false, pro: false, free: true },
+    ]) {
       const app = fakeLearnApp(opts);
       const b = await startBrowser(app);
       expect(app.calls).toEqual(['GET /api/sync/me']);
@@ -327,6 +335,23 @@ describe('sync between two browsers', () => {
       await (await import('@/lib/pro-sync/run')).startProSync();
       expect(app.calls).toEqual([]);
     }
+  });
+
+  it('a free account with free sync on syncs like Pro', async () => {
+    const app = fakeLearnApp({ pro: false, free: true });
+    const b = await startBrowser(app);
+    expect(b.storage.getItem('pro-sync:skip-until')).toBeNull();
+    const store = b.local.syncedProgressStore(
+      localProgressStore(new Set(['fundamentals/linux'])),
+      'main'
+    );
+    store.load();
+    store.save({ topics: { 'fundamentals/linux': 'done' } });
+    b.doc.visibilityState = 'hidden';
+    b.doc.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() =>
+      expect(app.rows.get('roadmap main:fundamentals/linux')?.state).toBe('done')
+    );
   });
 
   it('a signed-out session clears the stale hint and stops', async () => {
@@ -351,6 +376,38 @@ describe('account menu and sync status', () => {
       status: 'in',
       account: { firstName: 'Alex', initials: 'AM', pro: true, sync: true },
     });
+  });
+
+  it('the menu marks a free account with free sync as syncing, also from the saved answer', async () => {
+    const app = fakeLearnApp({ pro: false, free: true });
+    vi.resetModules();
+    const b = fakeBrowser('dd_s=1');
+    vi.stubGlobal('fetch', app.fetch);
+    let account = await import('@/lib/pro-sync/account');
+    account.getAccount();
+    await account.fetchMe();
+    expect(account.getAccount()).toMatchObject({
+      status: 'in',
+      account: { pro: false, sync: true },
+    });
+    vi.resetModules();
+    use(b);
+    account = await import('@/lib/pro-sync/account');
+    expect(account.getAccount()).toMatchObject({
+      status: 'in',
+      account: { pro: false, sync: true },
+    });
+    expect(account.cachedSync()).toBe(true);
+  });
+
+  it('toAccount: free counts only with sync on; an older app (no free) stays Pro only', async () => {
+    const { toAccount } = await import('@/lib/pro-sync/account');
+    const base = { signedIn: true, firstName: 'A', initials: 'A' };
+    expect(toAccount({ ...base, pro: true, enabled: true })?.sync).toBe(true);
+    expect(toAccount({ ...base, pro: false, enabled: true })?.sync).toBe(false);
+    expect(toAccount({ ...base, pro: false, enabled: true, free: true })?.sync).toBe(true);
+    expect(toAccount({ ...base, pro: false, enabled: false, free: true })?.sync).toBe(false);
+    expect(toAccount({ ...base, pro: false, enabled: true, free: 'yes' })?.sync).toBe(false);
   });
 
   it('no hint cookie: signed out, and no request at all', async () => {

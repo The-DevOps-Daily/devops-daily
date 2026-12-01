@@ -10,6 +10,7 @@ import { clearSyncHint } from './hint';
 import {
   cachedSync,
   fetchMe,
+  syncsFor,
   FIRST_SYNC_EVENT,
   LAST_SYNC_KEY,
   LEARN_URL,
@@ -329,12 +330,12 @@ function mergedTypes(): ItemType[] {
 export async function startProSync(): Promise<void> {
   if (started) return;
   started = true;
-  // Free accounts are not asked again for a day, unless the menu has seen sync on since.
+  // Accounts that do not sync are not asked again for a day, unless the menu has seen sync on since.
   if (Number(get(SKIP_KEY)) > Date.now() && !cachedSync()) return;
   const me = await fetchMe();
   if (!me) return;
   if (me.status !== 200 || !me.body) return stop(me.status);
-  if (!me.body.pro || !me.body.enabled || typeof me.body.account !== 'string') {
+  if (!syncsFor(me.body) || typeof me.body.account !== 'string') {
     set(SKIP_KEY, String(Date.now() + DAY_MS));
     return;
   }

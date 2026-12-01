@@ -15,7 +15,7 @@ export interface Account {
   firstName: string;
   initials: string;
   pro: boolean;
-  /** Progress sync runs for this account (Pro, and sync is switched on). */
+  /** Progress sync runs for this account (Pro, or a free account with free sync on; sync switched on). */
   sync: boolean;
 }
 
@@ -59,8 +59,17 @@ export function toAccount(body: Record<string, unknown> | null): Account | null 
     firstName: text(body.firstName, 40),
     initials: text(body.initials, 2).toUpperCase() || '?',
     pro: body.pro === true,
-    sync: body.pro === true && body.enabled === true,
+    sync: syncsFor(body),
   };
+}
+
+/**
+ * Sync runs when it is switched on and the account is Pro, or the learning
+ * app says a free account may sync too (`free`). An older app never sends
+ * `free`, so that stays Pro only.
+ */
+export function syncsFor(body: Record<string, unknown>): boolean {
+  return body.enabled === true && (body.pro === true || body.free === true);
 }
 
 function readCache(maxAge = CACHE_MS): Account | null {
@@ -70,7 +79,12 @@ function readCache(maxAge = CACHE_MS): Account | null {
       account?: Record<string, unknown>;
     } | null;
     if (!raw || typeof raw.at !== 'number' || Date.now() - raw.at > maxAge) return null;
-    return toAccount({ signedIn: true, ...raw.account, enabled: raw.account?.sync });
+    return toAccount({
+      signedIn: true,
+      ...raw.account,
+      enabled: raw.account?.sync,
+      free: raw.account?.sync,
+    });
   } catch {
     return null;
   }
