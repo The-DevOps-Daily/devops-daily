@@ -245,7 +245,7 @@ describe('SimLabMain', () => {
     // The screen under the top row, as --sim-lab-h for editors sized against it.
     expect(lab.className).toContain('lg:h-[var(--sim-lab-h)]');
     expect(lab.style.getPropertyValue('--sim-lab-h')).toBe(
-      'calc(100dvh - var(--sim-embed-top, 12px) - var(--sim-bar-h) - 2rem)'
+      'calc(100dvh - var(--site-header-h, 0px) - var(--sim-embed-top, 12px) - var(--sim-bar-h) - 2rem)'
     );
     expect(lab.className).toContain('lg:grid-rows-[minmax(0,auto)_minmax(0,1fr)]');
     // Card, terminal, rest: the phone order is the DOM order.
