@@ -745,6 +745,10 @@
 /images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.jpg /images/posts/kubernetes-1-37-garhwal-what-shipped.jpg 301
 /images/posts/kubernetes-1-37-feature-freeze-whats-locked-in.png /images/posts/kubernetes-1-37-garhwal-what-shipped.jpg 301
 
+# Cloudflare free plan link tracker post removed (2026-12)
+/posts/cloudflare-free-plan-link-tracker-limits-measured /posts/edge-runtime-no-long-lived-process 301
+/images/posts/cloudflare-free-plan-link-tracker-limits-measured.jpg /images/posts/edge-runtime-no-long-lived-process.jpg 301
+
 # Single interview question pages merged into their topic pages (Nov 2026)
 /interview-questions/junior/argocd-bootstrapping-self-management /interview-questions/topic/gitops#argocd-bootstrapping-self-management 301
 /interview-questions/junior/argocd-multi-env-repo-structure /interview-questions/topic/gitops#argocd-multi-env-repo-structure 301
@@ -857,8 +861,6 @@
 /interview-questions/senior/system-design-reliability /interview-questions/topic/architecture#system-design-reliability 301
 /interview-questions/senior/zero-trust-architecture /interview-questions/topic/security#zero-trust-architecture 301
 
-/posts/cloudflare-free-plan-link-tracker-limits-measured /posts/edge-runtime-no-long-lived-process 301
-/images/posts/cloudflare-free-plan-link-tracker-limits-measured.jpg /images/posts/edge-runtime-no-long-lived-process.jpg 301
 
 # Dynamic redirects (splats and placeholders) stay at the end of this file.
 # Cloudflare applies static redirects only when they come before the first
