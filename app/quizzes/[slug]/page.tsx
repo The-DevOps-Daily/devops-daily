@@ -106,7 +106,7 @@ export default async function QuizPage({ params }: { params: Promise<{ slug: str
 
               {quizConfig.furtherReading && (
                 <p className="mb-6 text-base leading-relaxed text-muted-foreground">
-                  {quizConfig.furtherReading.text}{" "}
+                  {quizConfig.furtherReading.text}{' '}
                   <a
                     href={quizConfig.furtherReading.href}
                     className="font-medium underline underline-offset-4"
@@ -182,7 +182,10 @@ export default async function QuizPage({ params }: { params: Promise<{ slug: str
                   slug: q.id,
                   date: q.metadata.createdDate || '',
                   readingTime: q.metadata.estimatedTime,
-                  category: { name: q.category, slug: q.category.toLowerCase().replace(/\\s+/g, '-') },
+                  category: {
+                    name: q.category,
+                    slug: q.category.toLowerCase().replace(/\\s+/g, '-'),
+                  },
                 }))}
                 title="Related Quizzes"
                 linkPrefix="/quizzes"
@@ -216,6 +219,7 @@ export default async function QuizPage({ params }: { params: Promise<{ slug: str
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label="Share on Twitter"
                   >
                     <Twitter className="w-4 h-4" />
                   </a>
@@ -227,6 +231,7 @@ export default async function QuizPage({ params }: { params: Promise<{ slug: str
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label="Share on Facebook"
                   >
                     <Facebook className="w-4 h-4" />
                   </a>
@@ -238,6 +243,7 @@ export default async function QuizPage({ params }: { params: Promise<{ slug: str
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label="Share on LinkedIn"
                   >
                     <Linkedin className="w-4 h-4" />
                   </a>

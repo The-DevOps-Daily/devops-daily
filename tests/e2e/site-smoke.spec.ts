@@ -143,9 +143,11 @@ const A11Y_PAGES = [
   { name: 'post', path: '/posts/reliable-webhook-delivery-retries-signatures-idempotency' },
   { name: 'guide part', path: '/guides/introduction-to-kubernetes/06-configmaps-and-secrets' },
   { name: 'comparison', path: '/comparisons/argocd-vs-flux' },
+  { name: 'games listing', path: '/games' },
   { name: 'game', path: '/games/webhook-delivery-simulator' },
   { name: 'challenges listing', path: '/challenges' },
   { name: 'quizzes listing', path: '/quizzes' },
+  { name: 'quiz detail', path: '/quizzes/aws-quiz' },
 ];
 
 // Known issue, tracked in #539: the light-mode brand amber (--primary, rendered
