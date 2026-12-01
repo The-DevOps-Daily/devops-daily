@@ -175,6 +175,13 @@ body[data-mobile-menu='open'] [data-cookie-banner] {
   display: none;
 }
 
+/* Signed in or not, before the learning app answers (components/header/account-button.tsx):
+   an inline script in the page head sets html[data-signed-in] from the dd_s cookie. */
+html[data-signed-in] .account-out-hint,
+html:not([data-signed-in]) .account-in-hint {
+  display: none !important;
+}
+
 /* Terminal CRT-style cursor blink — sharp on/off, not a soft pulse */
 @keyframes cursor-blink {
   0%,

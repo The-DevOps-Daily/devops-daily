@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { TopicStatus } from '@/lib/roadmap-progress';
 import { topicAnchor } from '@/lib/roadmap-syllabus';
 import { useStageCounts, useSyllabus, type SyllabusStageInfo } from './syllabus-provider';
+import { useProSync } from '@/components/pro-sync-status';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -149,6 +150,7 @@ function StatusRow({
 export function SyllabusStatusCard() {
   const { stages, next, progress, loaded } = useSyllabus();
   const last = loaded ? progress.last : undefined;
+  const sync = useProSync();
   return (
     <section
       aria-labelledby="syllabus-status-title"
@@ -163,7 +165,11 @@ export function SyllabusStatusCard() {
         <h2 id="syllabus-status-title" className="ml-1 font-normal text-terminal-muted">
           roadmap --status
         </h2>
-        <span className="ml-auto hidden text-terminal-muted sm:inline">saved in this browser</span>
+        <span className="ml-auto hidden text-terminal-muted sm:inline">
+          {sync.active && sync.state === 'saved'
+            ? 'saved to your account'
+            : 'saved in this browser'}
+        </span>
       </div>
       <div className="px-3 py-3 leading-6 sm:px-4">
         <p className="px-1.5">

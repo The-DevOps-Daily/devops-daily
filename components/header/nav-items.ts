@@ -26,6 +26,7 @@ import {
   Swords,
   FlaskConical,
 } from 'lucide-react';
+import { proNavBadge } from '@/lib/pro/pricing';
 
 export interface NavItem {
   label: string;
@@ -101,14 +102,8 @@ export const mainNavigation: MainNavItem[] = [
   { label: 'Home', href: '/', icon: Home },
   { label: 'Posts', href: '/posts', icon: FileText },
   { label: 'Guides', href: '/guides', icon: BookOpen },
-  // The paid platform lives on its own subdomain, so this one leaves the site.
-  {
-    label: 'Pro',
-    href: 'https://learning.devops-daily.com',
-    icon: GraduationCap,
-    external: true,
-    badge: 'New',
-  },
+  // The badge shows the launch offer while it runs (lib/pro/pricing.ts).
+  { label: 'Pro', href: '/pro', icon: GraduationCap, badge: proNavBadge() },
 ];
 
 // Dropdown navigation data
@@ -192,15 +187,15 @@ export const dropdownNavigation: Record<string, NavSection[]> = {
           description: 'Browse all learning paths',
           icon: Map,
         },
-       {
-         label: 'Flashcards',
-         href: '/flashcards',
-         description: 'Study DevOps concepts',
-         icon: Layers,
-       },
-       {
-         label: 'Quizzes & Tests',
-         href: '/quizzes',
+        {
+          label: 'Flashcards',
+          href: '/flashcards',
+          description: 'Study DevOps concepts',
+          icon: Layers,
+        },
+        {
+          label: 'Quizzes & Tests',
+          href: '/quizzes',
           description: 'Test your DevOps knowledge',
           icon: Trophy,
         },

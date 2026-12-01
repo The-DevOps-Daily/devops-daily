@@ -119,6 +119,9 @@ export const metadata: Metadata = {
   },
 };
 
+const SIGNED_IN_HINT =
+  "try{if(/(^|;\\s*)dd_s=1(;|$)/.test(document.cookie))document.documentElement.setAttribute('data-signed-in','')}catch(e){}";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
@@ -131,6 +134,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <OrganizationSchema />
         <WebsiteSchema />
+        {/* Marks a signed-in reader before the page paints, so the header shows
+            no "Sign in" flash (components/header/account-button.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_HINT }} />
       </head>
       <body
         className={`${inter.className} min-h-screen flex flex-col bg-background text-foreground antialiased`}

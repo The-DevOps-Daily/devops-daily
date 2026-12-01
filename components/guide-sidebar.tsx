@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import { ChapterSections, GuideChapterList, completedKey } from '@/components/guide-chapter-list';
 import { useChapterHeadings } from '@/hooks/use-chapter-headings';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { SyncStatus } from '@/components/pro-sync-status';
 import type { GuideNav } from '@/lib/guides';
 
 interface GuideSidebarProps {
@@ -73,7 +74,10 @@ export function GuideSidebar({ guide, activePart }: GuideSidebarProps) {
       aria-label="Guide contents"
       className="sticky top-[calc(var(--site-header-h,5rem)+1rem)] flex max-h-[calc(100vh-var(--site-header-h,5rem)-2rem-var(--cookie-banner-h,0px))] flex-col transition-[top,max-height] duration-200 motion-reduce:transition-none overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm"
     >
-      <p className="shrink-0 border-b px-4 py-3 text-base font-medium">Guide Contents</p>
+      <div className="shrink-0 border-b px-4 py-3">
+        <p className="text-base font-medium">Guide Contents</p>
+        <SyncStatus className="mt-1" />
+      </div>
 
       <div
         ref={listRef}
