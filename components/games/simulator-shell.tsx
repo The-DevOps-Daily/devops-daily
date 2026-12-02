@@ -175,9 +175,14 @@ export async function SimulatorShell({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <SimStartButton />
                 <p className="text-xs text-muted-foreground">
-                  {explainer?.level ? `${explainer.level} · ` : ''}Opens full screen ·{' '}
-                  <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">Esc</kbd>{' '}
-                  comes back here
+                  {explainer?.level ? `${explainer.level} · ` : ''}Opens full screen
+                  <span className="hidden sm:inline">
+                    {' '}
+                    · <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">
+                      Esc
+                    </kbd>{' '}
+                    comes back here
+                  </span>
                 </p>
               </div>
             </div>
