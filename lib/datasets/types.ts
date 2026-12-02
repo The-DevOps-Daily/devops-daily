@@ -39,6 +39,8 @@ export interface Dataset {
   keywords: string[];
   /** Topic used to pick the cover art. */
   coverCategory: string;
+  /** Cover background, as in post frontmatter; defaults to 'blueprint'. */
+  coverArt?: string;
   /** Day the measurements were taken (YYYY-MM-DD). */
   measuredOn: string;
   /** Day the page went public, the companion post's date (YYYY-MM-DD). */
