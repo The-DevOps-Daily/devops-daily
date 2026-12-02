@@ -35,6 +35,7 @@ export const CONTENT_COVER_TYPES = [
   'tool',
   'challenge',
   'path',
+  'data',
 ] as const;
 
 export type ContentCoverType = (typeof CONTENT_COVER_TYPES)[number];
@@ -336,6 +337,7 @@ const COVER_TYPE_LABELS: Record<ContentCoverType, string | null> = {
   tool: 'Tool',
   challenge: 'Challenge',
   path: 'Learning path',
+  data: 'Dataset',
 };
 
 export interface ContentCoverOptions {
