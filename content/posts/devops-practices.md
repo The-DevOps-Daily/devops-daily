@@ -4,9 +4,9 @@ excerpt: 'Ten research-backed DevOps practices, from trunk-based development to 
 category:
   name: 'DevOps'
   slug: 'devops'
-date: '2026-12-06'
-publishedAt: '2026-12-06T07:07:00Z'
-updatedAt: '2026-12-06T07:07:00Z'
+date: '2026-12-02'
+publishedAt: '2026-12-02T11:00:00Z'
+updatedAt: '2026-12-02T11:00:00Z'
 readingTime: '18 min read'
 author:
   name: 'DevOps Daily Team'
