@@ -3,3 +3,5 @@ node_modules
 out
 public
 tailwind.config.ts
+# Byte-for-byte copies of demo repo results; source.json holds their SHA-256.
+content/data

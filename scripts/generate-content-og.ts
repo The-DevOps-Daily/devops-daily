@@ -10,6 +10,7 @@ import { getAllNews } from '../lib/news.js';
 import { getAllAdventDays } from '../lib/advent.js';
 import { getAllGames } from '../lib/games.js';
 import { CATEGORY_LABEL, TOOLS } from '../lib/tools.js';
+import { getAllDatasets } from '../lib/datasets/index.js';
 import { insertStaticRedirects } from './redirects-order.js';
 import {
   buildContentCoverSvg,
@@ -286,6 +287,30 @@ async function collectItems(): Promise<CoverItem[]> {
       ogSuffix: true,
     });
   }
+  // /data: one cover per dataset, plus `index` for the /data hub page.
+  for (const dataset of getAllDatasets()) {
+    items.push({
+      type: 'data',
+      slug: dataset.slug,
+      title: dataset.title,
+      category: dataset.coverCategory,
+      topicCategory: dataset.coverCategory,
+      tags: dataset.keywords,
+      coverArt: 'blueprint',
+      directory: 'data',
+      ogSuffix: false,
+    });
+  }
+  items.push({
+    type: 'data',
+    slug: 'index',
+    title: 'Measured Data from Our Benchmarks and Experiments',
+    category: 'Open data',
+    topicCategory: 'Observability',
+    coverArt: 'blueprint',
+    directory: 'data',
+    ogSuffix: false,
+  });
 
   return items;
 }

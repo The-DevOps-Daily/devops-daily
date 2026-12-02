@@ -20,6 +20,7 @@ const COVER_DIRECTORIES: Record<ContentCoverType, string> = {
   flashcard: 'flashcards',
   tool: 'tools',
   challenge: 'challenges',
+  data: 'data',
 };
 
 // Legacy PNGs that must stay, as 'directory/file.png': 'reason'. Keep this

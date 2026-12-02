@@ -91,6 +91,7 @@ export function getSocialImagePath(
     | 'checklists'
     | 'challenges'
     | 'tools'
+    | 'data'
 ): string {
   return getExistingImagePath(type, slug, SOCIAL_IMAGE_EXTENSIONS, true) || '/og-image.jpg';
 }

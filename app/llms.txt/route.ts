@@ -12,6 +12,7 @@ import { interviewQuestions } from '@/content/interview-questions';
 import { getInterviewQuestionHref } from '@/lib/interview-utils';
 import { getAllComparisons } from '@/lib/comparisons';
 import { getAllChallenges } from '@/lib/challenges';
+import { datasetDownloads, datasetPath, getAllDatasets } from '@/lib/datasets';
 
 export const dynamic = 'force-static';
 
@@ -32,6 +33,7 @@ export async function GET() {
       getAllChecklists(),
       getAllChallenges(),
     ]);
+  const datasets = getAllDatasets();
   const simulators = games.filter((g) => g.type === 'simulator');
   const playable = games.filter((g) => g.type === 'game');
 
@@ -56,6 +58,7 @@ export async function GET() {
 - [Challenges](${baseUrl}/challenges): Hands-on tasks graded by CI on your pull request
 - [Interview Questions](${baseUrl}/interview-questions): DevOps interview prep for junior to senior
 - [News](${baseUrl}/news): Weekly curated DevOps news digests
+- [Data](${baseUrl}/data): Measured results from our benchmarks and experiments, as tables plus CSV and JSON downloads
 - [Simulators](${baseUrl}/simulators): ${simulators.length} hands-on DevOps labs that run in the browser
 - [Games](${baseUrl}/games): Opsville, a pixel-art DevOps town, plus ${playable.length} arcade and party games
 - [Roadmap](${baseUrl}/roadmap): DevOps learning path from beginner to expert
@@ -76,6 +79,10 @@ ${guides.map((g) => `- [${g.title}](${baseUrl}/guides/${g.slug}): ${g.descriptio
 ## Posts
 
 ${posts.map((p) => `- [${p.title}](${baseUrl}/posts/${p.slug}.md): ${p.excerpt || ''}`).join('\n')}
+
+## Data
+
+${datasets.map((d) => `- [${d.title}](${baseUrl}${datasetPath(d)}): ${d.description} Measured ${d.measuredOn}, ${d.license.name} license. Downloads: ${datasetDownloads(d).map((f) => `[${f.file}](${baseUrl}${f.path})`).join(', ')}`).join('\n')}
 
 ## Exercises
 
