@@ -183,10 +183,19 @@ function AccountMenu({
           </div>
         ) : (
           <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5">
-            <p className="text-xs font-medium">Free plan</p>
+            <p className="flex items-center justify-between gap-2 text-xs font-medium">
+              Free plan
+              {account.sync && synced && (
+                <span className="inline-flex items-center gap-1 font-normal text-muted-foreground">
+                  <CloudCheck className="w-3.5 h-3.5 text-correct-foreground" />
+                  {synced}
+                </span>
+              )}
+            </p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Your progress stays in this browser. Pro saves it to your account and syncs it to your
-              other devices.
+              {account.sync
+                ? 'Your progress is saved to your account, up to 500 items. Pro adds real lab machines and more.'
+                : 'Your progress stays in this browser. Pro saves it to your account and syncs it to your other devices.'}
             </p>
             <a
               href="/pro#pricing"
