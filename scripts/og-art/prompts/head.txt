@@ -1,0 +1,6 @@
+Use the built-in image_gen tool to create exactly one image. Do not draw it with code, SVG, HTML, canvas or Python. If image_gen is not available, stop and say so.
+The attached image is the approved style reference. Make one new image in exactly the same style: keep the thin even line weight, the light warm-grey hollow wireframe outlines, the isometric exploded-view projection, the fine detail (screws, vents, dashed construction lines, centre marks, dimension ticks, leader lines ending in small dots) identical. Change only the object and the accent colour.
+Canvas: landscape 1536x1024 with a flat, solid, light near-white background (#FBFBFA) over the whole canvas. Not transparent, no paper texture, no grid, no vignette, no gradient.
+Composition: place the whole object group in the RIGHT half of the canvas, centred at about 72% of the width and at the vertical middle, about 75% of the canvas height tall. Leave the LEFT half of the canvas completely empty: plain background only, no lines, no dashed guides, no dots, no parts, nothing at all left of the vertical centre line.
+Crisp lines only: no glow, no haze, no smoke, no soft shadow, no blurred cloud around the object.
+No text, no words, no letters, no numbers, no logos, no labels anywhere in the image. No glyphs at all.

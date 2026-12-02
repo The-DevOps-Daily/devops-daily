@@ -341,8 +341,10 @@ export const LAB_SHELL_HEIGHT =
 /**
  * The lab's height on lg, as --sim-lab-h: the screen under the top row, less
  * what sits above the game (--sim-embed-top), the 8px gap and 24px of room.
+ * --site-header-h is 0 on a game page and the focus bar's height in focus mode.
  */
-const LAB_HEIGHT = 'calc(100dvh - var(--sim-embed-top, 12px) - var(--sim-bar-h) - 2rem)';
+const LAB_HEIGHT =
+  'calc(100dvh - var(--site-header-h, 0px) - var(--sim-embed-top, 12px) - var(--sim-bar-h) - 2rem)';
 
 export interface SimLabRowItem {
   id: string;

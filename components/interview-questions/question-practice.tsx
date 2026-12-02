@@ -23,6 +23,7 @@ import {
   type InterviewQuestionProgress,
 } from '@/lib/interview-utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { SyncStatus } from '@/components/pro-sync-status';
 
 interface QuestionPracticeProps {
   question: InterviewQuestion;
@@ -164,6 +165,11 @@ export function QuestionPractice({
               Need review
             </Button>
           </div>
+          {rated !== null && (
+            <div className="mt-3 flex justify-center empty:hidden">
+              <SyncStatus />
+            </div>
+          )}
         </div>
       )}
     </div>

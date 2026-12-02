@@ -41,6 +41,8 @@ export type Post = {
    * counting against the site's quality while links to them still work.
    */
   noindex?: boolean;
+  /** Cover background override: "blueprint" or a background name. See scripts/og-art/README.md. */
+  coverArt?: string;
 };
 
 /**

@@ -102,21 +102,23 @@ export default function PrivacyPage() {
         <p>
           When you sign in to DevOps Daily Pro at learning.devops-daily.com, it sets a small cookie
           named <code>dd_s</code> on devops-daily.com. It holds no personal data; it only tells this
-          Site that sync is worth trying. Without it, the Site loads no sync code. For Pro members,
-          the Site then saves your learning progress to your Pro account, so it follows you to other
-          devices: roadmap topics (and the topic you opened last), guide chapters read, checklist
-          items ticked, exercise steps done and interview questions you rated. You can export or
-          delete it with your Pro account.
+          Site that you are signed in. Without it, the Site loads no account or sync code and makes
+          no request. With it, the Site asks learning.devops-daily.com for your first name, initials
+          and plan to show in its account menu, and keeps that answer in your browser for a few
+          minutes. For Pro members, the Site then saves your learning progress to your Pro account,
+          so it follows you to other devices: roadmap topics (and the topic you opened last), guide
+          chapters read, checklist items ticked, exercise steps done and interview questions you
+          rated. You can export or delete it with your Pro account.
         </p>
 
         <h2>Sponsor Link Clicks and Impressions</h2>
         <p>
-          Links to our sponsors go through go.devops-daily.com, so that we can tell sponsors how many
-          people clicked each placement. When you click one, we record the link, where it was placed,
-          the page it was on, the time, your country, the referring website and whether the click
-          looks automated. We do not store your IP address and we set no cookies. To count each
-          visitor once per day, we keep a one-way hash of your IP address and browser that uses a
-          different key every day, and we delete each day&apos;s key the next day.
+          Links to our sponsors go through go.devops-daily.com, so that we can tell sponsors how
+          many people clicked each placement. When you click one, we record the link, where it was
+          placed, the page it was on, the time, your country, the referring website and whether the
+          click looks automated. We do not store your IP address and we set no cookies. To count
+          each visitor once per day, we keep a one-way hash of your IP address and browser that uses
+          a different key every day, and we delete each day&apos;s key the next day.
         </p>
         <p>
           We also count how often each sponsor link is on screen. When at least half of a sponsor

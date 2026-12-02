@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { SyncStatus } from '@/components/pro-sync-status';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { StickySidebar } from '@/components/sticky-sidebar';
@@ -246,6 +247,7 @@ export function ExerciseDetailClient({ exercise }: ExerciseDetailClientProps) {
                   </span>
                 </div>
                 <Progress value={progressPercentage} className="h-2" />
+                <SyncStatus className="mt-2" />
               </div>
             )}
 
@@ -313,7 +315,8 @@ export function ExerciseDetailClient({ exercise }: ExerciseDetailClientProps) {
                       </a>
                     </div>
                     <p className="text-[10px] text-muted-foreground mt-3">
-                      Disclosure: This is an affiliate link. We may earn a commission at no extra cost to you.
+                      Disclosure: This is an affiliate link. We may earn a commission at no extra
+                      cost to you.
                     </p>
                   </CardContent>
                 </Card>

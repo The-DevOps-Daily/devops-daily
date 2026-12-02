@@ -6,6 +6,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { SiteThemeProvider } from '@/components/theme-provider';
 import { HideInGameEmbed } from '@/components/hide-in-game-embed';
+import { SIM_FOCUS_HINT } from '@/lib/games/sim-focus';
 import { OrganizationSchema, WebsiteSchema } from '@/components/schema-markup';
 import { CookieBanner } from '@/components/cookie-banner';
 import { SkipToContent } from '@/components/skip-to-content';
@@ -119,6 +120,9 @@ export const metadata: Metadata = {
   },
 };
 
+const SIGNED_IN_HINT =
+  "try{if(/(^|;\\s*)dd_s=1(;|$)/.test(document.cookie))document.documentElement.setAttribute('data-signed-in','')}catch(e){}";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
@@ -131,6 +135,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <OrganizationSchema />
         <WebsiteSchema />
+        {/* Marks a signed-in reader before the page paints, so the header shows
+            no "Sign in" flash (components/header/account-button.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_HINT }} />
+        {/* Simulator focus mode before the page paints (lib/games/sim-focus.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: SIM_FOCUS_HINT }} />
       </head>
       <body
         className={`${inter.className} min-h-screen flex flex-col bg-background text-foreground antialiased`}

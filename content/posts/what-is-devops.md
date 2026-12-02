@@ -192,6 +192,8 @@ If something breaks, the whole team fixes it. There's no "not my job" mentality.
 
 **Analogy:** Dashboard lights in your car that tell you when something needs attention before it becomes a breakdown.
 
+These four are only the start. [DevOps practices that move the numbers](/posts/devops-practices) covers 10 practices, each with a check you can run on your own team and the DORA metric it moves.
+
 ---
 
 ## Common DevOps Tools (Don't Worry About Memorizing These)
