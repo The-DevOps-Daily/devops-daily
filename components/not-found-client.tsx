@@ -30,7 +30,7 @@ const QUICK_LINKS = [
   { label: 'Posts', href: '/posts', note: 'articles' },
   { label: 'Guides', href: '/guides', note: 'tutorials' },
   { label: 'Simulators', href: '/simulators', note: 'hands-on' },
-  { label: 'Advent of DevOps', href: '/advent-of-devops', note: '24 days' },
+  { label: 'Advent of DevOps', href: '/advent-of-devops', note: '25 days' },
 ];
 
 /** Tap targets for phones; "search " only fills the prompt. */
