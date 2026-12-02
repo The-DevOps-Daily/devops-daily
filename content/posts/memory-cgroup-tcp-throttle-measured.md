@@ -1,6 +1,6 @@
 ---
 title: "Linux Quietly Throttles TCP in a Memory Cgroup That Can't Reclaim: Reproduced on 6.8 and 7.0"
-excerpt: 'When reclaim inside a cgroup v2 memory cgroup frees too few of the pages it scans, Linux tells every TCP socket in that cgroup to back off: receive windows are cut to 4 x MSS and send buffers stop growing. We reproduced it on Linux 6.8 and 7.0, in a plain cgroup and in a Kubernetes pod, measured what triggers it and what does not, and checked which mitigations work.'
+excerpt: 'When reclaim inside a cgroup v2 memory cgroup frees too few of the pages it scans, Linux tells the TCP sockets in that cgroup to back off: when they next try to grow, receive windows are held near 4 x MSS and send buffers stay where they are. We reproduced it on Linux 6.8 and 7.0, in a plain cgroup and in a Kubernetes pod, measured what triggers it and what does not, and checked which mitigations work.'
 category:
   name: 'Linux'
   slug: 'linux'
@@ -33,7 +33,7 @@ The same fetcher one cgroup over, sharing the host's CPU and disk with the same 
 ## TL;DR
 
 - **Reclaim that fails makes the cgroup's sockets back off.** With 400 MiB of anonymous memory and 256 MiB of hot mapped pages in a 512 MiB cgroup, throughput fell from 15 to 18 MB/s to 0.27 MB/s on 6.8 and 0.30 MB/s on 7.0, about one 6 KiB window per 21 ms round trip, and a 4 MiB fetch took about 14 to 15 seconds instead of 0.2. `rcv_ssthresh` sat at 4 x MSS in 99% to 100% of samples. A Kubernetes pod with a 512Mi limit did the same.
-- **Page cache alone: never on 6.8, usually on 7.0.** On 6.8 reclaim freed every page-cache page it scanned and no socket was clamped. On 7.0 page-cache writes clamped the flow in 3 of 3 runs under `memory.high` (for most of the phase in 2 of them) and in 3 of 3 runs with no limit anywhere, which is CDN77's situation.
+- **Page cache alone: never on 6.8, every run on 7.0.** On 6.8 reclaim freed nearly every page-cache page it scanned and no socket was clamped. On 7.0 page-cache writes clamped the flow in 3 of 3 runs under `memory.high` (for most of the phase in 2 of them) and in 3 of 3 runs with no limit anywhere, which is CDN77's situation.
 - **Only the cgroup whose reclaim fails, and its children, are throttled.** The same flow in a sibling cgroup, in the root cgroup, or in a second container of the same pod kept its speed next to the same workload.
 - **The send side stalls too.** A server in the thrashing cgroup kept its send buffer at about 85 KiB and sent at about 4.9 MB/s on both kernels instead of 17 to 18.
 - **Nothing standard shows it.** `TcpExtTCPMemoryPressures` stayed 0 in every run. On 6.19 and later `sock_throttled` in `memory.events` rises; it counts back-off decisions, not seconds, and it rose even when a socket option kept the window open. On older kernels `ss -tmi --cgroup` and `rcv_ssthresh` at 4 x `advmss` find it, and the repo has two bpftrace scripts.
@@ -73,7 +73,7 @@ The path has been in the kernel since Linux 4.5 (commit 8e8ae645249b, "mm: memco
 1. **Reclaim reports its efficiency per cgroup.** Whenever the kernel reclaims memory in a cgroup, for `memory.high`, for `memory.max`, or for the whole machine through kswapd or direct reclaim, it calls `vmpressure()` with the number of pages it scanned and the number it freed, once per cgroup it scanned.
 2. **`vmpressure()` decides in 512-page windows.** It adds up scanned and freed pages per cgroup until 512 pages have been scanned (`vmpressure_win = SWAP_CLUSTER_MAX * 16`, 2 MiB with 4 KiB pages). If reclaim freed less than 40% of them, the window is at medium pressure or worse (`vmpressure_level_med = 60`), and the cgroup's `socket_pressure` is set to now plus one second (`jiffies + HZ`). The root cgroup returns before this step.
 3. **TCP asks the cgroup.** `tcp_under_memory_pressure()` returns true if the socket's memory cgroup, or any parent of it, has `socket_pressure` in the future. On 6.19 and later, each true answer adds one to `sock_throttled` in the socket's own cgroup and, like every `memory.events` counter, in its parents.
-4. **TCP backs off.** On the receive side, `tcp_grow_window()` calls `tcp_adjust_rcv_ssthresh()`, which sets `rcv_ssthresh` to at most `4 * advmss`, 5,792 bytes for a 1,448-byte MSS, and the advertised window cannot grow past it. On the send side, `tcp_should_expand_sndbuf()` returns false, so the send buffer stays where it is. Shakeel Butt's commit message also lists clamping the transmit window, aggressive pruning of the out-of-order queue and deferring the FIN.
+4. **TCP backs off.** On the receive side, `tcp_grow_window()` calls `tcp_adjust_rcv_ssthresh()`, which lowers `rcv_ssthresh` to `4 * advmss`, 5,792 bytes for a 1,448-byte MSS, unless the socket has memory reserved with `SO_RESERVE_MEM`. The advertised window follows `rcv_ssthresh`, rounded up to the window-scale unit. On the send side, `tcp_should_expand_sndbuf()` returns false, so the send buffer stays where it is. Shakeel Butt's commit message also lists clamping the transmit window, aggressive pruning of the out-of-order queue and deferring the FIN.
 
 Two things in this path matter for what we measured. The pressure is per cgroup, not per socket, so one bad window applies to every socket the cgroup owns, each the next time TCP tries to grow its window or buffer. And the decision is about reclaim efficiency, not about how much memory is free: a machine with gigabytes free can still have a cgroup whose reclaim frees less than 40% of what it scans.
 
@@ -216,7 +216,7 @@ The whole matrix at a glance, before the details:
 }
 ```
 
-## Page cache: never on 6.8, most runs on 7.0
+## Page cache: never on 6.8, every run on 7.0
 
 Our first prediction was that heavy page-cache traffic in the cgroup would trigger it. On 6.8 it never did.
 
@@ -256,6 +256,8 @@ The workload that triggered it is a cgroup that needs a little more memory than 
 | Pressure windows                                                | 788                 | 10,313              |
 | `sock_throttled`                                                | no counter          | 2,840               |
 | `TcpExtTCPMemoryPressures`                                      | 0                   | 0                   |
+
+At that speed few fetches fit inside the 25-second phase: one in each 7.0 run and one in the three 6.8 runs together, so the fetch times above rest on those. The rest started before the phase or ended after it.
 
 For the same workload, 7.0's reclaim scanned about five times as many pages as 6.8's (17 million against 3.2 million in the median run) and counted more than ten times as many pressure windows. Either count was enough to keep the flag set for the whole phase.
 
@@ -562,7 +564,7 @@ The arithmetic matches the clamp. With `rcv_ssthresh` at 5,792 bytes, the advert
 }
 ```
 
-## Only the cgroup that reclaims is throttled
+## Only the reclaiming cgroup and the cgroups below it are throttled
 
 The same thrash, with the flow moved out of its cgroup:
 
@@ -582,10 +584,10 @@ The thrash cgroup had a similar number of pressure windows in all three. Sockets
 
 We ran the same thing in a pod on a single-node k3s 1.37.2 cluster on the same 7.0 kernel. The pod set `requests.memory` equal to `limits.memory` (512Mi; [what an empty resources block does instead](/posts/kubernetes-empty-pod-resources-besteffort) is its own story), so the kubelet wrote `memory.max` = 512 MiB and left `memory.high` at `max`: MemoryQoS is on by default in 1.37 but writes nothing without a throttling factor, as our [memory.high post](/posts/cgroup-v2-memory-high-vs-memory-max-measured) found in the source. We read both files from the container's cgroup during each run.
 
-| k3s 1.37.2, Linux 7.0, 3 runs each                                                  | Before (MB/s) | During (MB/s), median (range) | One fetch during (s) | `sock_throttled`       |
-| ----------------------------------------------------------------------------------- | ------------- | ----------------------------- | -------------------- | ---------------------- |
-| flow and thrash in one container (limit 512Mi)                                      | 13.9          | 0.28 (0.28 to 0.29)           | 11.53                | 2,137 (1,715 to 2,247) |
-| flow in one container (128Mi), thrash in a second container (512Mi) of the same pod | 16.3          | 15.2 (12.3 to 15.7)           | 0.22                 | 0 in 3 of 3            |
+| k3s 1.37.2, Linux 7.0, 3 runs each                                                  | Before (MB/s) | During (MB/s), median (range) | One fetch entirely inside the phase (s) | `sock_throttled`       |
+| ----------------------------------------------------------------------------------- | ------------- | ----------------------------- | --------------------------------------- | ---------------------- |
+| flow and thrash in one container (limit 512Mi)                                      | 13.9          | 0.28 (0.28 to 0.29)           | 14.66                                   | 2,137 (1,715 to 2,247) |
+| flow in one container (128Mi), thrash in a second container (512Mi) of the same pod | 16.3          | 15.2 (12.3 to 15.7)           | 0.22                                    | 0 in 3 of 3            |
 
 A pod is not one cgroup. Each container gets its own memory cgroup under the pod's, and the thrash in the second container did not touch the flow's sockets. The split pod is not identical to the single-container one: its pod-level limit is 640Mi instead of 512Mi and it requests 200m of CPU instead of 100m, but the thrash container itself was at its limit and had thousands of pressure windows. If your pod runs a sidecar that fills its memory, or an app that writes a cache next to its network code, that is the line to draw.
 
@@ -601,7 +603,7 @@ CDN77 had no `memory.high` or `memory.max` on nginx. To test that, we filled the
 | `sock_throttled`                                           | no counter         | 1,054             |
 | flow in the root cgroup instead: during (MB/s)             | 11.8               | 16.3              |
 
-On 6.8, global reclaim freed all but a few dozen of the pages it scanned in the flow's cgroup, no window went under the line, and the flow lost about as much as the flow in the root cgroup next to the same writes: 26% against 16% between the medians, which we put down to the shared disk and CPU. On 7.0 the flow was throttled in 3 of 3 runs, clamped in 34%, 56% and 91% of its samples, with 25, 43 and 67 pressure windows and `sock_throttled` at 736, 1,054 and 2,107. Few windows are enough: each one holds the flag for a second, and the 67 windows fell in 23 different one-second reporting buckets. One fetch took 12.1 seconds. The same flow in the root cgroup, next to the same writes, was never clamped.
+On 6.8, global reclaim freed all but a few dozen of the pages it scanned in the flow's cgroup, no window went under the line, and the flow lost about as much as the flow in the root cgroup next to the same writes: 26% against 16% between the medians, which we put down to the shared disk and CPU. On 7.0 the flow was throttled in 3 of 3 runs, clamped in 34%, 56% and 91% of its samples, with 25, 43 and 67 pressure windows and `sock_throttled` at 736, 1,054 and 2,107. Few windows are enough: each one holds the flag for a second, and the 67 windows fell in 23 different one-second reporting buckets. The longest fetch that ran entirely inside the phase took 12.0 seconds. The same flow in the root cgroup, next to the same writes, was never clamped.
 
 This is the closest we got to CDN77's setup: no limits, a cgroup that writes a lot of page cache, a host that has to reclaim. It is also the easiest one to miss, because nothing in the cgroup's configuration says it can be throttled.
 
@@ -702,7 +704,7 @@ On 6.8 there is no counter, but `ss` and the bpftrace script show the same thing
 - **Separate the memory-heavy work from the sockets.** A batch job, a cache writer or anything that grows to its limit should not share a cgroup, or a container, with a process that serves or fetches over the network. A sibling cgroup was enough in our runs; in Kubernetes, that was a second container in the same pod.
 - **The root cgroup works, but it is the last resort.** It took the flow out of the throttle in every run, and it also takes the process out of every limit and of the accounting.
 - **`SO_RESERVE_MEM` helps if you control the code.** With 4 MiB reserved per connection the window stayed open under the same pressure, while `sock_throttled` kept counting. The reserve is charged to the cgroup up front, so it adds to memory use.
-- **Tuning `tcp_rmem` does not help.** The clamp is 4 x MSS whatever the buffers are.
+- **Tuning `tcp_rmem` does not remove the clamp.** It is 4 x MSS whatever the buffers are.
 - **Upgrading the kernel gives you the counter, not a fix.** 6.19 added `sock_throttled`. 7.2 stops reclaim for allocations above order 3 from setting socket pressure, after Meta found, with kswapd reclaiming for order-7 allocations, [19% of connections on one host stuck at the minimum window](https://lore.kernel.org/20260406195014.112521-1-jp.kobryn@linux.dev); limit reclaim uses order 0 and is not affected. In 7.4-rc5 the path is still vmpressure, and the kernel developers [describe a PSI-based replacement as a medium-term plan](https://lore.kernel.org/20260630112617.1198623-1-usama.arif@linux.dev).
 
 The scripts, the raw output of every run and the claim we wrote before the first run are in the [repository](https://github.com/The-DevOps-Daily/memcg-tcp-throttle).
