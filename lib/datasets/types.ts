@@ -9,6 +9,8 @@ export interface DatasetColumn {
   /** Column header on the page. */
   label: string;
   numeric?: boolean;
+  /** Long text that may wrap; other cells stay on one line. */
+  wrap?: boolean;
 }
 
 export interface DatasetTable {
