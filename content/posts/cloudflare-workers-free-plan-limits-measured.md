@@ -21,7 +21,7 @@ tags:
   - Free Tier
 ---
 
-On Cloudflare's free plan, the documented number is often where a limit starts to apply, not where it stops you. We built a small read-later API on Workers, D1 and KV, deployed it to a test account, and pushed it past the main free plan limits one at a time. The per-request limits held to the exact number. The daily allowances let us go several times over before anything refused, and two (D1 writes and requests) had still not refused when we stopped checking. The 10 ms CPU limit let single requests run for more than a second, then cut off a steady 21 ms PBKDF2 endpoint completely within two and a half minutes.
+On Cloudflare's free plan, the documented number is often where a limit starts to apply, not where it stops you. We built a small read-later API on Workers, D1 and KV, deployed it to a test account, and pushed it past the main free plan limits one at a time. The per-request limits held to the exact number. The daily allowances let us go several times over before anything refused, and two never refused while we were checking: requests (225,000 in the day, no Error 1027 at any point) and D1 writes. The 10 ms CPU limit let single requests run for more than a second, then cut off a steady 21 ms PBKDF2 endpoint completely within two and a half minutes.
 
 If you run anything real on the free plan, how each limit fails matters more than its number: some throw an exception your code can catch, some replace your response with a Cloudflare error page, and some arrive an hour late. Here is what each one did, with the numbers, the error text and the repo to reproduce it.
 
@@ -30,8 +30,8 @@ If you run anything real on the free plan, how each limit fails matters more tha
 - **Per-request limits are exact.** The 51st `fetch()` throws, and a fetch that follows a redirect costs two. KV stops at 1,000 operations per request. D1 also stopped at 1,000 queries, not the documented 50.
 - **CPU is not a wall at 10 ms.** Single requests used up to 1,195 ms and succeeded, while others were killed at exactly 10 ms. Two steady runs of 16 and 21 ms PBKDF2 requests worked for 4 and 2.5 minutes, then every request failed with Error 1102.
 - **KV's daily limits arrive minutes late.** 6,700 writes went through on a 1,000-write allowance before `KV put() limit exceeded for the day.` Bulk reads count per key.
-- **D1's daily limits arrive later still.** We read 18 million rows on a 5 million allowance; reads were refused about an hour later. Writes at 191% of the allowance were still accepted three hours later.
-- **The 100,000 requests a day did not stop us.** 220,000 requests on top of the day's earlier traffic all returned 200, and so did every check up to 1 hour 45 minutes after our count passed 100,000.
+- **D1's daily limits arrive later still.** We read 18 million rows on a 5 million allowance; reads were refused about an hour later and stayed refused until the UTC day ended. Writes at 191% of the allowance were still accepted three hours later.
+- **The 100,000 requests a day never stopped us.** Cloudflare counted 225,027 requests on the account that day, 225% of the limit, and not one request got Error 1027. Checks every 5 minutes kept getting 200 until 23:47 UTC.
 - **Two deploy-time surprises.** Wrangler's default source map upload hit a 15 MiB (gzipped) limit long before the 64 MiB Worker size limit, and a sixth Cron Trigger failed the deploy after wrangler had already uploaded and deployed the Worker.
 
 ## Prerequisites
@@ -103,12 +103,13 @@ The short version: a dedicated free account, mostly one limit at a time, every r
 
 **Stamped runs.** Every result line carries a hash of the code and the limits file, and the repo maps each hash to a commit. A lock file keeps two runs from writing the same probe's results.
 
-**What went wrong, and what it changed.** Four things went wrong on the first pass, and each one changed how the rest ran. The runs we threw away are in the repo under `results/discarded/`.
+**What went wrong, and what it changed.** Five things went wrong, and the first four changed how the rest ran. The runs we threw away are in the repo under `results/discarded/`.
 
 1. **One probe spoiled the next.** The subrequest run at 09:52 UTC started seconds after the CPU and memory ladders. Its KV, Cache API and redirect loops died with Error 1102, a CPU error, in a test that does little CPU work. Our best explanation is the CPU behaviour described below: the heavy requests just before it. We re-ran the same plans at 10:07, about 14 minutes after it ended, and the re-run was clean. After that, we left the Worker idle before every probe that was not itself a CPU test.
 2. **The error page depends on the client.** `curl` gets a plain `error code: 1102`. Node's `fetch` gets an HTML page with the code in a `<span class="cf-error-code">`. Our first parser looked only for the plain form, so the first ladder recorded "503" with no code. We fixed the parser and re-ran.
 3. **Stopping too early.** We stopped the KV list and D1 read runs by hand (a small cap script) after three to four times the limit, about 27 and 71 seconds in. The daily limits are enforced minutes late, so those runs ended before anything could refuse them. They are kept as incomplete runs, and we added a slow check after them: one request per allowance every 45 seconds for 15 minutes.
 4. **The tail is incomplete.** At about one request a second (the sustained PBKDF2 runs), `wrangler tail` delivered 287 of 287 events in each run. During the ladders, at 2 to 3 requests a second, it delivered 38% to 44% of them, and we cannot show the missing ones were a random sample. Every CPU number below comes from the events that did arrive; the HTTP outcome of every request comes from the client, which saw all of them.
+5. **The overnight watch missed midnight.** Our scripts refuse to run against the cloud when the account check (`preflight.mjs`) is more than 12 hours old, a guard meant to stop runs against the wrong account. The night script did not re-run that check, so the watch that was meant to poll through 00:00 UTC exited at 23:52, and so did the check planned for after the reset. The reset section below says what we could still establish.
 
 **Cost.** The Cloudflare account is free. The load generator and the subrequest target ran on a 2 vCPU droplet for about 15 hours (it also ran the overnight reset check), about $0.55, deleted afterwards.
 
@@ -250,7 +251,7 @@ Then we kept checking. One D1 read and one D1 write every 45 seconds for 15 minu
 D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue.
 ```
 
-So D1 started refusing reads between 51 and 66 minutes after our reads passed 5 million. Writes were never refused while we checked: one-row writes succeeded at 11:49, 12:11 and 13:32 UTC, the last more than three hours after the write test ended at 191% of the allowance.
+So D1 started refusing reads between 51 and 66 minutes after our reads passed 5 million. They stayed refused for the rest of the UTC day: Shelf's cron job failed every 15 minutes from 11:30:58 to 23:45:58 and succeeded again at 00:00:58. Writes were never refused while we checked: one-row writes succeeded at 11:49, 12:11 and 13:32 UTC, the last more than three hours after the write test ended at 191% of the allowance.
 
 We do not know whether the delay is a deliberate grace or an enforcement job that runs on a long cycle, or why writes were still accepted. The pricing page says queries stop, and for reads they did, so design as if they will.
 
@@ -259,15 +260,24 @@ Two smaller observations from D1's own `meta`:
 - **The index write is real.** Inserting 1,000 rows wrote 1,000 rows into a plain table and 2,000 into the same table with one index on the inserted column, as the pricing page describes.
 - **Rows read is not only table rows.** A recursive CTE that produces 100,000 numbers and touches no table reported 100,001 rows read. The pricing page does not spell this out.
 
+### The reset at 00:00 UTC
+
+The daily limits reset at 00:00 UTC, according to the docs. We confirmed that the used-up allowances came back; we did not capture the exact moment.
+
+- **Shelf's cron job** failed on every run from 11:30:58 to 23:45:58 UTC, and succeeded on every run from 00:00:58 UTC onward. Its first failure, which the tail recorded, was the D1 read refusal, and the job also reads KV.
+- **A check at 01:15 UTC on 2026-12-02** found everything working again: a KV write, read and list, a D1 read and write, the cached list route and `/healthz` all returned 200, and Cloudflare's analytics showed the new day starting from almost zero.
+
+So the cron job's D1 reads came back somewhere between 23:45:58 and 00:00:58 UTC (assuming its later failures had the same cause as the first one we recorded), which fits a reset at midnight, and KV was back by 01:15 at the latest. The request limit had never triggered, so there was nothing to reset there.
+
 ### D1 storage: refused whole, then a little more
 
 We filled a separate database with 1.9 MB random blobs, 10 per batch. At 495,128,576 bytes the next batch, which would have taken it past 500 MB, failed whole with `D1_ERROR: Exceeded maximum DB size`; none of its 10 rows were stored. A read, a one-byte insert and a delete all still worked straight after. So the limit refuses the write that would cross it, it does not make the database read-only.
 
 ## 100,000 requests, and after
 
-This is the limit with the most visible failure on paper: Error 1027 for every request once the account passes 100,000 in a UTC day, or the request skipping the Worker on a route set to fail open. We did not get to see either.
+This is the limit with the most visible failure on paper: Error 1027 for every request once the account passes 100,000 in a UTC day, or the request skipping the Worker on a route set to fail open. We never saw either, all day.
 
-At 11:49 UTC, with about 4,900 requests already counted for the day, we sent 120,000 requests to Shelf's `/healthz` from the test VM, 250 a second over 8 minutes. Our count passed 100,000 at about 11:55:40. All 120,000 came back 200. A recorded check every 5 minutes from 11:57, and every 30 seconds from 12:03, kept getting 200. At 13:32 UTC, 96 minutes after the crossing, we sent another 100,000: all 200 again. Cloudflare's own analytics counted 222,219 requests on the account for the day at 13:39 UTC, 222% of the limit, and every check up to 13:40 still got 200.
+At 11:49 UTC, with about 4,900 requests already counted for the day, we sent 120,000 requests to Shelf's `/healthz` from the test VM, 250 a second over 8 minutes. Our count passed 100,000 at about 11:55:40. All 120,000 came back 200. A recorded check every 5 minutes from 11:57, and every 30 seconds from 12:03, kept getting 200. At 13:32 UTC, 96 minutes after the crossing, we sent another 100,000: all 200 again. Cloudflare's own analytics counted 222,219 requests on the account for the day at 13:39 UTC, 222% of the limit, and every check up to 13:40 still got 200. The 5-minute check then ran until 23:47 UTC: 143 checks, all 200. A last look at 23:52 found the second Worker on the account, and its static asset, still answering 200 (that one is only in the runner's log). Cloudflare's final count for the day was 225,027 requests.
 
 ```terminal
 {
@@ -285,7 +295,7 @@ At 11:49 UTC, with about 4,900 requests already counted for the day, we sent 120
 }
 ```
 
-We cannot tell from outside whether this is a delay like D1's, a limit that is not enforced on `workers.dev`, or one that applies only above some level we did not reach. What we can say is that neither run met Error 1027, at 1.2 or 2.2 times the limit, and every recorded check through 13:40 UTC got a 200.
+We cannot tell from outside whether this is a delay like D1's, a limit that is not enforced on `workers.dev`, or one that applies only above some level we did not reach. What we can say is that neither run met Error 1027, at 1.2 or 2.2 times the limit, and no request to the account did for the rest of the UTC day.
 
 ## Deploy-time limits: the two surprises
 
@@ -336,9 +346,9 @@ We pulled the GraphQL Analytics API through the day and compared it with our own
 
 - **D1 matched us almost exactly.** `d1AnalyticsAdaptiveGroups` showed the overrun within minutes, and its totals were within a fraction of a percent of the `meta` counts our Worker added up.
 - **KV was slow, then close.** At 10:27 UTC, after all three KV overruns, it still showed under 30,000 reads; by 11:38 writes were within 2% of ours, reads 6% above our (incomplete) count and lists 16% above.
-- **Requests lag a little.** Right after the request test, the dataset showed 116,724 requests for the day while our client had sent more than 124,000; at 12:22 UTC it showed 124,442.
+- **Requests lag a little.** Right after the request test, the dataset showed 116,724 requests for the day while our client had sent more than 124,000; at 12:22 UTC it showed 124,442. The final count for the day was 225,027.
 - **The outcome names differ from the error codes.** CPU kills appear as `exceededResources`, memory kills as `exceededMemory`, and a KV or D1 refusal shows up only if your code lets the exception escape, as `scriptThrewException`. A Worker that catches every refusal and returns a fallback would look healthy in these numbers while it serves stale or empty data.
-- **Cron runs on its own clock.** All 15 recorded runs of Shelf's `*/15 * * * *` trigger, from 10:00:58 to 13:30:58 UTC, had a scheduled time 58 seconds past the quarter hour and started within two seconds of it, using 3.3 to 6.5 ms of CPU. From 11:30:58 on they all failed; the first failure, which the tail recorded, was the D1 read refusal.
+- **Cron runs on its own clock.** All 56 runs of Shelf's `*/15 * * * *` trigger that day, from 10:00:58 to 23:45:58 UTC, had a scheduled time 58 seconds past the quarter hour and started within two seconds of it, using 3.1 to 7.3 ms of CPU. From 11:30:58 on all 50 remaining runs failed; the first failure, which the tail recorded, was the D1 read refusal.
 
 So the analytics are useful, but late: D1 showed up within minutes, while KV still showed 296 writes at 10:27, ten minutes after writes had started being refused, and caught up some time before our 11:38 pull. Nor do they tell you when enforcement will start: at 10:27 they already showed about 360% of the D1 read allowance, and a D1 read in the cron job still succeeded at 11:15:58.
 
@@ -358,10 +368,11 @@ For a broader look at where Workers sit among serverless hosts, the [Vercel vs N
 
 - **One account, one day, one location.** Every test ran from one VM in Frankfurt against one account on 2026-12-01. Enforcement may differ by data center, and Cloudflare can change it without notice.
 - **What decides a CPU kill.** We saw single requests of over a second succeed and others killed at 10 ms, and we saw constant 16 to 21 ms requests cut off after two to four minutes. We do not know the rule behind either, or how long a cut-off lasts.
+- **The exact moment of the reset.** Our overnight watch was meant to poll through midnight, but it exited at 23:52 UTC because of a bug in our runner (described in the repo's known gaps). The cron job and the morning check bracket the reset; they do not time it.
 - **When exactly D1 starts refusing, and whether it ever refuses writes.** Reads were refused between 51 and 66 minutes after we passed the limit; writes were still accepted more than three hours after we passed 190%, at our last check.
 - **Whether D1 and KV share the 1,000 internal operations per request.** Our mixed D1 and KV plans hit the CPU limit before either operation limit, and by the time we could re-run them KV reads were used up for the day.
 - **The memory limit.** Requests of 160 and 200 MiB succeeded and 256 MiB failed, one request each. We do not know where the point of failure really is, or whether concurrent requests on one isolate would fail sooner.
-- **Fail open and fail closed.** Those are route settings on a zone. We tested `workers.dev` URLs only, so we saw neither.
+- **Fail open and fail closed, and what Error 1027 looks like.** Those are route settings on a zone, and we tested `workers.dev` URLs only. The request limit never triggered, so we saw neither the error page nor a fail-open route.
 
 ## Summary
 
@@ -369,6 +380,6 @@ The free plan's limits fall into three groups, and each needs a different kind o
 
 1. **Per-request limits** (subrequests, KV and D1 operations) are exact and throw an exception you can catch. Count redirects, batch D1 and KV calls, and keep a margin.
 2. **CPU** was lenient for the odd heavy request and unforgiving for steady ones: our two steady PBKDF2 runs were cut off after 4 minutes 7 seconds and 2 minutes 25 seconds, with a Cloudflare error page instead of the Worker's response. Test anything that is over 10 ms on every call under steady load before you rely on it.
-3. **Daily allowances** were enforced late or not at all: minutes late for KV, about an hour late for D1 reads, and not during our test for D1 writes or requests. Do not rely on the lateness. Count your own usage, check Cloudflare's analytics daily, and make every KV and D1 call on a hot path fail soft.
+3. **Daily allowances** were enforced late or not at all: minutes late for KV, about an hour late for D1 reads, and not at all during our test for D1 writes or requests. All of them were back after the UTC day ended. Do not rely on the lateness. Count your own usage, check Cloudflare's analytics daily, and make every KV and D1 call on a hot path fail soft.
 
 Deploy-time limits are the easy ones: they stop the deploy and say why, but check what was already uploaded when one fails.
