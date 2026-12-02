@@ -388,6 +388,10 @@ describe('SimStage', () => {
     expect(frame?.style.getPropertyValue('--sim-bar-h')).toMatch(/^\d+px$/);
     const grid = container.querySelector<HTMLElement>('.lg\\:grid');
     expect(grid?.className).toContain('max-h-[var(--sim-fill-h)]');
+    // Columns scroll on their own and hand the wheel back to the page at their ends.
+    const column = grid?.querySelector<HTMLElement>('[role="region"]');
+    expect(column?.hasAttribute('data-sim-scroll')).toBe(true);
+    expect(column?.className).not.toContain('overscroll');
   });
 });
 

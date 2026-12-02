@@ -421,8 +421,9 @@ export function SimStage({
               tabIndex={0}
               role={typeof p.label === 'string' ? 'region' : undefined}
               aria-label={typeof p.label === 'string' ? p.label : undefined}
+              data-sim-scroll=""
               className={cn(
-                'min-h-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'min-h-0 overflow-y-auto pr-1 [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 p.className
               )}
             >
