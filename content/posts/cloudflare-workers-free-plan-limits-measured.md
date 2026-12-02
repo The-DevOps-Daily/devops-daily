@@ -4,9 +4,9 @@ excerpt: 'We pushed a small Workers, D1 and KV app past the main Cloudflare free
 category:
   name: 'Cloud'
   slug: 'cloud'
-date: '2026-12-08'
-publishedAt: '2026-12-08T07:07:00Z'
-updatedAt: '2026-12-08T07:07:00Z'
+date: '2026-12-05'
+publishedAt: '2026-12-05T07:07:00Z'
+updatedAt: '2026-12-05T07:07:00Z'
 readingTime: '24 min read'
 author:
   name: 'DevOps Daily Team'
