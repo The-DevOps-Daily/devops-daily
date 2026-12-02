@@ -89,7 +89,7 @@ function Eyes({
   );
 }
 
-function face(state: BitState, g: Geometry): ReactNode {
+function face(state: BitState, g: Geometry, extras: boolean): ReactNode {
   const s = (color: string, width = g.stroke) => line(color, width);
   const bar = (color = GREEN, width = 4) => (
     <rect
@@ -128,7 +128,7 @@ function face(state: BitState, g: Geometry): ReactNode {
             <path key={x} d={`M${x - 2.5} ${EYE_Y}h5`} {...s(WHITE)} />
           ))}
           <path d="M20.5 33q3.5-3.5 7 0" {...s(RED)} />
-          {!g.compact && <circle cx={35} cy={19} r={1.5} fill="#38bdf8" opacity={0.85} />}
+          {extras && <circle cx={35} cy={19} r={1.5} fill="#38bdf8" opacity={0.85} />}
         </>
       );
     case 'asleep':
@@ -138,7 +138,7 @@ function face(state: BitState, g: Geometry): ReactNode {
             <path key={x} d={`M${x - 3} ${EYE_Y}q3 3 6 0`} {...s(GREY)} />
           ))}
           {bar(DIM, 3)}
-          {!g.compact && (
+          {extras && (
             <g className="bit-z" {...line(GREY, 1.6)}>
               <path d="M38 3.5h4l-4 4h4" />
               <path d="M43.5.8h2.5l-2.5 2.5h2.5" strokeWidth={1.2} />
@@ -151,7 +151,7 @@ function face(state: BitState, g: Geometry): ReactNode {
         <>
           {happy}
           <path d="M19 31.5q5 6 10 0" {...s(GREEN)} />
-          {!g.compact && (
+          {extras && (
             <g className="bit-spark">
               <path d="M8 1.5l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#fbbf24" />
               <path d="M41 4l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z" fill={GREEN} />
@@ -164,7 +164,7 @@ function face(state: BitState, g: Geometry): ReactNode {
         <>
           <Eyes g={g} look={[-1, -0.4]} sizes={[g.eye, g.eye + 0.8]} />
           <circle cx={24} cy={31.5} r={1.6} {...s(GREEN, 1.6)} />
-          {!g.compact && (
+          {extras && (
             <g className="bit-q">
               <path d="M40 3.5a2.6 2.6 0 1 1 3.4 2.5c-.8.3-.9.8-.9 1.6" {...line(AMBER, 1.8)} />
               <circle cx={42.5} cy={10.4} r={1} fill={AMBER} />
@@ -185,7 +185,7 @@ function face(state: BitState, g: Geometry): ReactNode {
             </g>
           ))}
           {bar(GREEN, 5)}
-          {!g.compact && (
+          {extras && (
             <path
               className="bit-hourglass"
               d="M39 1.5h6M39 9.5h6M40 1.5c0 2.8 4 2.8 4 4s-4 1.2-4 4M44 1.5c0 2.8-4 2.8-4 4s4 1.2 4 4"
@@ -368,7 +368,7 @@ export function Bit({
         strokeWidth={g.outline}
       />
       <circle className="bit-led" cx={12.5} cy={15} r={g.led} fill={LED[state] ?? AMBER} />
-      {face(state, g)}
+      {face(state, g, !g.compact && !extras.some((a) => a === 'santa' || a === 'gradcap'))}
       {state === 'typing' && (
         <>
           <rect

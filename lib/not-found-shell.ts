@@ -127,8 +127,15 @@ export function findSection(name: string): ShellSection | undefined {
   return SECTIONS.find((s) => s.dir === real);
 }
 
+/** Words that say nothing about which page was meant. */
+const STOP_WORDS = new Set(
+  'a an the to of in on for and or vs is how with your you my do what why when'.split(' ')
+);
+
 function tokens(slug: string): string[] {
-  return slug.split(/[-_.\s]+/).filter((t) => t.length >= 2);
+  const all = slug.split(/[-_.\s]+/).filter((t) => t.length >= 2);
+  const useful = all.filter((t) => !STOP_WORDS.has(t));
+  return useful.length ? useful : all;
 }
 
 function tokenMatch(a: string, b: string): boolean {
@@ -209,16 +216,20 @@ export function suggestForPath(pathname: string, items: SearchItem[], limit = 5)
     const itemSlug = item.url.toLowerCase().split('/').filter(Boolean).pop() ?? '';
     if (!itemSlug) continue;
     const longest = Math.max(slug.length, itemSlug.length);
-    const byLetters = 1 - editDistance(slug, itemSlug, Math.ceil(longest / 2)) / longest;
+    const maxEdits = Math.floor(longest * 0.4);
+    const edits = editDistance(slug, itemSlug, maxEdits);
+    const byLetters = edits > maxEdits ? 0 : 1 - edits / longest;
+    // Mostly: how much of what was typed is in the page's address.
     const itemTokens = tokens(itemSlug);
     let matched = 0;
     for (const t of queryTokens) if (itemTokens.some((u) => tokenMatch(t, u))) matched++;
     const byWords =
       queryTokens.length && itemTokens.length
-        ? (2 * matched) / (queryTokens.length + itemTokens.length)
+        ? 0.7 * (matched / queryTokens.length) + 0.3 * Math.min(1, matched / itemTokens.length)
         : 0;
-    const sameSection = wanted?.type !== undefined && wanted.type === item.type ? 0.08 : 0;
-    const score = Math.max(byLetters, byWords) + sameSection;
+    const base = Math.max(byLetters, byWords);
+    const sameSection = base >= 0.5 && wanted?.type !== undefined && wanted.type === item.type;
+    const score = base + (sameSection ? 0.08 : 0);
     if (score >= 0.55) scored.push({ item, score });
   }
   scored.sort((a, b) => b.score - a.score);

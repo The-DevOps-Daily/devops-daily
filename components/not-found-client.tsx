@@ -259,7 +259,7 @@ export function NotFoundClient({ santa = false }: { santa?: boolean }) {
           <Bit
             state="lost"
             accessory={santa ? ['santa', 'magnifier'] : 'magnifier'}
-            size={88}
+            size={96}
             className="shrink-0"
           />
           <div className="min-w-0">
@@ -277,7 +277,7 @@ export function NotFoundClient({ santa = false }: { santa?: boolean }) {
         </div>
 
         <div
-          className="overflow-hidden rounded-md border bg-card font-mono text-sm"
+          className="overflow-hidden rounded-md border bg-card font-mono text-[13px] sm:text-sm"
           onClick={(event) => {
             if (!(event.target as HTMLElement).closest('a, button')) inputRef.current?.focus();
           }}
