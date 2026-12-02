@@ -1,44 +1,22 @@
 /**
- * Focus mode for simulator pages (components/games/sim-focus.tsx).
+ * Play mode for simulator pages (components/games/sim-focus.tsx).
  *
- * html[data-sim-focus] turns it on: app/globals.css then hides the site
- * chrome and shows the slim focus bar. The reader's choice is kept in
- * localStorage, and SIM_FOCUS_HINT sets the attribute in the page head
- * before the first paint, so a reload in focus mode shows no chrome.
+ * A game page opens as a landing page. Start (or a link to /games/<slug>#play)
+ * turns on html[data-sim-focus]: app/globals.css then hides the landing and
+ * the site chrome and shows the slim focus bar and the simulator.
+ * SIM_FOCUS_HINT sets the attribute in the page head before the first paint,
+ * so a #play link never shows the landing first.
  */
 export const SIM_FOCUS_ATTR = 'data-sim-focus';
-export const SIM_FOCUS_KEY = 'dd-sim-focus';
+
+/** The hash that opens the simulator: /games/<slug>#play. */
+export const SIM_PLAY_HASH = '#play';
 
 /** A simulator page: /games/<slug>, not the embed route or the hubs. */
 export const SIM_FOCUS_PATH = /^\/games\/[^/]+\/?$/;
 
-type ReadStorage = Pick<Storage, 'getItem'>;
-type WriteStorage = Pick<Storage, 'setItem' | 'removeItem'>;
-
-/** localStorage, or null where reading it throws (blocked site data). */
-export function focusStorage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function readSimFocus(storage: ReadStorage | null): boolean {
-  try {
-    return storage?.getItem(SIM_FOCUS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function saveSimFocus(storage: WriteStorage | null, on: boolean): void {
-  try {
-    if (on) storage?.setItem(SIM_FOCUS_KEY, '1');
-    else storage?.removeItem(SIM_FOCUS_KEY);
-  } catch {
-    // Private window or full storage: focus mode still works for this page.
-  }
+export function isPlayHash(hash: string): boolean {
+  return hash === SIM_PLAY_HASH;
 }
 
 export function isSimFocusOn(root: Element): boolean {
@@ -56,7 +34,7 @@ type ExitKeyEvent = Pick<
 > & { target: EventTarget | null };
 
 /**
- * Escape leaves focus mode, unless something else uses it first: a text
+ * Escape leaves the simulator, unless something else uses it first: a text
  * field (the terminal's Escape leaves the prompt, so a second Escape exits),
  * or an open dialog or menu, which Escape closes.
  */
@@ -74,4 +52,4 @@ export function isSimFocusExitKey(event: ExitKeyEvent, doc: Document): boolean {
 }
 
 /** Runs in <head> before the page paints (app/layout.tsx). */
-export const SIM_FOCUS_HINT = `try{if(${SIM_FOCUS_PATH}.test(location.pathname)&&localStorage.getItem('${SIM_FOCUS_KEY}')==='1')document.documentElement.setAttribute('${SIM_FOCUS_ATTR}','')}catch(e){}`;
+export const SIM_FOCUS_HINT = `try{if(${SIM_FOCUS_PATH}.test(location.pathname)&&location.hash==='${SIM_PLAY_HASH}')document.documentElement.setAttribute('${SIM_FOCUS_ATTR}','')}catch(e){}`;

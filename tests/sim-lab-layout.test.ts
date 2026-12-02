@@ -129,37 +129,6 @@ describe('SimTerminal with an inline prompt', () => {
     expect(box.className).not.toContain('overscroll');
   });
 
-  it('brings the simulator into view on a mouse click, on lg only', async () => {
-    await render(createElement(SimFrame, null, createElement(Terminal, { lines })));
-    const frame = container.querySelector<HTMLElement>('[data-sim-frame]')!;
-    const win = container.querySelector<HTMLElement>('.bg-terminal')!;
-    const scrollBy = vi.fn();
-    window.scrollBy = scrollBy as typeof window.scrollBy;
-    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({ top: 400 } as DOMRect);
-    const rect = vi
-      .spyOn(win, 'getBoundingClientRect')
-      .mockReturnValue({ top: 450, bottom: window.innerHeight + 300 } as DOMRect);
-    const up = (pointerType: string) => {
-      const event = new MouseEvent('pointerup', { bubbles: true });
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
-      act(() => {
-        win.dispatchEvent(event);
-      });
-    };
-    up('mouse');
-    expect(scrollBy).not.toHaveBeenCalled();
-    lg = true;
-    up('touch');
-    expect(scrollBy).not.toHaveBeenCalled();
-    up('mouse');
-    expect(scrollBy).toHaveBeenCalledWith({ top: 388, behavior: 'smooth' });
-    // Already in view: the page stays.
-    scrollBy.mockClear();
-    rect.mockReturnValue({ top: 20, bottom: 700 } as DOMRect);
-    up('mouse');
-    expect(scrollBy).not.toHaveBeenCalled();
-  });
-
   it('keeps the fixed prompt when inline is off', async () => {
     await render(
       createElement(SimTerminal, {

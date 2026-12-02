@@ -182,19 +182,22 @@ html:not([data-signed-in]) .account-in-hint {
   display: none !important;
 }
 
-/* Simulator focus mode (components/games/sim-focus.tsx). The Focus button, or
-   an inline script in the page head before the first paint, sets
-   html[data-sim-focus]. The site chrome and the shell's other content are
-   hidden, not removed, so the server HTML stays the same. :has() keeps the
-   chrome on any page that has no simulator shell. The shell sets the sizes the
-   sim kit reads: the focus bar stands in for the site header. */
+/* Simulator pages (components/games/sim-focus.tsx) open as a landing page.
+   Start, or the inline script in the page head for a #play link, sets
+   html[data-sim-focus]: the site chrome and the landing page (data-sim-chrome)
+   are hidden, not removed, so the server HTML stays the same, and the game
+   shows full screen. :has() keeps the chrome on any page that has no
+   simulator shell. The shell sets the sizes the sim kit reads: the focus bar
+   stands in for the site header. */
 [data-sim-focus-bar] {
+  display: none;
+}
+html:not([data-sim-focus]) [data-sim-play] {
   display: none;
 }
 html[data-sim-focus]:has([data-sim-shell]) [data-site-header],
 html[data-sim-focus]:has([data-sim-shell]) [data-site-footer],
-html[data-sim-focus] [data-sim-shell] [data-sim-chrome],
-html[data-sim-focus] [data-sim-shell] [data-sim-focus-open] {
+html[data-sim-focus] [data-sim-shell] [data-sim-chrome] {
   display: none !important;
 }
 html[data-sim-focus] [data-sim-focus-bar] {
@@ -211,8 +214,8 @@ html[data-sim-focus] [data-sim-shell-inner] {
   max-width: none;
 }
 /* A scroll area in a simulator (data-sim-scroll) hands the wheel back to the
-   page at its ends, so scrolling down a game page never gets stuck on it. In
-   focus mode the simulator is the page, so its scroll areas keep the scroll. */
+   page at its ends (in an embed, say), so a page never gets stuck on it. In
+   play mode the simulator is the page, so its scroll areas keep the scroll. */
 html[data-sim-focus] [data-sim-shell] [data-sim-scroll] {
   overscroll-behavior: contain;
 }

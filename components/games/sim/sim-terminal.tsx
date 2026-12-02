@@ -1,16 +1,7 @@
 'use client';
 
-import {
-  useEffect,
-  useRef,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
-import { SIM_FOCUS_ATTR } from '@/lib/games/sim-focus';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { cn } from '@/lib/utils';
-import { revealTop } from './sim-frame';
 
 /**
  * The one terminal look (style guide section 4, "style C"): a dark window in
@@ -49,7 +40,6 @@ export function SimTerminalWindow({
   className,
   bodyClassName,
   onMouseUp,
-  onPointerUp,
 }: {
   /** Left of the title bar, in mono: "~/repo", "$ terraform plan", "shop". */
   label: ReactNode;
@@ -59,12 +49,10 @@ export function SimTerminalWindow({
   className?: string;
   bodyClassName?: string;
   onMouseUp?: () => void;
-  onPointerUp?: (event: PointerEvent<HTMLDivElement>) => void;
 }) {
   return (
     <div
       onMouseUp={onMouseUp}
-      onPointerUp={onPointerUp}
       className={cn(
         'overflow-hidden rounded-lg border border-terminal-border bg-terminal text-terminal-foreground',
         className
@@ -119,23 +107,6 @@ export interface SimTerminalProps {
    * anywhere in the window focuses it.
    */
   inline?: boolean;
-}
-
-/**
- * A mouse click in a terminal that is partly off screen brings its
- * simulator into view on lg, so typing never needs the page and the log to
- * scroll at once. Not on touch, where the keyboard moves the page, not in
- * focus mode, where the simulator is the page, and not after a text selection.
- */
-export function revealOnClick(event: PointerEvent<HTMLElement>): void {
-  if (event.pointerType !== 'mouse' || window.getSelection()?.toString()) return;
-  if (!window.matchMedia?.('(min-width: 1024px)').matches) return;
-  if (document.documentElement.hasAttribute(SIM_FOCUS_ATTR)) return;
-  const el = event.currentTarget;
-  const { top, bottom } = el.getBoundingClientRect();
-  if (top >= 0 && bottom <= window.innerHeight) return;
-  // 12px of room above the game, as --sim-fill-h allows for.
-  revealTop(el.closest<HTMLElement>('[data-sim-frame]') ?? el, { offset: 12, smooth: true });
 }
 
 /** The line a screen reader hears after a command: its result, not the whole log. */
@@ -310,7 +281,6 @@ export function SimTerminal({
       )}
       bodyClassName={cn('flex min-h-0 flex-col', heightClassName)}
       onMouseUp={inline ? focusOnClick : undefined}
-      onPointerUp={revealOnClick}
     >
       {inline ? (
         <div
