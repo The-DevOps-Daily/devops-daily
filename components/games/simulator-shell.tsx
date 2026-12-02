@@ -147,7 +147,8 @@ export async function SimulatorShell({
             aria-labelledby="sim-title"
             className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-10"
           >
-            <div className="min-w-0">
+            {/* On phones Start comes right after the description, above the fold. */}
+            <div className="flex min-w-0 flex-col">
               <p className="text-xs font-mono text-muted-foreground mb-1">// simulator</p>
               <h1 id="sim-title" className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
                 {title}
@@ -156,7 +157,7 @@ export async function SimulatorShell({
                 <p className="text-base text-muted-foreground max-w-xl mb-5">{description}</p>
               )}
               {practice.length > 0 && (
-                <div className="mb-6">
+                <div className="order-last mt-6 lg:order-none lg:mt-0 lg:mb-6">
                   <h2 className="text-sm font-semibold mb-2">What you&apos;ll practice</h2>
                   <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
                     {practice.map((item) => (
