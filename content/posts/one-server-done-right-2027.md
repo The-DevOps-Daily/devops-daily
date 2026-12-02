@@ -226,6 +226,9 @@ and moves the upgrade run from about 06:00 to 04:00 UTC plus up to 15 random min
     {
       "cmd": "sudo shutdown -c",
       "output": ""
+    },
+    {
+      "comment": "the script then removes the marker it created"
     }
   ]
 }
@@ -367,7 +370,8 @@ The backup job runs every night at 03:15 (plus up to 20 random minutes) from a s
 Each run makes **one** snapshot that holds the Postgres dump, a manifest, the uploaded files and the app settings. One snapshot per run means a restore can never pair tonight's database with last week's files. The files and the database are not frozen at the same instant, though. That is fine for this app because uploaded files are never changed or deleted (each is named by its sha256), and the file is written before its database row. An app that edits files in place needs a filesystem snapshot or a pause instead. The manifest records the row counts and a checksum of every row, taken inside the same database snapshot as `pg_dump`:
 
 ```bash
-# Simplified from deploy/files/onebox-backup
+# Simplified from deploy/files/onebox-backup: not runnable on its own.
+# On the server, run: sudo onebox-backup
 coproc PSQL { runuser -u app -- psql -X -q -tA -v ON_ERROR_STOP=1 -d app; }
 echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();" >&"${PSQL[1]}"
 read -r snapshot <&"${PSQL[0]}"
@@ -390,7 +394,7 @@ Three details that are easy to get wrong:
 
 For the bucket, create a Spaces access key limited to that one bucket (Spaces Keys, limited access), not a full-access key. Spaces costs [$5 per month](https://docs.digitalocean.com/products/spaces/details/pricing/) for 250 GiB, prorated by the hour. Any S3-compatible storage works with restic; we tested only Spaces. Spaces is in the same company as your droplet, so for real off-site copies use a second provider as well.
 
-Copy the settings over SSH, straight into a new root-only file (the `rm` matters on a rerun: `umask` only applies to new files):
+Fill in `backup.env` from [`deploy/backup.env.example`](https://github.com/The-DevOps-Daily/one-server-done-right/blob/main/deploy/backup.env.example) on your own machine (bucket URL, the bucket-limited key, and a long random restic password), then copy it over SSH, straight into a new root-only file (the `rm` matters on a rerun: `umask` only applies to new files):
 
 ```bash
 chmod 600 backup.env
@@ -487,7 +491,7 @@ systemctl show postgresql@18-main caddy app -p Id -p Restart
 | $4      | 200          | 200             | 0           | 4.6 ms | 53 ms  | 201 ms | 0%     | 170 MiB             | 61%      |
 | $4      | 400          | 160             | 9,733       | 3.0 s  | 9.1 s  | 40.6 s | 7.7%   | 101 MiB             | 71%      |
 
-"Completed" counts every request that got a response, including failures; "not started" is k6's count of requests it could not even send because all its connections were busy waiting. CPU busy is everything except idle and I/O wait, so it includes time the hypervisor gave to other tenants (steal).
+"Completed" counts every request that finished, successfully or not (a timeout counts too); "not started" is k6's count of scheduled requests it could not start because all its virtual users were still busy. CPU busy is everything except idle and I/O wait, so it includes time the hypervisor gave to other tenants (steal).
 
 What this says:
 
@@ -501,7 +505,7 @@ Two warnings about these numbers. First, Basic droplets share their CPU with oth
 
 We ran two experiments for swap: the same step load with swap on and off, and a memory spike in the middle of steady traffic.
 
-**Under normal load, the $6 droplet did no swap I/O.** With swap on, 0.4 MiB sat in swap from before the test and nothing moved in or out at any step. Up to 200 requests per second, the swap-off run looked the same. At 400 it was slower (p95 2.3 s against 1.2 s), but with no swap activity in either run, that difference is run-to-run noise on a busy CPU, not swap.
+**Under normal load, the $6 droplet did no swap I/O.** With swap on, 0.4 MiB sat in swap from before the test and nothing moved in or out at any step. Up to 200 requests per second, the swap-off run looked the same. At 400 it was slower (p95 2.3 s against 1.2 s). With no swap activity in either run, swap does not explain that difference; we did not find out what does.
 
 **On the $4 droplet, swap is already part of the memory.** It had 98 MiB in swap while idle. During the 400 requests per second step it pushed 386 MiB into swap, and right after that run, our two attempts at `sudo swapoff -a` were both OOM-killed. They worked only after we restarted Caddy and the app. With swap off (after those restarts), the 400 step completed 7 good requests in total; with swap on (from the earlier, fuller state) it served 147 good requests per second. At 200, the p99 was 4.3 seconds without swap and 201 ms with it. The two runs started from different memory states, so read this as "the 512 MiB box under overload leans on swap", not as a clean measurement of swap's effect.
 
@@ -510,7 +514,7 @@ We ran two experiments for swap: the same step load with swap on and off, and a 
 | Droplet | Swap | The job                          | App p95, 90 s after job start | Slowest request in those 90 s | Failed requests | Not started (whole run) |
 | ------- | ---- | -------------------------------- | ----------------------------- | ----------------------------- | --------------- | ----------------------- |
 | $6      | off  | OOM-killed within 3 s (exit 137) | 17 to 18 ms                   | 1.3 to 1.6 s                  | 0               | 4 to 13                 |
-| $6      | on   | finished in 82 s                 | 58 to 62 ms                   | 1.2 to 2.0 s                  | 0               | 0 to 13                 |
+| $6      | on   | finished in 82 to 83 s           | 58 to 62 ms                   | 1.2 to 2.0 s                  | 0               | 0 to 13                 |
 | $4      | off  | OOM-killed within 2 s (exit 137) | 11 to 13 ms                   | 612 to 657 ms                 | 0               | 0                       |
 | $4      | on   | finished in 49 to 53 s           | 33 to 302 ms                  | 3.2 to 4.0 s                  | 0               | 50 to 70                |
 
@@ -519,7 +523,7 @@ We ran two experiments for swap: the same step load with swap on and off, and a 
   "type": "line",
   "title": "App p95 every 5 seconds on the $6 droplet, 768 MiB job at second 30",
   "unit": "ms",
-  "caption": "Run 1 of each. p95 of requests grouped by start time in 5-second buckets, 50 requests/s target. Swap off: the job was OOM-killed at once. Swap on: the job ran for 82 s. Source: results/spike-onebox-1gb-swap-*-1/ in the repo.",
+  "caption": "Run 1 of each. p95 of requests grouped by start time in 5-second buckets, 50 requests/s target. Swap off: the job was OOM-killed at once. Swap on: the job ran for 82.7 s. Source: results/spike-onebox-1gb-swap-*-1/ in the repo.",
   "x": [
     "0",
     "5",
@@ -632,8 +636,8 @@ We ran two experiments for swap: the same step load with swap on and off, and a 
 What we take from it:
 
 1. **Without swap, the job died and the site barely noticed.** In all four runs the kernel log names the job as the OOM killer's victim (in one run Node's allocation is what triggered the OOM killer, but the job was the process it killed). App, Caddy and Postgres restart counts stayed at zero. The kernel chooses the victim by a badness score that is mostly memory size; here the job was by far the largest process. That is good for the site and bad for your deploy: the build you were running just died with exit code 137.
-2. **With swap, the job finished and the app stayed up, but slower for the whole 90 seconds.** On the $6 droplet the p95 went from about 18 ms to about 60 ms, swap use peaked at about 895 MiB, and there were 90,000 to 94,000 major page faults while the job ran. On the $4 droplet one run stayed under 35 ms and the other reached 302 ms.
-3. **Both cases had a short stall when the job started.** Allocating hundreds of MiB at once froze the box for a second or two either way, which is what the spike at second 30 in the chart shows.
+2. **With swap, the job finished and the app stayed up, but slower.** On the $6 droplet the p95 over those 90 seconds went from about 18 ms to about 60 ms, swap use peaked at about 895 MiB, and there were 90,000 to 94,000 major page faults while the job ran. On the $4 droplet one run stayed under 35 ms and the other reached 302 ms.
+3. **Both cases had a short stall when the job started.** Requests that started while the job allocated its memory took up to 1.6 seconds without swap and 2.0 seconds with it on the $6 droplet (up to 4.0 seconds on the $4 with swap). That is the spike at second 30 in the chart.
 
 So keep the swap file on a small droplet. It turns an occasional memory spike from "the job got killed" into "things got slower for a minute". Then watch for swap activity, not swap size: pages that sit in swap are harmless, but steady swap-in and swap-out (`vmstat 1`, the `si` and `so` columns) under normal traffic means the box is too small.
 
@@ -700,7 +704,7 @@ Prices from DigitalOcean's pricing pages, checked on 2 December 2026:
 | Uptime check                                                                 | first one credited, then $1.00 per check |
 | **Total**                                                                    | **$11.00**                               |
 
-Two notes. First, if you already pay for Spaces, the backups add nothing until you pass 250 GiB, so the box costs $6. Second, DigitalOcean's own droplet Backups are an option too: the Basic plans cost [20% of the droplet price for weekly or 30% for daily](https://docs.digitalocean.com/products/backups/details/pricing/), so $1.20 or $1.80 here. Those are whole-disk images, good for putting the whole server back in one step. They are a different tool from the database dump: the image is taken while Postgres runs (it recovers like after a power cut), you restore the whole disk rather than one database, and it only moves within DigitalOcean. Spaces has that last limit too; a copy at a second provider is the real off-site backup.
+Two notes. First, if you already pay for Spaces, the backups add nothing until you pass 250 GiB, so the box costs $6. Second, DigitalOcean's own droplet Backups are an option too: the Basic plans cost [20% of the droplet price for weekly or 30% for daily](https://docs.digitalocean.com/products/backups/details/pricing/), so $1.20 or $1.80 here. Those are whole-disk images, good for putting the whole server back in one step. They are a different tool from the database dump: the image is taken while Postgres runs (it recovers like after a power cut), you restore the whole disk rather than one database, and you can only restore it on DigitalOcean. The restic backup in Spaces can be restored anywhere, but it still lives with the same provider and account as the server, so a copy at a second provider protects you from more.
 
 The $4 plan saves $2 a month. The load and swap sections above show what you give up for it.
 
