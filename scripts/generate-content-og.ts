@@ -297,7 +297,7 @@ async function collectItems(): Promise<CoverItem[]> {
       category: dataset.coverCategory,
       topicCategory: dataset.coverCategory,
       tags: dataset.keywords,
-      coverArt: 'blueprint',
+      coverArt: dataset.coverArt ?? 'blueprint',
       directory: 'data',
       ogSuffix: false,
     });
