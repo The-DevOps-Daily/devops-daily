@@ -1,0 +1,4 @@
+notes=200000
+files=200 bytes=102551555
+db_size=67 MB
+uploads_dir=99M

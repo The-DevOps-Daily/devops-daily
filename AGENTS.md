@@ -23,8 +23,8 @@ formatting checks.
 
 Every cover comes from `scripts/generate-content-og.ts`, which writes the light
 1200x630 JPEG card. This applies to posts, guides, exercises, news, advent days,
-quizzes, games and simulators, checklists, comparisons, flashcards, tools and
-challenges. Interview questions have no covers: they are sections on their
+quizzes, games and simulators, checklists, comparisons, flashcards, tools,
+challenges and /data datasets. Interview questions have no covers: they are sections on their
 topic page. Generate one cover with:
 
 ```bash
@@ -32,8 +32,8 @@ npx tsx scripts/generate-content-og.ts --only=<type>/<slug>
 ```
 
 `<type>` is singular: `post`, `guide`, `exercise`, `news`, `advent`, `quiz`,
-`game`, `checklist`, `comparison`, `flashcard`, `tool` or
-`challenge`. Add `--force` to replace an existing cover. Commit the new `.jpg`;
+`game`, `checklist`, `comparison`, `flashcard`, `tool`,
+`challenge` or `data`. Add `--force` to replace an existing cover. Commit the new `.jpg`;
 if it replaced a PNG, also commit the PNG removal and the new `public/_redirects`
 line.
 
@@ -50,3 +50,15 @@ Never hand-make a cover, never write a one-off cover generator, and never add a
 PNG cover. The old dark PNG template was removed in Nov 2026.
 `tests/content-covers.test.ts` fails CI on any PNG cover, and
 `pnpm validate:games` fails on a game without its JPG cover.
+
+## Data pages (/data)
+
+Each page under `/data/<slug>` shows the results of one measured demo repo.
+Its numbers come only from `content/data/<slug>/`, byte-for-byte copies of the
+repo's committed result files that `scripts/sync-dataset-snapshot.ts` writes
+together with their SHA-256 in `source.json`. Never edit those copies by hand.
+A dataset module in `lib/datasets/` turns them into tables, charts and
+CSV/JSON downloads; register it in `lib/datasets/index.ts` only in a PR that
+merges on or after its post's publish day (`tests/datasets.test.ts` fails
+until the post is in `content/posts/`). Publish aggregates only: no hostnames,
+IPs, droplet IDs or our own production numbers.
