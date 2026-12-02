@@ -53,7 +53,11 @@ export function DatasetTableView({ table, csvPath }: { table: DatasetTable; csvP
                   <td
                     key={column.key}
                     className={`px-3 py-1.5 ${
-                      column.numeric ? 'whitespace-nowrap text-right tabular-nums' : 'text-left'
+                      column.numeric
+                        ? 'whitespace-nowrap text-right tabular-nums'
+                        : column.wrap
+                          ? 'min-w-[14rem] text-left'
+                          : 'whitespace-nowrap text-left'
                     }`}
                   >
                     {formatCell(row[column.key])}

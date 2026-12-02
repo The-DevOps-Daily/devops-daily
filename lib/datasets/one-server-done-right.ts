@@ -268,12 +268,12 @@ export const oneServerDoneRight: DatasetDefinition = {
         'Seconds until the service was healthy again. Our units and drop-ins use Restart=on-failure; the "packaged unit" rows ran once with the drop-in removed.',
       columns: [
         { key: 'droplet_size', label: 'Droplet' },
-        { key: 'test', label: 'Test' },
+        { key: 'test', label: 'Test', wrap: true },
         { key: 'runs', label: 'Runs', numeric: true },
         { key: 'min_s', label: 'Min s', numeric: true },
         { key: 'median_s', label: 'Median s', numeric: true },
         { key: 'max_s', label: 'Max s', numeric: true },
-        { key: 'result', label: 'Result' },
+        { key: 'result', label: 'Result', wrap: true },
       ],
       rows: recoveryRows,
     };
@@ -337,7 +337,7 @@ export const oneServerDoneRight: DatasetDefinition = {
       description: 'Single measurements on the 1 GiB droplet, plus the hardening checks on both.',
       columns: [
         { key: 'droplet_size', label: 'Droplet' },
-        { key: 'measurement', label: 'Measurement' },
+        { key: 'measurement', label: 'Measurement', wrap: true },
         { key: 'value', label: 'Value', numeric: true },
         { key: 'unit', label: 'Unit' },
       ],
