@@ -1,6 +1,7 @@
 'use client';
 
 import { useNewsletterSubscribe } from './use-newsletter-subscribe';
+import { Bit } from '@/components/bit';
 import { TurnstileWidget } from './turnstile-widget';
 
 /**
@@ -20,8 +21,11 @@ export function TerminalNewsletterSignup() {
   if (status === 'ok') {
     return (
       <div className="pl-4 pt-1 pb-2">
-        <div className="text-foreground">
-          <span className="text-green-500">✔</span> Subscribed. Check your inbox for a confirmation email.
+        <div className="flex items-center gap-2 text-foreground">
+          <Bit state="wave" size={28} />
+          <span>
+            <span className="text-green-500">✔</span> Subscribed. Check your inbox for a confirmation email.
+          </span>
         </div>
       </div>
     );

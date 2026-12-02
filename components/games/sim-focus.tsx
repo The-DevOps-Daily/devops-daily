@@ -2,7 +2,9 @@
 
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { Focus, Maximize2, Minimize2, X } from 'lucide-react';
+import { Bit } from '@/components/bit';
 import { Button } from '@/components/ui/button';
+import { dispatchSimBit, getSimBitState, subscribeSimBit } from '@/lib/games/bit-mood';
 import {
   applySimFocus,
   focusStorage,
@@ -58,7 +60,42 @@ export function SimFocusButton() {
  * owns focus mode for the page: it applies the saved choice on a client-side
  * navigation, drops it when the page goes, and exits on Escape.
  */
-export function SimFocusBar({ title }: { title: string }) {
+const TICK_MS = 1000;
+
+/** Bit's mood, fed by the sim kit and by the player's input in the shell. */
+function useSimBitMood() {
+  const mood = useSyncExternalStore(
+    subscribeSimBit,
+    () => getSimBitState().mood,
+    () => 'idle' as const
+  );
+  useEffect(() => {
+    const onInput = (event: Event) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-sim-shell]'))
+        dispatchSimBit({ type: 'interact', at: Date.now() });
+    };
+    document.addEventListener('pointerdown', onInput, true);
+    document.addEventListener('keydown', onInput, true);
+    const timer = window.setInterval(
+      () => dispatchSimBit({ type: 'tick', at: Date.now() }),
+      TICK_MS
+    );
+    return () => {
+      document.removeEventListener('pointerdown', onInput, true);
+      document.removeEventListener('keydown', onInput, true);
+      window.clearInterval(timer);
+      dispatchSimBit({ type: 'reset' });
+    };
+  }, []);
+  return mood;
+}
+
+/**
+ * `santa` is the build date's season (lib/bit.ts), passed from the server so
+ * the hat matches the static HTML.
+ */
+export function SimFocusBar({ title, santa = false }: { title: string; santa?: boolean }) {
   // Not on iPhone Safari, which has no full screen for pages.
   const canFullscreen = useSyncExternalStore(
     noChange,
@@ -88,6 +125,8 @@ export function SimFocusBar({ title }: { title: string }) {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const mood = useSimBitMood();
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else document.documentElement.requestFullscreen().catch(() => {});
@@ -100,7 +139,7 @@ export function SimFocusBar({ title }: { title: string }) {
       aria-label="Focus mode"
       className="sticky top-0 z-40 h-11 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-4"
     >
-      <Focus className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <Bit state={mood} accessory={santa && mood === 'idle' ? 'santa' : undefined} size={24} />
       <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
       <p className="hidden shrink-0 text-xs text-muted-foreground md:block">
         <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">Esc</kbd> exits

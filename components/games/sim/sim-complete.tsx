@@ -3,12 +3,14 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CircleCheck, CircleX, RotateCcw, Trophy, type LucideIcon } from 'lucide-react';
+import { Bit } from '@/components/bit';
 import { Button } from '@/components/ui/button';
 import { SimFeedback } from '@/components/games/sim/sim-feedback';
 import { revealTop } from '@/components/games/sim/sim-frame';
 import { useSimGame } from '@/components/games/sim/sim-game';
 import { NewsletterNudge } from '@/components/newsletter/newsletter-nudge';
 import { useEmbed } from '@/lib/games/embed-context';
+import { dispatchSimBit } from '@/lib/games/bit-mood';
 import { signalGameComplete } from '@/lib/games/game-complete';
 import { cn } from '@/lib/utils';
 
@@ -109,6 +111,12 @@ export function SimComplete({
     signalGameComplete();
   }, [done]);
 
+  // Bit in the focus bar shows the result until the player plays again.
+  useEffect(() => {
+    dispatchSimBit({ type: 'complete', at: Date.now(), won: tone !== 'danger' });
+    return () => dispatchSimBit({ type: 'resume', at: Date.now() });
+  }, [tone]);
+
   useEffect(() => {
     if (!autoFocus) return;
     revealTop(rootRef.current, { onlyIfAbove: true, offset: 16 });
@@ -128,16 +136,28 @@ export function SimComplete({
     <section ref={rootRef} aria-labelledby={headingId} className="space-y-3">
       <div className="rounded-lg border bg-card p-4">
         {badge && <div className="mb-2 flex flex-wrap items-center gap-2">{badge}</div>}
-        <h2
-          id={headingId}
-          ref={headingRef}
-          tabIndex={-1}
-          className="flex items-center gap-2 text-lg font-semibold focus:outline-none"
-        >
-          <Icon className={cn('h-5 w-5 shrink-0', TONE_ICON[tone].className)} aria-hidden="true" />
-          {title}
-        </h2>
-        {summary && <p className="mt-1 text-sm text-muted-foreground">{summary}</p>}
+        <div className="flex items-start gap-3">
+          <Bit
+            state={tone === 'danger' ? 'failed' : 'celebrate'}
+            accessory={tone === 'danger' ? undefined : 'partyhat'}
+            size={48}
+          />
+          <div className="min-w-0 flex-1 pt-1">
+            <h2
+              id={headingId}
+              ref={headingRef}
+              tabIndex={-1}
+              className="flex items-center gap-2 text-lg font-semibold focus:outline-none"
+            >
+              <Icon
+                className={cn('h-5 w-5 shrink-0', TONE_ICON[tone].className)}
+                aria-hidden="true"
+              />
+              {title}
+            </h2>
+            {summary && <p className="mt-1 text-sm text-muted-foreground">{summary}</p>}
+          </div>
+        </div>
 
         {stats && stats.length > 0 && (
           <div className={cn('mt-3 grid gap-2', STAT_COLS[stats.length] ?? STAT_COLS[4])}>

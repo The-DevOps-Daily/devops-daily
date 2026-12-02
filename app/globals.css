@@ -232,6 +232,157 @@ html[data-sim-focus] [data-sim-shell-inner] {
   }
 }
 
+/* Bit, the mascot (components/bit.tsx). Timings follow the Pro app's mascot:
+   a slow bob at rest, one hop on a pass, one shake on a fail. Parts are
+   targeted by class; transform-box keeps each part turning on its own centre. */
+@keyframes bit-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes bit-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes bit-led {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes bit-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+  70% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes bit-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px) rotate(-3deg);
+  }
+  75% {
+    transform: translateX(3px) rotate(3deg);
+  }
+}
+@keyframes bit-celebrate {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  25% {
+    transform: translateY(-6px) rotate(-4deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
+@keyframes bit-float {
+  0% {
+    transform: translate(0, 2px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(2px, -3px);
+    opacity: 0;
+  }
+}
+@keyframes bit-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(16deg);
+  }
+  75% {
+    transform: rotate(-12deg);
+  }
+}
+@keyframes bit-flip {
+  0%,
+  40% {
+    transform: rotate(0);
+  }
+  60%,
+  100% {
+    transform: rotate(180deg);
+  }
+}
+.bit-anim .bit-eyes,
+.bit-anim .bit-spark,
+.bit-anim .bit-hourglass {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.bit-anim.bit-idle,
+.bit-anim.bit-lost,
+.bit-anim.bit-wave,
+.bit-anim.bit-typing {
+  animation: bit-bob 2.6s ease-in-out infinite;
+}
+.bit-anim .bit-eyes {
+  animation: bit-blink 4s infinite;
+}
+.bit-anim.bit-running .bit-led {
+  animation: bit-led 0.8s steps(1) infinite;
+}
+.bit-anim.bit-passed {
+  animation: bit-hop 0.6s ease-out 1;
+}
+.bit-anim.bit-failed {
+  animation: bit-shake 0.5s ease-in-out 1;
+}
+.bit-anim.bit-celebrate {
+  animation: bit-celebrate 1s ease-in-out 3;
+}
+.bit-anim .bit-z {
+  animation: bit-float 2.4s ease-in-out infinite;
+}
+.bit-anim .bit-arm {
+  transform-origin: 39px 28px;
+  animation: bit-wave 1.2s ease-in-out 3;
+}
+.bit-anim .bit-keys rect:nth-child(odd) {
+  animation: bit-led 0.4s steps(1) infinite;
+}
+.bit-anim .bit-keys rect:nth-child(even) {
+  animation: bit-led 0.4s steps(1) 0.2s infinite;
+}
+.bit-anim .bit-spark {
+  animation: bit-blink 1s ease-in-out infinite;
+}
+.bit-anim .bit-hourglass {
+  animation: bit-flip 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bit-anim,
+  .bit-anim * {
+    animation: none !important;
+  }
+}
+
 /* Site logo (components/ui/logo.tsx): on hover or keyboard focus the ">" steps
    right and the "_" cursor blinks twice, then rests. The translate is in SVG
    user units, about 1.5px at header size. */

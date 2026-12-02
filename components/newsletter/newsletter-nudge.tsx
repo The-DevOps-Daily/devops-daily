@@ -9,6 +9,7 @@ import {
   type SignupLocation,
 } from './use-newsletter-subscribe';
 import { TurnstileWidget } from './turnstile-widget';
+import { Bit } from '@/components/bit';
 
 const DISMISSED_KEY = 'dd-newsletter-nudge-dismissed';
 const QUIET_DAYS = 30;
@@ -82,7 +83,8 @@ export function NewsletterNudge({
         <p className="text-base font-semibold">{title}</p>
       </div>
       {status === 'ok' ? (
-        <p className="mt-1 text-sm text-muted-foreground" role="status">
+        <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground" role="status">
+          <Bit state="wave" size={32} />
           Almost done. Check your inbox and click the link to confirm.
         </p>
       ) : (
