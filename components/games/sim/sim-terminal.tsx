@@ -1,7 +1,16 @@
 'use client';
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { SIM_FOCUS_ATTR } from '@/lib/games/sim-focus';
 import { cn } from '@/lib/utils';
+import { revealTop } from './sim-frame';
 
 /**
  * The one terminal look (style guide section 4, "style C"): a dark window in
@@ -40,6 +49,7 @@ export function SimTerminalWindow({
   className,
   bodyClassName,
   onMouseUp,
+  onPointerUp,
 }: {
   /** Left of the title bar, in mono: "~/repo", "$ terraform plan", "shop". */
   label: ReactNode;
@@ -49,10 +59,12 @@ export function SimTerminalWindow({
   className?: string;
   bodyClassName?: string;
   onMouseUp?: () => void;
+  onPointerUp?: (event: PointerEvent<HTMLDivElement>) => void;
 }) {
   return (
     <div
       onMouseUp={onMouseUp}
+      onPointerUp={onPointerUp}
       className={cn(
         'overflow-hidden rounded-lg border border-terminal-border bg-terminal text-terminal-foreground',
         className
@@ -103,11 +115,27 @@ export interface SimTerminalProps {
   heightClassName?: string;
   /**
    * The prompt follows the output, like a real shell, and scrolls with it
-   * (with no placeholder); otherwise it is fixed under the output. A click anywhere in the window
-   * focuses it, and on lg, once the terminal is in view, the wheel over it
-   * never scrolls the page.
+   * (with no placeholder); otherwise it is fixed under the output. A click
+   * anywhere in the window focuses it.
    */
   inline?: boolean;
+}
+
+/**
+ * A mouse click in a terminal that is partly off screen brings its
+ * simulator into view on lg, so typing never needs the page and the log to
+ * scroll at once. Not on touch, where the keyboard moves the page, not in
+ * focus mode, where the simulator is the page, and not after a text selection.
+ */
+export function revealOnClick(event: PointerEvent<HTMLElement>): void {
+  if (event.pointerType !== 'mouse' || window.getSelection()?.toString()) return;
+  if (!window.matchMedia?.('(min-width: 1024px)').matches) return;
+  if (document.documentElement.hasAttribute(SIM_FOCUS_ATTR)) return;
+  const el = event.currentTarget;
+  const { top, bottom } = el.getBoundingClientRect();
+  if (top >= 0 && bottom <= window.innerHeight) return;
+  // 12px of room above the game, as --sim-fill-h allows for.
+  revealTop(el.closest<HTMLElement>('[data-sim-frame]') ?? el, { offset: 12, smooth: true });
 }
 
 /** The line a screen reader hears after a command: its result, not the whole log. */
@@ -172,24 +200,6 @@ export function SimTerminal({
     if (inline && box) box.scrollTop = box.scrollHeight;
   }, [value, inline]);
 
-  useEffect(() => {
-    const box = scroller.current;
-    if (!inline || !box) return;
-    // On lg the wheel at the end of the log never moves the page while the
-    // whole terminal is in view. Until then it does, so a wheel over the
-    // terminal still brings the lab into view on a game page.
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || !window.matchMedia?.('(min-width: 1024px)').matches) return;
-      const atTop = box.scrollTop <= 0;
-      const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
-      if (!((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atEnd))) return;
-      const { top, bottom } = box.getBoundingClientRect();
-      if (top >= 0 && bottom <= window.innerHeight + 1) event.preventDefault();
-    };
-    box.addEventListener('wheel', onWheel, { passive: false });
-    return () => box.removeEventListener('wheel', onWheel);
-  }, [inline]);
-
   const focusOnClick = () => {
     // A click puts the cursor back in the prompt, unless text was selected.
     if (!window.getSelection()?.toString()) ownInput.current?.focus({ preventScroll: true });
@@ -213,10 +223,9 @@ export function SimTerminal({
       aria-label="Terminal output"
       // The visible log is not read out line by line; the live region below reads the result.
       aria-live="off"
+      data-sim-scroll={inline ? undefined : ''}
       className={
-        inline
-          ? undefined
-          : 'min-h-0 flex-1 overflow-auto overscroll-contain px-3 py-2 [scrollbar-width:thin]'
+        inline ? undefined : 'min-h-0 flex-1 overflow-auto px-3 py-2 [scrollbar-width:thin]'
       }
       onMouseUp={inline ? undefined : focusOnClick}
     >
@@ -274,6 +283,8 @@ export function SimTerminal({
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
+        // Phone keyboards label Enter "Go": it runs the command.
+        enterKeyHint="go"
         disabled={disabled}
         // An inline prompt has no placeholder: next to the prompt it reads as a typed command.
         placeholder={inline ? undefined : placeholder}
@@ -299,12 +310,13 @@ export function SimTerminal({
       )}
       bodyClassName={cn('flex min-h-0 flex-col', heightClassName)}
       onMouseUp={inline ? focusOnClick : undefined}
+      onPointerUp={revealOnClick}
     >
       {inline ? (
         <div
           ref={scroller}
-          // Touch scrolling stays in the log; on lg the wheel handler above decides.
-          className="min-h-0 flex-1 cursor-text overflow-auto overscroll-contain px-3 py-2 [scrollbar-width:thin] lg:overscroll-auto"
+          data-sim-scroll=""
+          className="min-h-0 flex-1 cursor-text overflow-auto px-3 py-2 [scrollbar-width:thin]"
         >
           {log}
           {form}

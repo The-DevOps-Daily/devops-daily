@@ -210,6 +210,12 @@ html[data-sim-focus] [data-sim-shell] {
 html[data-sim-focus] [data-sim-shell-inner] {
   max-width: none;
 }
+/* A scroll area in a simulator (data-sim-scroll) hands the wheel back to the
+   page at its ends, so scrolling down a game page never gets stuck on it. In
+   focus mode the simulator is the page, so its scroll areas keep the scroll. */
+html[data-sim-focus] [data-sim-shell] [data-sim-scroll] {
+  overscroll-behavior: contain;
+}
 
 /* Terminal CRT-style cursor blink — sharp on/off, not a soft pulse */
 @keyframes cursor-blink {

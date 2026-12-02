@@ -98,7 +98,7 @@ describe('SimTerminal with an inline prompt', () => {
     expect(log.contains(input())).toBe(false);
     const box = log.parentElement!;
     expect(box.className).toContain('overflow-auto');
-    expect(box.className).toContain('overscroll-contain');
+    expect(box.hasAttribute('data-sim-scroll')).toBe(true);
     expect(box.lastElementChild?.contains(input())).toBe(true);
     expect(log.textContent).toContain('user@host:~$ cd docs');
     expect(log.textContent).toContain('user@host:~/docs$ ls');
@@ -117,26 +117,47 @@ describe('SimTerminal with an inline prompt', () => {
     expect(document.activeElement).toBe(input());
   });
 
-  it('on lg, keeps the wheel off the page once the terminal is in view', async () => {
+  it('never keeps the wheel from the page', async () => {
+    // The page scrolls on past the log at its ends (focus mode contains it in CSS).
     lg = true;
     await render(createElement(Terminal, { lines }));
     const box = container.querySelector('[role="log"]')!.parentElement!;
     // jsdom has no layout: the box is at its top and its end at once, and in view.
     const down = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
     box.dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(true);
-    // Below the fold, the wheel scrolls the page to it.
+    expect(down.defaultPrevented).toBe(false);
+    expect(box.className).not.toContain('overscroll');
+  });
+
+  it('brings the simulator into view on a mouse click, on lg only', async () => {
+    await render(createElement(SimFrame, null, createElement(Terminal, { lines })));
+    const frame = container.querySelector<HTMLElement>('[data-sim-frame]')!;
+    const win = container.querySelector<HTMLElement>('.bg-terminal')!;
+    const scrollBy = vi.fn();
+    window.scrollBy = scrollBy as typeof window.scrollBy;
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({ top: 400 } as DOMRect);
     const rect = vi
-      .spyOn(box, 'getBoundingClientRect')
-      .mockReturnValue({ top: 300, bottom: 1000 } as DOMRect);
-    const below = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
-    box.dispatchEvent(below);
-    expect(below.defaultPrevented).toBe(false);
-    rect.mockRestore();
-    lg = false;
-    const phone = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
-    box.dispatchEvent(phone);
-    expect(phone.defaultPrevented).toBe(false);
+      .spyOn(win, 'getBoundingClientRect')
+      .mockReturnValue({ top: 450, bottom: window.innerHeight + 300 } as DOMRect);
+    const up = (pointerType: string) => {
+      const event = new MouseEvent('pointerup', { bubbles: true });
+      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      act(() => {
+        win.dispatchEvent(event);
+      });
+    };
+    up('mouse');
+    expect(scrollBy).not.toHaveBeenCalled();
+    lg = true;
+    up('touch');
+    expect(scrollBy).not.toHaveBeenCalled();
+    up('mouse');
+    expect(scrollBy).toHaveBeenCalledWith({ top: 388, behavior: 'smooth' });
+    // Already in view: the page stays.
+    scrollBy.mockClear();
+    rect.mockReturnValue({ top: 20, bottom: 700 } as DOMRect);
+    up('mouse');
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 
   it('keeps the fixed prompt when inline is off', async () => {

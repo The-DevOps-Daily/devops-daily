@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -189,5 +191,27 @@ describe('focus button and bar', () => {
     const event = escape();
     expect(event.defaultPrevented).toBe(false);
     expect(focusOn()).toBe(false);
+  });
+});
+
+describe('scroll areas', () => {
+  it('contain the scroll only in focus mode', () => {
+    const css = readFileSync('app/globals.css', 'utf8');
+    expect(css).toMatch(
+      /html\[data-sim-focus\] \[data-sim-shell\] \[data-sim-scroll\] \{\s*overscroll-behavior: contain;/
+    );
+  });
+
+  it('never hold the wheel or touch on a game page', () => {
+    const files = readdirSync('components/games', { recursive: true, encoding: 'utf8' }).filter(
+      (f) => f.endsWith('.tsx') || f.endsWith('.ts')
+    );
+    expect(files.length).toBeGreaterThan(40);
+    const traps = files.filter((f) =>
+      /overscroll-(contain|none)|addEventListener\(\s*['"](wheel|touchmove)['"]|onWheel|onTouchMove/.test(
+        readFileSync(join('components/games', f), 'utf8')
+      )
+    );
+    expect(traps).toEqual([]);
   });
 });
