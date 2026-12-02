@@ -138,7 +138,7 @@ test('a game page opens as a landing page and Start opens the game', async ({ pa
   await start.click();
   await expect(page).toHaveURL(/#play$/);
   await expect(page.locator('[data-sim-play]')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+  await expect(page.locator('#sim-title')).toBeHidden();
   await page.getByRole('button', { name: 'Exit', exact: true }).click();
   await expect(page).not.toHaveURL(/#play$/);
   await expect(start).toBeFocused();
