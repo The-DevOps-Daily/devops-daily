@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Bit } from '@/components/bit';
+import { pickLostPose, type BitState } from '@/lib/bit';
 import { cutOffPrefix, matchCutOffPath } from '@/lib/cut-off-links';
 import {
   complete,
@@ -25,6 +26,21 @@ import type { SearchItem } from '@/lib/search-types';
 import { cn } from '@/lib/utils';
 
 const noSubscription = () => () => {};
+
+/**
+ * The static HTML shows Bit unplugged; after hydration each visit picks one
+ * of the three lost poses. Same 96 px box, so nothing moves. With reduced
+ * motion Bit keeps the first pose.
+ */
+const SERVER_POSE: BitState = 'unplugged';
+let visitPose: BitState | null = null;
+function clientPose(): BitState {
+  if (!visitPose) {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    visitPose = reduce ? SERVER_POSE : pickLostPose(Math.random());
+  }
+  return visitPose;
+}
 
 const QUICK_LINKS = [
   { label: 'Posts', href: '/posts', note: 'articles' },
@@ -89,6 +105,7 @@ export function NotFoundClient({ santa = false }: { santa?: boolean }) {
     () => window.location.pathname || '/',
     () => '/'
   );
+  const pose = useSyncExternalStore(noSubscription, clientPose, () => SERVER_POSE);
   const [loaded, setLoaded] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState('');
@@ -257,8 +274,8 @@ export function NotFoundClient({ santa = false }: { santa?: boolean }) {
       <div className="w-full max-w-3xl">
         <div className="mb-5 flex items-center gap-4">
           <Bit
-            state="lost"
-            accessory={santa ? ['santa', 'magnifier'] : 'magnifier'}
+            state={pose}
+            accessory={santa ? 'santa' : undefined}
             size={96}
             className="shrink-0"
           />

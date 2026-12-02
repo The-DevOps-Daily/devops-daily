@@ -162,14 +162,22 @@ function face(state: BitState, g: Geometry, extras: boolean): ReactNode {
     case 'lost':
       return (
         <>
-          <Eyes g={g} look={[-1, -0.4]} sizes={[g.eye, g.eye + 0.8]} />
+          <Eyes g={g} look={[0.2, 1.2]} />
           <circle cx={24} cy={31.5} r={1.6} {...s(GREEN, 1.6)} />
-          {extras && (
-            <g className="bit-q">
-              <path d="M40 3.5a2.6 2.6 0 1 1 3.4 2.5c-.8.3-.9.8-.9 1.6" {...line(AMBER, 1.8)} />
-              <circle cx={42.5} cy={10.4} r={1} fill={AMBER} />
-            </g>
-          )}
+        </>
+      );
+    case 'unplugged':
+      return (
+        <>
+          <Eyes g={g} look={[1.2, 1.2]} />
+          <circle cx={24} cy={31.5} r={1.6} {...s(GREEN, 1.6)} />
+        </>
+      );
+    case 'scratch':
+      return (
+        <>
+          <Eyes g={g} look={[-1.1, -1.2]} />
+          <path d="M20.5 31.5q1.75-1.6 3.5 0t3.5 0" {...s(GREEN, 1.8)} />
         </>
       );
     case 'busy':
@@ -314,6 +322,88 @@ function accessory(name: BitAccessory, g: Geometry): ReactNode {
   }
 }
 
+function Question({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
+  return (
+    <g className="bit-q" transform={`translate(${x} ${y}) scale(${size})`}>
+      <path d="M0 2.6a2.6 2.6 0 1 1 3.4 2.5c-.8.3-.9.8-.9 1.6" {...line(AMBER, 1.8)} />
+      <circle cx={2.5} cy={9.4} r={1.05} fill={AMBER} />
+    </g>
+  );
+}
+
+/** Lost: an unfolded map held in both hands, a dashed route and a red X. */
+const MAP = (
+  <>
+    <path
+      d="M8 33l10.5-2 10.5 2 10.5-2v12l-10.5 2-10.5-2-10.5 2z"
+      fill={WHITE}
+      stroke="#d4d4d8"
+      strokeWidth={0.8}
+    />
+    <path d="M18.5 31v12M29 33v12" stroke="#d4d4d8" strokeWidth={0.8} />
+    <path
+      d="M11 40q4-5 9-2t8-2 6-1"
+      stroke={AMBER}
+      strokeWidth={1.3}
+      strokeDasharray="1.6 1.4"
+      strokeLinecap="round"
+      fill="none"
+    />
+    <path d="M33.5 34.5l2.4 2.4M35.9 34.5l-2.4 2.4" {...line(RED, 1.4)} />
+    <circle cx={8.5} cy={37.5} r={2.6} fill={INK} stroke={AMBER} strokeWidth={1.5} />
+    <circle cx={39.5} cy={37} r={2.6} fill={INK} stroke={AMBER} strokeWidth={1.5} />
+  </>
+);
+
+/** Unplugged: a small 404 sign and a plug pulled out of its socket. */
+const SIGN = (
+  <>
+    <path d="M41 15v13" stroke="#71717a" strokeWidth={1.3} />
+    <rect x={34.2} y={8} width={13.6} height={7.6} rx={1.4} fill={AMBER} />
+    <text
+      x={41}
+      y={14}
+      textAnchor="middle"
+      fontFamily="ui-monospace,Menlo,monospace"
+      fontWeight={700}
+      fontSize={5.6}
+      fill={INK}
+    >
+      404
+    </text>
+  </>
+);
+const CABLE = (
+  <>
+    <path d="M20 37q1 8.5 9 8t5-6.5" {...line('#71717a', 2.4)} />
+    <rect
+      x={31.6}
+      y={32.4}
+      width={5.6}
+      height={6.4}
+      rx={1.2}
+      fill={GREY}
+      transform="rotate(25 34.4 35.6)"
+    />
+    <path d="M35.2 31.3l1.2-2.4M37.9 32.5l1.2-2.4" {...line(GREY, 1.3)} />
+    <rect
+      x={40.6}
+      y={37}
+      width={6.8}
+      height={9}
+      rx={1.4}
+      fill={INK}
+      stroke={GREY}
+      strokeWidth={1.1}
+    />
+    <path d="M42.9 40.2v2.6M45.1 40.2v2.6" {...line(GREY, 1.1)} />
+    <path d="M38.6 33.8l1.6-1.4M39.2 36.4h2" {...line('#fbbf24', 1.1)} />
+  </>
+);
+
+/** Scratch: one stub arm bent up to the head. */
+const SCRATCH_ARM = 'M38.5 30L46 20.5L41.5 10';
+
 export interface BitProps {
   state?: BitState;
   accessory?: BitAccessory | BitAccessory[];
@@ -337,26 +427,11 @@ export function Bit({
 }: BitProps) {
   const g = size <= BIT_COMPACT_MAX ? COMPACT : REGULAR;
   const extras = extra === undefined ? [] : Array.isArray(extra) ? extra : [extra];
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 48 48"
-      width={size}
-      height={size}
-      overflow="visible"
-      data-bit={state}
-      className={cn('bit shrink-0', animate && 'bit-anim', `bit-${state}`, className)}
-      {...(label
-        ? { role: 'img', 'aria-label': label }
-        : { 'aria-hidden': true, focusable: false })}
-    >
-      {state === 'wave' && (
-        <g className="bit-arm">
-          <path d="M39 28l4.5-13" stroke={AMBER} strokeWidth={7} strokeLinecap="round" />
-          <path d="M39 28l4.5-13" stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
-          <circle cx={43.6} cy={13} r={3.4} fill={INK} stroke={AMBER} strokeWidth={1.8} />
-        </g>
-      )}
+  const detail = !g.compact;
+  // A tall hat takes the top corners, where the extras sit.
+  const hat = extras.some((a) => a === 'santa' || a === 'gradcap');
+  const core = (
+    <>
       <rect
         x={7}
         y={10}
@@ -368,7 +443,7 @@ export function Bit({
         strokeWidth={g.outline}
       />
       <circle className="bit-led" cx={12.5} cy={15} r={g.led} fill={LED[state] ?? AMBER} />
-      {face(state, g, !g.compact && !extras.some((a) => a === 'santa' || a === 'gradcap'))}
+      {face(state, g, detail && !hat)}
       {state === 'typing' && (
         <>
           <rect
@@ -391,6 +466,66 @@ export function Bit({
       {extras.map((name) => (
         <g key={name}>{accessory(name, g)}</g>
       ))}
+    </>
+  );
+  let pose: ReactNode;
+  if (state === 'lost') {
+    pose = (
+      <>
+        <g transform="rotate(-8 24 25) translate(0 -2)">{core}</g>
+        {MAP}
+        {detail && !hat && <Question x={39.5} y={1} />}
+      </>
+    );
+  } else if (state === 'unplugged') {
+    pose = (
+      <>
+        {SIGN}
+        <g transform="translate(-1 5) scale(.78)">{core}</g>
+        {CABLE}
+      </>
+    );
+  } else if (state === 'scratch') {
+    pose = (
+      <>
+        {detail && <Question x={2.5} y={1.5} />}
+        <g transform="rotate(-6 24 25)">
+          <path d={SCRATCH_ARM} {...line(AMBER, 6.4)} />
+          <path d={SCRATCH_ARM} {...line(INK, 3)} />
+          {core}
+          <circle cx={41} cy={9.5} r={3} fill={INK} stroke={AMBER} strokeWidth={1.7} />
+        </g>
+        {detail && <path d="M42.8 4.6l1.6-1.5M44.4 8h2.1M41.2 2.4l.4-1.9" {...line(AMBER, 1.1)} />}
+      </>
+    );
+  } else {
+    pose = (
+      <>
+        {state === 'wave' && (
+          <g className="bit-arm">
+            <path d="M39 28l4.5-13" stroke={AMBER} strokeWidth={7} strokeLinecap="round" />
+            <path d="M39 28l4.5-13" stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
+            <circle cx={43.6} cy={13} r={3.4} fill={INK} stroke={AMBER} strokeWidth={1.8} />
+          </g>
+        )}
+        {core}
+      </>
+    );
+  }
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 48 48"
+      width={size}
+      height={size}
+      overflow="visible"
+      data-bit={state}
+      className={cn('bit shrink-0', animate && 'bit-anim', `bit-${state}`, className)}
+      {...(label
+        ? { role: 'img', 'aria-label': label }
+        : { 'aria-hidden': true, focusable: false })}
+    >
+      {pose}
     </svg>
   );
 }

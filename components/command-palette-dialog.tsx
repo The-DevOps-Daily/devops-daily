@@ -303,7 +303,7 @@ export function CommandPaletteDialog({
         ) : filteredResults.length === 0 ? (
           <CommandEmpty>
             <div className="py-6 text-center">
-              <Bit state="lost" accessory="magnifier" size={48} className="mx-auto mb-3" />
+              <Bit state="lost" size={48} className="mx-auto mb-3" />
               <p className="text-sm font-medium">No results found</p>
               <p className="text-xs text-muted-foreground mt-1">
                 Try different keywords or browse categories

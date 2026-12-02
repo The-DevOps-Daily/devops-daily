@@ -338,6 +338,8 @@ html[data-sim-focus] [data-sim-shell-inner] {
 }
 .bit-anim.bit-idle,
 .bit-anim.bit-lost,
+.bit-anim.bit-unplugged,
+.bit-anim.bit-scratch,
 .bit-anim.bit-wave,
 .bit-anim.bit-typing {
   animation: bit-bob 2.6s ease-in-out infinite;

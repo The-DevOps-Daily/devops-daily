@@ -2,7 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Bit } from '@/components/bit';
-import { BIT_ACCESSORIES, BIT_STATES, isSantaSeason } from '@/lib/bit';
+import {
+  BIT_ACCESSORIES,
+  BIT_LOST_POSES,
+  BIT_STATES,
+  isSantaSeason,
+  pickLostPose,
+} from '@/lib/bit';
 import {
   ASLEEP_MS,
   FLASH_MS,
@@ -43,6 +49,26 @@ describe('Bit', () => {
       'bit-z'
     );
     expect(renderToStaticMarkup(createElement(Bit, { animate: false }))).not.toContain('bit-anim');
+  });
+
+  it('picks one of the three 404 poses, and the Santa hat keeps the map clear', () => {
+    expect(pickLostPose(0)).toBe('lost');
+    expect(pickLostPose(0.5)).toBe('unplugged');
+    expect(pickLostPose(0.999)).toBe('scratch');
+    expect(pickLostPose(1)).toBe('scratch');
+    for (const pose of BIT_LOST_POSES) {
+      const svg = renderToStaticMarkup(
+        createElement(Bit, { state: pose, size: 96, accessory: 'santa' })
+      );
+      expect(svg).toContain('#ef4444');
+    }
+    expect(renderToStaticMarkup(createElement(Bit, { state: 'lost', size: 96 }))).toContain(
+      'bit-q'
+    );
+    expect(
+      renderToStaticMarkup(createElement(Bit, { state: 'lost', size: 96, accessory: 'santa' }))
+    ).not.toContain('bit-q');
+    expect(renderToStaticMarkup(createElement(Bit, { state: 'unplugged' }))).toContain('404');
   });
 
   it('wears the Santa hat from 1 to 26 December', () => {

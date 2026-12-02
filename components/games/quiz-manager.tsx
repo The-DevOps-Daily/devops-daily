@@ -309,7 +309,7 @@ export function QuizManager({ quizzes, className }: QuizManagerProps) {
       {filteredAndSortedQuizzes.length === 0 && (
         <Card className="border-2 border-dashed bg-linear-to-br from-muted/50 to-muted/30 border-muted-foreground/20">
           <CardContent className="p-8 text-center">
-            <Bit state="lost" accessory="magnifier" size={48} className="mx-auto mb-3" />
+            <Bit state="lost" size={48} className="mx-auto mb-3" />
             <h3 className="mb-2 text-lg font-semibold">No Quizzes Found</h3>
             <p className="mb-4 text-sm text-muted-foreground">
               Try adjusting your filters to find more quizzes.

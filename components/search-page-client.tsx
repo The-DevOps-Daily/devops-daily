@@ -614,7 +614,7 @@ export function SearchPageClient() {
 
               {resultsQuery && results.length === 0 && (
                 <div className="rounded-lg border border-dashed bg-card px-6 py-12 text-center">
-                  <Bit state="lost" accessory="magnifier" size={56} className="mx-auto mb-3" />
+                  <Bit state="lost" size={56} className="mx-auto mb-3" />
                   <h2 className="text-lg font-semibold mb-2">No results found</h2>
                   <p className="text-muted-foreground mb-4">
                     No matches for &quot;{resultsQuery}&quot;

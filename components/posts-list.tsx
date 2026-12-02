@@ -63,7 +63,7 @@ export function PostsList({ posts, className, sponsorSlot, sponsorAfter = 6 }: P
 
       {filteredPosts.length === 0 ? (
         <div className="text-center py-10">
-          <Bit state="lost" accessory="magnifier" size={48} className="mx-auto mb-3" />
+          <Bit state="lost" size={48} className="mx-auto mb-3" />
           <p className="text-muted-foreground">No posts found matching "{searchQuery}"</p>
           <button onClick={() => setSearchQuery('')} className="mt-2 text-primary hover:underline">
             Clear search
