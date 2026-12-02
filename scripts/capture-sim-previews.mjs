@@ -37,7 +37,7 @@ for (const slug of slugs) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 852 } });
     await context.addInitScript((t) => {
       localStorage.setItem('theme', t);
-      localStorage.setItem('cookie-consent', 'declined');
+      localStorage.setItem('cookie-consent', 'rejected');
     }, theme);
     const page = await context.newPage();
     try {
@@ -58,7 +58,8 @@ for (const slug of slugs) {
       const area = page.locator('[data-sim-play]');
       const box = await area.boundingBox();
       const shot = await page.screenshot({
-        clip: { x: 0, y: box.y, width: 1280, height: Math.min(852 - box.y, box.height) },
+        // The whole window under the bar, even when the game is shorter.
+        clip: { x: 0, y: box.y, width: 1280, height: Math.min(800, 852 - box.y) },
       });
       await sharp(shot)
         .resize(1280, 800, { fit: 'cover', position: 'top' })
