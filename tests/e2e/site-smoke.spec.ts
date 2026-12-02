@@ -106,21 +106,16 @@ test('representative article and simulator routes render', async ({ page }) => {
 test('a terminal lab fills a tall window down to a small gap', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the lab fills the window on lg screens only');
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/games/kubernetes-terminal-simulator');
+  // #play opens the game full screen, under the focus bar.
+  await page.goto('/games/kubernetes-terminal-simulator#play');
 
-  // Scroll the game to the top of the window, as a player does, then measure
-  // the room left under the terminal. The prompt follows the output inside it.
+  // The room left under the terminal. The prompt follows the output inside it.
   const gapUnderInput = () =>
     page.evaluate(() => {
-      const frame = document.querySelector('[data-sim-frame]');
       const terminal = document
         .querySelector('input[aria-label="Terminal command"]')
         ?.closest('.bg-terminal');
-      if (!frame || !terminal) return Number.NaN;
-      // Instant: the site scrolls smoothly, and the measure must follow the scroll.
-      const top = frame.getBoundingClientRect().top + window.scrollY - 12;
-      window.scrollTo({ top, behavior: 'instant' });
-      if (Math.abs(frame.getBoundingClientRect().top - 12) > 2) return Number.NaN;
+      if (!terminal || window.scrollY !== 0) return Number.NaN;
       return Math.round(window.innerHeight - terminal.getBoundingClientRect().bottom);
     });
   // Polled until hydration: before it, the bar height is a default and the gap can be off.
@@ -133,6 +128,20 @@ test('a terminal lab fills a tall window down to a small gap', async ({ page, is
       { timeout: 15_000 }
     )
     .toBe('in range');
+});
+
+test('a game page opens as a landing page and Start opens the game', async ({ page }) => {
+  await page.goto('/games/linux-terminal');
+  const start = page.getByRole('button', { name: 'Start simulator' });
+  await expect(start).toBeVisible();
+  await expect(page.locator('[data-sim-play]')).toBeHidden();
+  await start.click();
+  await expect(page).toHaveURL(/#play$/);
+  await expect(page.locator('[data-sim-play]')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+  await page.getByRole('button', { name: 'Exit', exact: true }).click();
+  await expect(page).not.toHaveURL(/#play$/);
+  await expect(start).toBeFocused();
 });
 
 // axe-core rules for WCAG 2.0, 2.1 and 2.2 at levels A and AA.

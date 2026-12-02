@@ -178,7 +178,8 @@ export async function SimulatorShell({
                   {explainer?.level ? `${explainer.level} · ` : ''}Opens full screen
                   <span className="hidden sm:inline">
                     {' '}
-                    · <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">
+                    ·{' '}
+                    <kbd className="rounded border bg-muted px-1 font-mono text-[11px] text-foreground">
                       Esc
                     </kbd>{' '}
                     comes back here
