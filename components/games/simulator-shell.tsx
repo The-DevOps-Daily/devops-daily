@@ -13,6 +13,7 @@ import { getGameById, getActiveGames } from '@/lib/games';
 import { pickRelatedGames, simGameInfo } from '@/lib/games/sim-game-info';
 import { SimGameProvider } from '@/components/games/sim/sim-game';
 import { SimFocusBar, SimFocusButton } from '@/components/games/sim-focus';
+import { isSantaSeason } from '@/lib/bit';
 import { cn } from '@/lib/utils';
 
 interface SimulatorShellProps {
@@ -115,7 +116,7 @@ export async function SimulatorShell({
       )}
       {explainer && <FAQSchema questions={explainer.faq} />}
 
-      <SimFocusBar title={title} />
+      <SimFocusBar title={title} santa={isSantaSeason(new Date())} />
 
       <div data-sim-shell="" className={cn('container px-4 pt-4 pb-8 mx-auto', className)}>
         {/* Breadcrumb + actions */}

@@ -2,6 +2,7 @@
 
 import { type ReactNode } from 'react';
 import { Mail, ArrowRight } from 'lucide-react';
+import { Bit } from '@/components/bit';
 import { useNewsletterSubscribe } from '../newsletter/use-newsletter-subscribe';
 import { TurnstileWidget } from '../newsletter/turnstile-widget';
 
@@ -45,11 +46,14 @@ export function NewsletterForm({ bare, headline, description, source }: Props = 
       )}
 
       {status === 'ok' ? (
-        <div className="rounded-md border border-primary/30 bg-primary/[0.06] px-4 py-3 text-sm text-foreground">
-          <p className="font-semibold mb-1">Thanks for subscribing!</p>
-          <p className="text-muted-foreground text-xs">
-            Check your inbox for a confirmation email. Click the link inside to finish signing up.
-          </p>
+        <div className="flex items-start gap-3 rounded-md border border-primary/30 bg-primary/[0.06] px-4 py-3 text-sm text-foreground">
+          <Bit state="wave" size={40} />
+          <div>
+            <p className="font-semibold mb-1">Thanks for subscribing!</p>
+            <p className="text-muted-foreground text-xs">
+              Check your inbox for a confirmation email. Click the link inside to finish signing up.
+            </p>
+          </div>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-3">

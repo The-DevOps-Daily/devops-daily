@@ -6,17 +6,9 @@ import { HeroQuizQuestion } from '@/components/hero-asides/hero-quiz-question';
 import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { Button } from '@/components/ui/button';
-import {
-  Trophy,
-  Target,
-  Sparkles,
-  BookOpen,
-  ArrowRight,
-  Activity,
-  Zap,
-  GitFork,
-} from 'lucide-react';
+import { Trophy, Target, Sparkles, ArrowRight, Activity, Zap, GitFork } from 'lucide-react';
 import Link from 'next/link';
+import { Bit } from '@/components/bit';
 
 export const metadata: Metadata = {
   title: 'DevOps Quizzes & Tests',
@@ -104,7 +96,7 @@ export default async function QuizzesPage() {
       ) : (
         <section className="py-16 container mx-auto px-4">
           <div className="text-center">
-            <BookOpen className="h-16 w-16 mx-auto mb-6 text-muted-foreground" />
+            <Bit state="asleep" size={64} className="mx-auto mb-6" />
             <h2 className="text-2xl font-bold mb-4">No Quizzes Available</h2>
             <p className="text-muted-foreground mb-8">
               We're working on adding more quizzes. Check back soon!

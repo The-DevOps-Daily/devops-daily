@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GameCard, type CardGame } from '@/components/game-card';
 import { cn } from '@/lib/utils';
+import { Bit } from '@/components/bit';
 
 export interface HubGroup {
   id: string;
@@ -134,6 +135,7 @@ export function SimulatorsHub({ groups }: { groups: HubGroup[] }) {
         </div>
       ) : (
         <div className="text-center py-12">
+          <Bit state="lost" size={48} className="mx-auto mb-3" />
           <p className="text-muted-foreground mb-4">No simulators match your search.</p>
           <Button variant="outline" onClick={clear}>
             <RotateCcw className="h-4 w-4 mr-2" />
