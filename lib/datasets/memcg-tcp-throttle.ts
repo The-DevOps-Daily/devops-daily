@@ -186,7 +186,7 @@ export const memcgTcpThrottle: DatasetDefinition = {
       columns: [
         { key: 'environment', label: 'Environment' },
         { key: 'config', label: 'Config' },
-        { key: 'workload', label: 'Workload next to the flow' },
+        { key: 'workload', label: 'Workload next to the flow', wrap: true },
         { key: 'direction', label: 'Direction' },
         { key: 'runs', label: 'Runs', numeric: true },
         { key: 'before_mbps', label: 'Before MB/s', numeric: true },
