@@ -25,7 +25,7 @@ tags:
 
 Most "deploy your app to a VPS" guides stop when the page loads over HTTPS. That is the easy part. The hard part is the night the kernel update reboots the box, the morning the app crashes, and the day you need last night's backup. So we built the whole setup on the cheapest useful DigitalOcean droplet, and then tried to break it.
 
-The short version: five reboots on each droplet came back by themselves in about half a minute, `kill -9` on any service healed in 2 to 8 seconds, a big job that the OOM killer stopped without swap finished with it, and a brand-new droplet was restored from the backup and verified in about six minutes. Two of the failures came from packaged defaults, not from our code: **neither Postgres nor Caddy restarts by itself after a crash** on Ubuntu 26.04. A three-line systemd drop-in fixes each.
+The short version: five reboots on each droplet came back by themselves in about half a minute, `kill -9` on any service healed in 2 to 8 seconds, a big job that the OOM killer stopped without swap finished with it, and a brand-new droplet was restored from the backup and verified in about six minutes. The two failures we found came from packaged defaults, not from our code: **neither Postgres nor Caddy restarts by itself after a crash** on Ubuntu 26.04. A three-line systemd drop-in fixes each.
 
 This post gives you the setup as one script, explains each piece, and shows the numbers from every test, including the ones that went badly.
 
@@ -34,8 +34,8 @@ This post gives you the setup as one script, explains each piece, and shows the 
 - Setup: Ubuntu 26.04 on a $6 droplet (1 vCPU, 1 GiB RAM, 25 GiB disk), a non-root user with SSH keys, a Cloud Firewall plus `ufw`, automatic security updates with a reboot window, a swap file, Postgres 18, the app under systemd with memory limits, Caddy for HTTPS, a capped journal, and nightly restic backups to Spaces.
 - One script does the server side: `sudo ./deploy/setup.sh`, or paste the cloud-init file into the droplet's user data. The Cloud Firewall, the bucket and its key, the backup settings and the alerts are separate steps, all shown below.
 - Five reboots on each droplet: the app answered over HTTPS again 26 to 34 seconds after `reboot`, with every service, timer, swap and the firewall back, and no manual step.
-- `kill -9` on each service: the app and Caddy were back in about 2.5 seconds, Postgres in about 6, but only after we added `Restart=on-failure` to Postgres and Caddy. Their packaged units stayed down.
-- The $6 droplet served 200 requests per second at a p95 of 49 ms and ran out of CPU, not memory, at 400. The $4 droplet ran out of memory at 400 and spent its time swapping.
+- `kill -9` on each service: the app and Caddy were back in about 2.5 seconds, Postgres in 6 to 8, but only after we added `Restart=on-failure` to Postgres and Caddy. Their packaged units stayed down.
+- The $6 droplet served 200 requests per second at a p95 of 49 ms and hit its CPU limit at 400 with memory to spare. The $4 droplet ran short of memory at 400 and swapped heavily.
 - Swap: under normal traffic the $6 droplet did no swap I/O at all. A 768 MiB job in the middle of traffic was OOM-killed every time without swap and finished every time with it, while the app stayed up with no failed requests either way.
 - A brand-new droplet went from nothing to restored and verified in 6 minutes 7 seconds; the restore script itself (a 70 MiB database and 98 MiB of files, every row and file checked) took 11 seconds.
 - Monthly cost: $6 for the droplet plus $5 for Spaces, so $11, as long as you stay inside the included transfer. The Cloud Firewall, metrics, alerts and one uptime check are free.
