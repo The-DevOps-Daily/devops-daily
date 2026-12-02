@@ -52,9 +52,11 @@ for (const slug of slugs) {
       );
       // Let entry animations settle, then drop the caret and any focus ring.
       await page.waitForTimeout(2500);
-      await page.evaluate(() =>
-        document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null
-      );
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        // The dev server's Next.js badge.
+        document.querySelectorAll('nextjs-portal').forEach((el) => el.remove());
+      });
       const area = page.locator('[data-sim-play]');
       const box = await area.boundingBox();
       const shot = await page.screenshot({
