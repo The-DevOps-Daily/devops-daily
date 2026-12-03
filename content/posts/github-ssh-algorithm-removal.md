@@ -66,7 +66,7 @@ The changelog lists four changes:
 
 Both brownouts cover `ssh-rsa` and `diffie-hellman-group-exchange-sha256`. The changelog gives no time of day or duration for them. On GitHub Enterprise Server, everything takes effect in version 3.25, except ML-KEM, which comes in 3.24. GitHub Enterprise Server users of the unauthenticated Git protocol are affected too.
 
-ML-KEM needs nothing from you: older clients "should automatically fall back", GitHub says. OpenSSH added `mlkem768x25519-sha256` in 9.9 and made it the default in 10.0, according to its [release notes](https://www.openssh.com/releasenotes.html).
+ML-KEM needs nothing from you: older clients "should automatically fall back", GitHub says. OpenSSH added `mlkem768x25519-sha256` in 9.9 and made it the default in 10.0, according to its [release notes](https://www.openssh.com/releasenotes.html). To see which of your own servers and services already negotiate a post-quantum key exchange, and where RSA is left, see [where RSA still hides in your stack](/posts/where-rsa-still-hides-in-your-stack).
 
 ## Who is actually affected
 
