@@ -1,0 +1,194 @@
+{
+  "slug": "linux-basics-to-first-deploy",
+  "title": "Linux Basics to First Deploy",
+  "shortTitle": "Linux to first deploy",
+  "seoTitle": "Learn Linux From Zero to Your First Deploy: A Free Learning Path",
+  "description": "A free, ordered path from your first Linux command to a live web server: guides, a terminal simulator, quizzes and hands-on exercises.",
+  "level": "beginner",
+  "category": "Linux",
+  "tags": ["linux", "bash", "ssh", "nginx"],
+  "order": 1,
+  "updatedAt": "2026-12-04",
+  "next": "docker",
+  "prerequisites": [
+    "A computer with a terminal. Windows works with WSL.",
+    "No Linux or programming experience needed."
+  ],
+  "outcomes": [
+    "Move around a Linux system and read file permissions without guessing",
+    "Install software, manage users and keep services running with systemd",
+    "Write small Bash scripts that stop on the first error",
+    "Create a cloud server, log in with SSH keys and lock it down",
+    "Serve a website with Nginx and HTTPS on a server you built"
+  ],
+  "stages": [
+    {
+      "title": "The command line",
+      "summary": "Get comfortable in a terminal: where you are, what is there, and who may change it.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["01-understanding-linux-basics"],
+          "why": "What Linux is, what a distribution is, and why most servers run it."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["03-command-line-interface"],
+          "why": "The commands you will type every day: ls, cd, cp, mv, rm, less and grep."
+        },
+        {
+          "type": "simulator",
+          "slug": "linux-terminal",
+          "minutes": 20,
+          "why": "Practice the same commands in a safe browser terminal, with hints when you get stuck."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["04-file-system-hierarchy"],
+          "why": "Where things live on a Linux system, and how read, write and execute permissions work."
+        },
+        {
+          "type": "interview",
+          "slug": "linux-file-permissions",
+          "why": "Check that you can explain chmod and ownership the way an interviewer asks."
+        },
+        {
+          "type": "flashcards",
+          "slug": "linux-fundamentals",
+          "why": "Lock in the commands and paths with quick recall."
+        }
+      ]
+    },
+    {
+      "title": "Software, users and processes",
+      "summary": "Install what you need, give people the right access, and keep programs running.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["05-package-management"],
+          "why": "Install, update and remove software with apt and dnf."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["06-user-management"],
+          "why": "Create users and groups, use sudo safely and set up SSH keys."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["07-process-management"],
+          "why": "See what is running, stop what misbehaves and manage services with systemd."
+        },
+        {
+          "type": "post",
+          "slug": "what-does-2-and-1-mean-linux-bash",
+          "why": "How output and error redirection works, the line you will meet in every script."
+        },
+        {
+          "type": "interview",
+          "slug": "linux-process-debugging",
+          "why": "Walk through finding a process that eats CPU or memory, one command at a time."
+        },
+        {
+          "type": "quiz",
+          "slug": "linux-quiz",
+          "why": "Test what you know before you start writing scripts."
+        }
+      ]
+    },
+    {
+      "title": "Shell scripting",
+      "summary": "Turn the commands you repeat into scripts you can trust.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["09-shell-scripting"],
+          "why": "Variables, conditions and loops: enough Bash to automate a chore."
+        },
+        {
+          "type": "post",
+          "slug": "what-does-set-e-mean-in-bash-script",
+          "why": "Make scripts stop on the first error instead of carrying on with bad data."
+        },
+        {
+          "type": "post",
+          "slug": "parse-command-line-arguments-bash",
+          "why": "Accept arguments and flags so one script works for many cases."
+        },
+        {
+          "type": "challenge",
+          "slug": "script-it",
+          "why": "Write a script that summarizes an access log. CI grades your pull request."
+        }
+      ]
+    },
+    {
+      "title": "Networking and SSH",
+      "summary": "Understand how your server is reached, and how you reach it safely.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["08-networking"],
+          "why": "Read addresses, open ports and DNS answers with ip, ss and dig."
+        },
+        {
+          "type": "guide",
+          "slug": "networking-fundamentals",
+          "parts": ["03-dns-and-domain-management"],
+          "why": "How a domain name becomes an IP address, and how to debug it when it does not."
+        },
+        {
+          "type": "simulator",
+          "slug": "dns-simulator",
+          "minutes": 15,
+          "why": "Follow a DNS lookup through resolvers and caches, step by step."
+        },
+        {
+          "type": "interview",
+          "slug": "ssh-basics",
+          "why": "Explain how SSH key authentication works, and why it beats passwords."
+        }
+      ]
+    },
+    {
+      "title": "Your first server and deploy",
+      "summary": "Put it all together on a real server: create it, secure it and serve a site from it.",
+      "steps": [
+        {
+          "type": "exercise",
+          "slug": "cloud-server-setup",
+          "why": "Create an Ubuntu server in the cloud and log in with an SSH key."
+        },
+        {
+          "type": "exercise",
+          "slug": "linux-server-security",
+          "why": "Lock the server down: firewall, users, updates and SSH settings."
+        },
+        {
+          "type": "checklist",
+          "slug": "ssh-hardening",
+          "why": "Go through the SSH settings that stop most attacks on a public server."
+        },
+        {
+          "type": "exercise",
+          "slug": "nginx-web-deployment",
+          "why": "Your first deploy: serve a website with Nginx and a free TLS certificate."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-linux",
+          "parts": ["10-system-administration"],
+          "why": "Logs, updates and routine care, so the server keeps running after day one."
+        }
+      ]
+    }
+  ],
+  "pro": ["linux-terminal", "linux-real", "break-fix"]
+}

@@ -1,0 +1,193 @@
+{
+  "slug": "docker",
+  "title": "Docker",
+  "shortTitle": "Docker",
+  "seoTitle": "Learn Docker Step by Step: From First Container to Production",
+  "description": "Learn Docker in order: containers, images, Dockerfiles, volumes, networks and Compose, then smaller, safer images and a real deploy. Free.",
+  "level": "beginner",
+  "category": "Docker",
+  "tags": ["docker", "containers"],
+  "order": 2,
+  "updatedAt": "2026-12-04",
+  "next": "kubernetes",
+  "prerequisites": [
+    "Comfortable in a Linux terminal. The Linux Basics to First Deploy path covers it."
+  ],
+  "outcomes": [
+    "Run, inspect and debug containers",
+    "Write Dockerfiles that build fast and produce small images",
+    "Keep data with volumes and connect services with networks and Compose",
+    "Scan and harden images before they reach production",
+    "Deploy a containerized app to a server"
+  ],
+  "stages": [
+    {
+      "title": "Containers and your first run",
+      "summary": "What a container is, and the handful of commands you use to run one.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["01-docker-basics"],
+          "why": "What a container is, how it differs from a virtual machine, and how Docker fits together."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["02-docker-installation"],
+          "why": "Install Docker on your system and check that it works."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["04-creating-your-first-container"],
+          "why": "Run, list, stop and open a shell in containers."
+        },
+        {
+          "type": "simulator",
+          "slug": "docker-terminal-simulator",
+          "minutes": 25,
+          "why": "Practice docker run, ps, logs and exec in a browser terminal, with a live view of the daemon."
+        },
+        {
+          "type": "interview",
+          "slug": "docker-basics",
+          "why": "Explain images and containers in your own words."
+        }
+      ]
+    },
+    {
+      "title": "Images and Dockerfiles",
+      "summary": "Build your own images and understand what makes a build fast or slow.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["03-working-with-docker-images"],
+          "why": "Pull, tag, inspect and clean up images."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["05-building-custom-docker-images"],
+          "why": "Write a Dockerfile and build an image for your own app."
+        },
+        {
+          "type": "post",
+          "slug": "difference-run-cmd-dockerfile",
+          "why": "When to use RUN, CMD and ENTRYPOINT, and what each changes at startup."
+        },
+        {
+          "type": "interview",
+          "slug": "docker-layers-caching",
+          "why": "How layers and the build cache decide how long a build takes."
+        },
+        {
+          "type": "interview",
+          "slug": "dockerfile-best-practices",
+          "why": "The Dockerfile habits a reviewer looks for."
+        }
+      ]
+    },
+    {
+      "title": "Data, networks and Compose",
+      "summary": "Keep data when containers come and go, and run several services together.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["06-working-with-docker-volumes"],
+          "why": "Keep data when a container is replaced, with volumes and bind mounts."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["07-networking-in-docker"],
+          "why": "Publish ports and let containers find each other by name."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["08-docker-compose"],
+          "why": "Describe a multi-container app in one compose.yaml file."
+        },
+        {
+          "type": "post",
+          "slug": "docker-compose-environment-variables",
+          "why": "Pass configuration into containers without baking it into the image."
+        },
+        {
+          "type": "quiz",
+          "slug": "docker-quiz",
+          "why": "Check the fundamentals before you start optimizing."
+        }
+      ]
+    },
+    {
+      "title": "Smaller, safer images",
+      "summary": "Cut image size, reduce what scanners flag and run as little as possible as root.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["09-docker-best-practices"],
+          "why": "Non-root users, pinned versions and the habits that keep images small."
+        },
+        {
+          "type": "exercise",
+          "slug": "docker-multi-stage-build",
+          "why": "Shrink a real image with a multi-stage build."
+        },
+        {
+          "type": "challenge",
+          "slug": "shrink-the-image",
+          "why": "Make an image smaller on your own. CI checks the result on your pull request."
+        },
+        {
+          "type": "post",
+          "slug": "why-your-base-image-has-1684-cves",
+          "why": "Why scanners flag so much, and how the base image you pick changes it."
+        },
+        {
+          "type": "checklist",
+          "slug": "docker-security",
+          "why": "Go through the settings that matter most for container security."
+        }
+      ]
+    },
+    {
+      "title": "Under the hood, and shipping it",
+      "summary": "See what a container really is, then deploy one to a server.",
+      "steps": [
+        {
+          "type": "post",
+          "slug": "how-docker-works-under-the-hood",
+          "why": "Follow docker run down to namespaces and cgroups in the kernel."
+        },
+        {
+          "type": "simulator",
+          "slug": "docker-under-the-hood-simulator",
+          "minutes": 15,
+          "why": "See the kernel pieces a container is made of, one at a time."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-docker",
+          "parts": ["10-docker-in-production"],
+          "why": "Deploy, update and monitor containers on a real host."
+        },
+        {
+          "type": "exercise",
+          "slug": "docker-server-deployment",
+          "why": "Run a containerized app on your own Linux server, end to end."
+        },
+        {
+          "type": "flashcards",
+          "slug": "docker-essentials",
+          "why": "Review the commands and ideas from the whole path."
+        }
+      ]
+    }
+  ],
+  "pro": ["docker-terminal", "break-fix"]
+}

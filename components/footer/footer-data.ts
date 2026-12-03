@@ -111,6 +111,7 @@ export const resourcesSection: FooterSection = {
     { href: '/pro', label: 'DevOps Daily Pro' },
     { href: '/roadmap', label: 'Career Roadmap' },
     { href: '/roadmaps', label: 'Learning Roadmaps' },
+    { href: '/learning-paths', label: 'Learning Paths' },
     { href: '/toolbox', label: 'Toolbox' },
     { href: '/simulators', label: 'Simulators' },
     { href: '/games', label: 'Games' },

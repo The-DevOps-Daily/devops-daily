@@ -1,0 +1,206 @@
+{
+  "slug": "kubernetes",
+  "title": "Kubernetes",
+  "shortTitle": "Kubernetes",
+  "seoTitle": "Learn Kubernetes Step by Step: A Free Path From Pods to Production",
+  "description": "A free, ordered Kubernetes path: architecture, Pods, Deployments, Services, config, storage, scaling and security, with simulators and labs.",
+  "level": "intermediate",
+  "category": "Kubernetes",
+  "tags": ["kubernetes", "kubectl"],
+  "order": 3,
+  "updatedAt": "2026-12-04",
+  "next": "terraform",
+  "prerequisites": [
+    "Docker basics: images, containers and ports. The Docker path covers them.",
+    "Comfortable reading YAML."
+  ],
+  "outcomes": [
+    "Explain what the control plane and the nodes each do",
+    "Deploy, scale, roll out and roll back apps with kubectl",
+    "Expose apps with Services and Gateway API, and debug cluster DNS",
+    "Set requests, limits and autoscaling that match real load",
+    "Find and fix the problems that break real clusters"
+  ],
+  "stages": [
+    {
+      "title": "How a cluster works",
+      "summary": "The parts of a cluster, and a local one to practice on.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["01-kubernetes-architecture-and-components"],
+          "why": "The control plane, the nodes and what each component is responsible for."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["02-setting-up-a-kubernetes-cluster"],
+          "why": "Start a local cluster with kind or minikube."
+        },
+        {
+          "type": "simulator",
+          "slug": "kubernetes-terminal-simulator",
+          "minutes": 25,
+          "why": "Practice kubectl against a simulated cluster before you touch a real one."
+        },
+        {
+          "type": "interview",
+          "slug": "container-orchestration-basics",
+          "why": "Explain why orchestration exists, in an answer you could give in an interview."
+        }
+      ]
+    },
+    {
+      "title": "Pods and Deployments",
+      "summary": "Run your app, update it without downtime and roll back when a release goes wrong.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["03-pods-and-containers-in-kubernetes"],
+          "why": "Create, inspect and debug Pods, and add a sidecar."
+        },
+        {
+          "type": "interview",
+          "slug": "kubernetes-pod-lifecycle",
+          "why": "Know each Pod phase and what moves a Pod from one to the next."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["04-deployments-and-replicasets"],
+          "why": "Rolling updates, rollbacks and scaling with Deployments."
+        },
+        {
+          "type": "post",
+          "slug": "why-does-kubernetes-pod-get-recreated-when-deleted",
+          "why": "Why a deleted Pod comes back, and how to remove it for good."
+        },
+        {
+          "type": "post",
+          "slug": "kubectl-apply-vs-create-differences",
+          "why": "The difference between declarative and imperative kubectl, and when each fits."
+        }
+      ]
+    },
+    {
+      "title": "Services and networking",
+      "summary": "Give Pods a stable address and let traffic in from outside the cluster.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["05-services-and-networking"],
+          "why": "Services, cluster DNS and Gateway API."
+        },
+        {
+          "type": "post",
+          "slug": "ingress-vs-load-balancer-kubernetes",
+          "why": "When to use an Ingress, a LoadBalancer Service or port-forward."
+        },
+        {
+          "type": "simulator",
+          "slug": "kubernetes-networking-cni-simulator",
+          "minutes": 20,
+          "why": "See how Pod traffic crosses nodes through the CNI plugin."
+        },
+        {
+          "type": "interview",
+          "slug": "kubernetes-services-networking",
+          "why": "Explain ClusterIP, NodePort and LoadBalancer clearly."
+        },
+        {
+          "type": "post",
+          "slug": "kubernetes-ndots-5-dns-query-amplification",
+          "why": "Why one DNS lookup inside a Pod can turn into ten queries."
+        }
+      ]
+    },
+    {
+      "title": "Config, storage and resources",
+      "summary": "Configure apps without rebuilding them, keep data, and size workloads for real load.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["06-configmaps-and-secrets"],
+          "why": "Configure apps with ConfigMaps and Secrets instead of new images."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["07-persistent-storage-in-kubernetes"],
+          "why": "Persistent volumes, claims and StatefulSets."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["08-resource-management-and-scaling"],
+          "why": "Requests, limits, autoscaling and how the scheduler places Pods."
+        },
+        {
+          "type": "post",
+          "slug": "kubernetes-empty-pod-resources-besteffort",
+          "why": "How an empty resources block makes a Pod the first one evicted."
+        },
+        {
+          "type": "simulator",
+          "slug": "k8s-scheduler",
+          "minutes": 15,
+          "why": "Place Pods on nodes yourself and see why the scheduler says no."
+        },
+        {
+          "type": "exercise",
+          "slug": "kubernetes-hpa-lab",
+          "why": "Scale a Deployment under load with the Horizontal Pod Autoscaler."
+        }
+      ]
+    },
+    {
+      "title": "Operate, debug and secure",
+      "summary": "Keep a cluster healthy, fix what breaks and close the common security gaps.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["09-monitoring-and-logging-in-kubernetes"],
+          "why": "Logs, metrics and the commands you reach for when something is wrong."
+        },
+        {
+          "type": "post",
+          "slug": "5-minute-kubernetes-cluster-health-check",
+          "why": "A short routine to check a cluster's health before it pages you."
+        },
+        {
+          "type": "challenge",
+          "slug": "fix-the-deployment",
+          "why": "Fix a broken Deployment. CI grades your pull request."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["10-best-practices-in-kubernetes"],
+          "why": "The security settings a production cluster needs."
+        },
+        {
+          "type": "simulator",
+          "slug": "k8s-rbac-simulator",
+          "minutes": 15,
+          "why": "Grant a workload only the access it needs with RBAC."
+        },
+        {
+          "type": "checklist",
+          "slug": "kubernetes-security",
+          "why": "Review a cluster against a security checklist."
+        },
+        {
+          "type": "quiz",
+          "slug": "kubernetes-quiz",
+          "why": "Test what you learned across the whole path."
+        }
+      ]
+    }
+  ],
+  "pro": ["kubernetes-terminal", "kubernetes-rbac", "break-fix", "path-cka", "path-ckad"]
+}

@@ -45,6 +45,7 @@ interface JsonContentRecord {
   id?: string;
   slug?: string;
   title?: string;
+  seoTitle?: string;
   category?: string;
   tags?: unknown[];
   coverArt?: unknown;
@@ -283,6 +284,20 @@ async function collectItems(): Promise<CoverItem[]> {
       tags: flashcard.tags,
       coverArt: flashcard.coverArt,
       directory: 'flashcards',
+      ogSuffix: true,
+    });
+  }
+
+  for (const learningPath of await readJsonDirectory('content/learning-paths')) {
+    items.push({
+      type: 'path',
+      slug: required(learningPath.slug, 'learning path slug'),
+      title: required(learningPath.seoTitle || learningPath.title, 'learning path title'),
+      category: learningPath.category || 'DevOps',
+      topicCategory: learningPath.category,
+      tags: learningPath.tags,
+      coverArt: learningPath.coverArt,
+      directory: 'learning-paths',
       ogSuffix: true,
     });
   }

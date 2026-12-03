@@ -16,6 +16,7 @@ import { GiscusComments } from '@/components/giscus-comments';
 import { getSocialImagePath } from '@/lib/image-utils';
 import { RelatedPosts } from '@/components/related-posts';
 import type { Metadata } from 'next';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 export const dynamicParams = false;
 
@@ -188,6 +189,13 @@ export default async function GuidePartPage({
                 >
                   <GuideContent content={currentPart.content} />
                 </div>
+
+                <PathBanner
+                  type="guide"
+                  slug={guide.slug}
+                  part={currentPart.slug}
+                  className="mt-10"
+                />
 
                 {/* Navigation buttons */}
                 <GuidePartNavigation

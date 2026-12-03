@@ -13,6 +13,7 @@ import { RelatedContent } from '@/components/related-content';
 import { RelatedAcrossTypes } from '@/components/related-across-types';
 import { getRelatedAcrossTypes } from '@/lib/related-cross-type';
 import { CarbonAds } from '@/components/carbon-ads';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 export async function generateStaticParams() {
   const checklists = await getAllChecklists();
@@ -116,6 +117,11 @@ export default async function ChecklistPage(
           { label: checklist.difficulty, value: '' },
           { label: checklist.estimatedTime, value: '' },
         ].filter(s => s.value !== '')}
+      />
+      <PathBanner
+        type="checklist"
+        slug={checklist.slug}
+        wrapClassName="container mx-auto max-w-4xl px-4 pt-10 -mb-6"
       />
       <ChecklistPageClient checklist={checklist} />
       {/* Inline ad slot. Sits between the checklist body and the "More

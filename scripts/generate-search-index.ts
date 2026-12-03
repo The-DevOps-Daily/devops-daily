@@ -8,6 +8,7 @@ import { getAllNews } from '../lib/news.js';
 import { getActiveGames } from '../lib/games.js';
 import { getAllChecklists } from '../lib/checklists.js';
 import { getAllChallenges } from '../lib/challenges.js';
+import { getAllLearningPaths } from '../lib/learning-paths.js';
 import { getAllComparisons } from '../lib/comparisons.js';
 import { getAllFlashCardSets } from '../lib/flashcard-loader.js';
 import { getAllQuizzes } from '../lib/quiz-loader.js';
@@ -105,6 +106,15 @@ const PAGES: SearchItem[] = [
     description: 'Security-first roadmap for integrating security into DevOps practices',
     url: '/roadmap/devsecops',
     icon: '🔒',
+  },
+  {
+    id: 'page-learning-paths',
+    type: 'page',
+    title: 'Learning Paths',
+    description:
+      'Step-by-step paths for Linux, Docker, Kubernetes, Terraform, CI/CD and observability',
+    url: '/learning-paths',
+    icon: '🧭',
   },
   {
     id: 'page-toolbox',
@@ -315,6 +325,19 @@ async function generateSearchIndex() {
   } catch (error) {
     console.log('  ⚠️ Could not load news items');
   }
+
+  // Add learning paths
+  console.log('Adding learning paths...');
+  const learningPaths = await getAllLearningPaths();
+  const learningPathItems: SearchItem[] = learningPaths.map((learningPath) => ({
+    id: `learning-path-${learningPath.slug}`,
+    type: 'page',
+    title: `${learningPath.title} learning path`,
+    description: learningPath.description,
+    url: `/learning-paths/${learningPath.slug}`,
+  }));
+  searchIndex.push(...learningPathItems);
+  console.log(`  ✓ Added ${learningPathItems.length} learning paths`);
 
   // Add challenges
   console.log('Adding challenges...');

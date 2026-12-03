@@ -1,0 +1,194 @@
+{
+  "slug": "terraform",
+  "title": "Terraform",
+  "shortTitle": "Terraform",
+  "seoTitle": "Learn Terraform Step by Step: A Free Infrastructure as Code Path",
+  "description": "Learn Terraform in order: HCL, resources, state, modules and environments, then build real cloud infrastructure. Free guides, simulators and exercises.",
+  "level": "intermediate",
+  "category": "Terraform",
+  "tags": ["terraform", "infrastructure as code"],
+  "order": 4,
+  "updatedAt": "2026-12-04",
+  "next": "ci-cd",
+  "prerequisites": [
+    "Comfortable in a terminal.",
+    "A cloud account helps for the last stage. Free tiers work."
+  ],
+  "outcomes": [
+    "Explain what Terraform does and run the init, plan and apply loop",
+    "Write HCL with variables, loops, outputs and data sources",
+    "Keep state safe with a remote backend and locking, and move resources without recreating them",
+    "Split code into modules and separate environments",
+    "Build a VPC and a server on a real cloud"
+  ],
+  "stages": [
+    {
+      "title": "Infrastructure as code",
+      "summary": "What Terraform does, and the workflow you repeat for every change.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["01-terraform-fundamentals"],
+          "why": "What Terraform is, how providers work and the core workflow."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["02-installation-and-setup"],
+          "why": "Install Terraform and run your first apply."
+        },
+        {
+          "type": "simulator",
+          "slug": "terraform-terminal-simulator",
+          "minutes": 20,
+          "why": "Run init, plan and apply in a browser terminal and watch state change."
+        },
+        {
+          "type": "interview",
+          "slug": "infrastructure-as-code-patterns",
+          "why": "Explain the common IaC patterns and when each one fits."
+        }
+      ]
+    },
+    {
+      "title": "The language",
+      "summary": "Read and write HCL with confidence, from a single resource to loops.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["03-configuration-language-basics"],
+          "why": "Blocks, arguments, expressions and types."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["04-resources-and-data-sources"],
+          "why": "Resources, data sources and meta-arguments such as count and for_each."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["06-variables-and-outputs"],
+          "why": "Inputs and outputs that make one configuration reusable."
+        },
+        {
+          "type": "post",
+          "slug": "terraform-variables-loops-and-outputs",
+          "why": "Loops and conditionals with worked examples you can copy."
+        },
+        {
+          "type": "post",
+          "slug": "terraform-referencing-for-each-resources",
+          "why": "Reference for_each resources by key, and import ones that already exist."
+        }
+      ]
+    },
+    {
+      "title": "State",
+      "summary": "The file Terraform trusts more than your cloud, and how to keep it safe.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["05-state-management"],
+          "why": "What state is, how drift happens and the state commands."
+        },
+        {
+          "type": "simulator",
+          "slug": "terraform-puzzle",
+          "minutes": 15,
+          "why": "Solve state puzzles and predict what the next plan will do."
+        },
+        {
+          "type": "post",
+          "slug": "terraform-state-remove-move-migrate-backend",
+          "why": "Move and remove resources in state without destroying them."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["09-remote-backends-and-collaboration"],
+          "why": "Remote backends with locking, so a team can share one state."
+        },
+        {
+          "type": "interview",
+          "slug": "terraform-state-management",
+          "why": "Answer the state questions almost every Terraform interview asks."
+        }
+      ]
+    },
+    {
+      "title": "Modules and environments",
+      "summary": "Organize code so dev, staging and production share it without stepping on each other.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["07-modules"],
+          "why": "Write, use and version modules."
+        },
+        {
+          "type": "post",
+          "slug": "terraform-module-outputs-inputs-and-sources",
+          "why": "How modules pass data to each other through inputs and outputs."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["08-working-with-multiple-environments"],
+          "why": "Keep dev, staging and production apart."
+        },
+        {
+          "type": "post",
+          "slug": "organizing-terraform-repository-with-subfolders",
+          "why": "A repository layout that still works when the code grows."
+        },
+        {
+          "type": "checklist",
+          "slug": "terraform-repo-structure",
+          "why": "Check your layout against a review list."
+        }
+      ]
+    },
+    {
+      "title": "Real infrastructure",
+      "summary": "Build on a real cloud, fix broken code and keep it in sync with reality.",
+      "steps": [
+        {
+          "type": "exercise",
+          "slug": "terraform-digitalocean-droplet",
+          "why": "Create a server with Terraform from an empty directory."
+        },
+        {
+          "type": "exercise",
+          "slug": "terraform-aws-vpc",
+          "why": "Build an AWS VPC with public and private subnets."
+        },
+        {
+          "type": "challenge",
+          "slug": "fix-the-network-module",
+          "why": "Fix a broken network module. CI grades your pull request."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-terraform",
+          "parts": ["10-best-practices-and-production-patterns"],
+          "why": "The habits that keep Terraform safe in production."
+        },
+        {
+          "type": "post",
+          "slug": "terraform-drift-detection-measured",
+          "why": "Catch drift between code and cloud before it surprises you."
+        },
+        {
+          "type": "quiz",
+          "slug": "terraform-quiz",
+          "why": "Test what you learned across the whole path."
+        }
+      ]
+    }
+  ],
+  "pro": ["terraform-terminal", "terraform-real", "path-terraform-associate"]
+}
