@@ -65,7 +65,7 @@ Here is age 1.4.0 on our test machine, with the long keys shortened:
   "prompt": "$",
   "steps": [
     { "cmd": "age -r $X25519_RECIPIENT -o m.x.age plain.yaml", "output": "age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning" },
-    { "cmd": "AGE_PQC_REQUIRED=YES age -r $X25519_RECIPIENT -o /dev/null plain.yaml", "output": "age: error: refusing to encrypt to recipients that are not post-quantum\nage: hint: the following recipient is not post-quantum, and relies only on Elliptic Curve Cryptography\nage: hint:     age18q0euxfm...\nage: hint: see https://age-encryption.org/pq-warning for further guidance\nage: hint: force anyway with AGE_PQC_REQUIRED=ALLOW_INSECURE" },
+    { "cmd": "AGE_PQC_REQUIRED=YES age -r $X25519_RECIPIENT -o /dev/null plain.yaml", "output": "age: error: refusing to encrypt to recipients that are not post-quantum\nage: hint: the following recipient is not post-quantum, and relies only on Elliptic Curve Cryptography\nage: hint:     age1vqtwzj9p...\nage: hint: see https://age-encryption.org/pq-warning for further guidance\nage: hint: force anyway with AGE_PQC_REQUIRED=ALLOW_INSECURE" },
     { "cmd": "age -r $X25519_RECIPIENT -r $PQ_RECIPIENT -o /dev/null plain.yaml", "output": "age: error: incompatible recipients: can't mix post-quantum and classic recipients, or the file would be vulnerable to quantum computers" }
   ]
 }
@@ -132,9 +132,9 @@ This is its output for the test repo in the runbook below, after we had removed 
 SOPS files under repo: 3
 
 file              verdict   lastmodified          wrapped to
-secrets/app.env   PQ-ONLY   2026-12-03T12:48:59Z  2x mlkem768x25519
-secrets/app.json  PQ-ONLY   2026-12-03T12:48:59Z  2x mlkem768x25519
-secrets/app.yaml  PQ-ONLY   2026-12-03T12:48:59Z  2x mlkem768x25519
+secrets/app.env   PQ-ONLY   2026-12-03T12:56:16Z  2x mlkem768x25519
+secrets/app.json  PQ-ONLY   2026-12-03T12:56:16Z  2x mlkem768x25519
+secrets/app.yaml  PQ-ONLY   2026-12-03T12:56:16Z  2x mlkem768x25519
 
 files by verdict: PQ-ONLY 3
 .sops.yaml: recipients by kind: pq 2
@@ -148,7 +148,7 @@ secrets/app.yaml  PQ-ONLY          4        3        3
 7 file versions in git history have a data key wrapped to a non-PQ key.
 ```
 
-The verdicts are `CLASSIC` (only non-PQ wrapping, including PGP and Azure Key Vault), `MIXED` (both kinds), `PQ-ONLY`, `KMS` for cloud KMS and Vault transit keys, which the script does not assess, and `UNKNOWN` for stanza types it does not know. A `MIXED` file is only as strong as its weakest stanza, because any one of them unwraps the same data key. That holds for the usual single key group. With several key groups and a Shamir threshold, one stanza unwraps only a share of the key; the script flags such files.
+The verdicts are `CLASSIC` (only non-PQ wrapping, including PGP and Azure Key Vault), `MIXED` (both kinds), `PQ-ONLY`, `KMS` for cloud KMS and Vault transit keys, which the script does not assess, `GROUPS` for files with several key groups, and `UNKNOWN` for stanza types it does not know. A `MIXED` file is only as strong as its weakest stanza, because any one of them unwraps the same data key. That holds for the usual single key group. With several key groups and a Shamir threshold, one stanza unwraps only a share of the key, so the script reports such files as `GROUPS` and does not judge them.
 
 The last column matters most. With `--history`, the script reads every version of every SOPS file on every ref, merges included, and checks whether an old version shares an encrypted value, byte for byte, with the current file. Identical ciphertext with the same IV and tag is strong evidence of the same data key: under a different key, a match is practically impossible. So a non-zero count means the current file's data key is still wrapped to a classic key somewhere in history. In the output above, every file is `PQ-ONLY` at HEAD and every one of them is still exposed. Step 4 shows why.
 
@@ -173,9 +173,9 @@ SOPS gained native support in [PR #2033](https://github.com/getsops/sops/pull/20
   "prompt": "$",
   "steps": [
     { "comment": "encrypting: 3.11.0 treats age1pq1... as a plugin recipient" },
-    { "cmd": "sops encrypt --age \"$PQ_RECIPIENT\" plain.yaml", "output": "Could not generate data key: [failed to encrypt new data key with master key \"age1pq14vwgpjt4...\": failed to create writer for encrypting sops data key with age: failed to wrap key for recipient #0: pq plugin: couldn't start plugin: exec: \"age-plugin-pq\": executable file not found in $PATH]" },
+    { "cmd": "sops encrypt --age \"$PQ_RECIPIENT\" plain.yaml", "output": "Could not generate data key: [failed to encrypt new data key with master key \"age1pq126vpwzzz...\": failed to create writer for encrypting sops data key with age: failed to wrap key for recipient #0: pq plugin: couldn't start plugin: exec: \"age-plugin-pq\": executable file not found in $PATH]" },
     { "comment": "decrypting an X25519-only file, with an X25519 and a PQ identity in the key file" },
-    { "cmd": "SOPS_AGE_KEY_FILE=both.key sops decrypt x.sops.yaml", "output": "Failed to get the data key required to decrypt the SOPS file.\n\nGroup 0: FAILED\n  age18q0euxfm...: FAILED\n    - | failed to load age identities. Errors while loading age\n      | identities: failed to parse 'SOPS_AGE_KEY_FILE' age\n      | identities: unknown identity type." }
+    { "cmd": "SOPS_AGE_KEY_FILE=both.key sops decrypt x.sops.yaml", "output": "Failed to get the data key required to decrypt the SOPS file.\n\nGroup 0: FAILED\n  age1vqtwzj9p...: FAILED\n    - | failed to load age identities. Errors while loading age\n      | identities: failed to parse 'SOPS_AGE_KEY_FILE' age\n      | identities: unknown identity type." }
   ]
 }
 ```
@@ -305,7 +305,7 @@ Delete the X25519 lines from `.sops.yaml` and run `sops updatekeys -y` on every 
   "prompt": "$",
   "steps": [
     { "comment": "unwrap the data key of secrets/app.yaml from the X25519 stanza one commit back, and from the PQ stanza at HEAD" },
-    { "cmd": "scripts/04-rotate-demo.sh", "output": "data key of secrets/app.yaml, short sha256:\n  unwrapped from the X25519 stanza at HEAD~1 with ci-x25519: c69f4d97cab2\n  unwrapped from the PQ stanza at HEAD with ci-pq:           c69f4d97cab2\n  same data key: updatekeys re-wrapped it, it did not replace it\nold X25519 key decrypts HEAD directly: no" }
+    { "cmd": "scripts/04-rotate-demo.sh", "output": "data key of secrets/app.yaml, short sha256:\n  unwrapped from the X25519 stanza at HEAD~1 with ci-x25519: 7796f23c62b9\n  unwrapped from the PQ stanza at HEAD with ci-pq:           7796f23c62b9\n  same data key: updatekeys re-wrapped it, it did not replace it\nold X25519 key decrypts HEAD directly: no" }
   ]
 }
 ```
@@ -321,7 +321,7 @@ git ls-files -z -- secrets | while IFS= read -r -d '' f; do
 done
 ```
 
-`sops rotate` generates a new data key, re-encrypts every value under it, and wraps it to the current recipients. In the test repo, the data key hash of `secrets/app.yaml` changed to `710b03129236`, and the inventory's "classic sharing current ciphertext" column dropped from 2, 2 and 3 to 0, 0 and 0. The commit changed 107 lines in each direction across the three files.
+`sops rotate` generates a new data key, re-encrypts every value under it, and wraps it to the current recipients. In the test repo, the data key hash of `secrets/app.yaml` changed to `3f952a2cc0f4`, and the inventory's "classic sharing current ciphertext" column dropped from 2, 2 and 3 to 0, 0 and 0. The commit changed 107 lines in each direction across the three files.
 
 You can also do steps 4 and 5 in one command per file: `sops rotate -i --rm-age "$OLD_RECIPIENTS" <file>`, where `$OLD_RECIPIENTS` is a comma-separated list of every X25519 recipient you are removing. In our test, with one old recipient, it left a `PQ-ONLY` file. You still need to edit `.sops.yaml`, or new files will keep getting the old keys.
 
@@ -352,7 +352,7 @@ Each SOPS file carries everything needed to decrypt it, so a rollback is a `git 
 - **When the risk becomes real.** No one has shown a quantum computer that can derive an X25519 private key, and the official assessment from December 2 is that there is no immediate and widespread threat. We take no position on dates beyond the sources above. The migration is cheap enough that it does not depend on the date.
 - **GitOps controllers.** We did not run Flux, ksops or the Terraform provider against PQ keys. The table above comes from their `go.mod` files.
 - **Hardware keys and plugins.** The tagged post-quantum recipients that age 1.3.0 added for hardware plugins (`age1tagpq1...`) go through SOPS's plugin code path, which looks for a plugin binary on `PATH`. We did not test them.
-- **PGP and KMS.** The inventory flags PGP recipients as classic: they are RSA or elliptic-curve keys with the same problem. So is Azure Key Vault, which SOPS uses with RSA-OAEP-256. AWS KMS and GCP KMS, as SOPS uses them, wrap the data key with a symmetric key inside the provider, so the file holds no public-key stanza to attack; Vault transit depends on the key type, and its default is AES-256-GCM. The exposure there moves to how you reach the KMS API, which is outside this post, so the inventory reports these as `KMS` and does not judge them. If you are choosing between a KMS-backed store and SOPS, our [Vault vs AWS Secrets Manager comparison](/comparisons/vault-vs-aws-secrets-manager) covers the managed options.
+- **PGP and KMS.** The inventory flags PGP recipients as classic: they are RSA or elliptic-curve keys with the same problem. So is Azure Key Vault, which SOPS uses with RSA-OAEP-256. AWS KMS and GCP KMS, as SOPS uses them, wrap the data key with a symmetric key inside the provider, so the file holds no public-key stanza to attack; Vault transit depends on the transit key type: the default is AES-256-GCM, but RSA keys are possible. With symmetric keys, the exposure moves to how you reach the KMS API, which is outside this post. The inventory reports all three as `KMS` and does not judge them. If you are choosing between a KMS-backed store and SOPS, our [Vault vs AWS Secrets Manager comparison](/comparisons/vault-vs-aws-secrets-manager) covers the managed options.
 - **The history check.** Shared ciphertext is strong evidence that an old version has the same data key, though the script does not verify the MAC of each version. A zero is weaker evidence: a version in which every value changed shares no ciphertext even under the same key. `sops edit` and `sops set` keep the ciphertext of untouched values, so the common case, where some values stay the same, is caught.
 - **Timings.** One Raspberry Pi 4. Your absolute numbers will differ.
 
