@@ -19,8 +19,6 @@ tags:
   - SOPS
   - age
   - GitOps
-  - Secrets Management
-  - Cryptography
 ---
 
 On December 1, 2026, [age v1.4.0](https://github.com/FiloSottile/age/releases/tag/v1.4.0) shipped with this sentence in bold in its release notes: "**Your files encrypted with legacy keys could become retroactively decryptable in the future, sooner than most of us anticipated.**" `age-keygen` now creates post-quantum keys by default, and `age` prints a warning every time it encrypts or decrypts with an X25519 or SSH key. If you keep secrets in git with SOPS and age, you will not see that warning. SOPS uses age as a Go library, and the warning lives only in the `age` command.
