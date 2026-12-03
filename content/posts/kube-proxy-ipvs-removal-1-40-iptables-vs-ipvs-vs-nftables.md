@@ -23,16 +23,16 @@ tags:
   - Upgrades
 ---
 
-Kubernetes 1.40 is where kube-proxy's `ipvs` mode stops working: SIG Network [scheduled the removal on 16 November 2026](https://kubernetes.io/blog/2026/11/16/ipvs-removal/), and from 1.40 kube-proxy refuses to start in `ipvs` mode unless you turn a deprecated feature gate back on. If you picked ipvs years ago because iptables did not scale, the question is what you lose by moving. We measured all three Linux modes side by side at 1,000, 5,000 and 10,000 Services on Kubernetes 1.37: nftables was the fastest at every size, on new connections, on getting new endpoints into service, and on CPU. The move itself is where the risk is. Switching a 10,000-Service node from ipvs to nftables the way the upstream post describes cut new connections through Services on that node for almost two minutes, and broke established ones. This post has the numbers, the reason for that outage, and a migration checklist with a rollback.
+Kubernetes 1.40 is where kube-proxy's `ipvs` mode stops working: SIG Network [scheduled the removal on 16 November 2026](https://kubernetes.io/blog/2026/11/16/ipvs-removal/), and from 1.40 kube-proxy refuses to start in `ipvs` mode unless you turn a deprecated feature gate back on. If you picked ipvs years ago because iptables did not scale, the question is what you lose by moving. We measured all three Linux modes side by side at 1,000, 5,000 and 10,000 Services on Kubernetes 1.37: nftables was the fastest at every size, on new connections, on getting new endpoints into service, and on CPU. The move itself is where the risk is. Switching a 10,000-Service node from ipvs to nftables the way the upstream post describes cut new connections through the Service we probed for almost two minutes, and broke an established one. This post has the numbers, the reason for that outage, and a migration checklist with a rollback.
 
 ## TL;DR
 
 - **Deadline:** 1.40, expected around August 2027. From 1.40 kube-proxy in `ipvs` mode exits at startup unless `KubeProxyIPVS: true` is set; in 1.43 the code is deleted. You can rehearse the failure on 1.37 today.
-- **nftables beat ipvs everywhere we measured.** At 10,000 Services: a new connection's handshake took 184 us (ipvs 279, iptables 453), new endpoints worked after 517 ms (ipvs 2.7 s, iptables 3.4 s), and kube-proxy used 0.5 cores under endpoint churn (ipvs 1.3, iptables 0.8).
-- **iptables mode slows down every new connection on the node**, not only Service traffic: direct pod-to-pod handshakes went from 222 us to 662 us between 1,000 and 10,000 Services.
-- **The switch is not a restart.** The new kube-proxy deletes the old mode's rules first. At 10,000 Services, nftables needed 116 s to program the node, and new connections through ClusterIPs failed for that long; the established connection broke. Drain each node before you switch it.
-- **Rollback worked** (back to ipvs, no reboot, the established connection survived) and is available until 1.40.
-- **From iptables the switch was worse:** new Service connections failed for about four and a half minutes at 10,000 Services, and even a plain kube-proxy restart in iptables mode took 501 s to finish its first sync.
+- **nftables beat ipvs on every median we measured but one.** At 10,000 Services: a new connection's handshake took 184 us (ipvs 279, iptables 453), new endpoints worked after 517 ms (ipvs 2.7 s, iptables 3.4 s), and kube-proxy used 0.5 cores under endpoint churn (ipvs 1.3, iptables 0.8). The exception: a brand-new Service at 1,000 Services worked sooner in ipvs mode, probably helped by a default. Tail latency we could not rank.
+- **iptables mode slowed down pod-to-pod connections too**, not only Service traffic: direct handshakes from a pod to a pod on the same node went from 222 us to 662 us between 1,000 and 10,000 Services.
+- **The switch is not a restart.** The new kube-proxy deletes the old mode's rules first. At 10,000 Services, the new nftables kube-proxy finished its first sync 116 s after the change, and new connections through the ClusterIP we probed failed until then; the established connection broke. Drain each node before you switch it.
+- **Rollback worked** (back to ipvs, no reboot, the established connection survived). Until 1.40 it is a ConfigMap change; on 1.40 to 1.42 it also needs the gate turned back on; from 1.43 it is gone.
+- **From iptables the switch was worse:** new connections through the probed Service failed for about four and a half minutes at 10,000 Services, and even a plain kube-proxy restart in iptables mode took 501 s to finish its first sync.
 - Watch out for kube-proxy's own CPU metric: it missed 8% to 86% of the work, which runs in `iptables-restore`, `nft` and `ipset` child processes.
 
 ## Prerequisites
@@ -133,12 +133,12 @@ Everything ran on one throwaway DigitalOcean droplet (8 vCPU, 16 GB, Ubuntu 24.0
 }
 ```
 
-If Services, ClusterIPs and EndpointSlices are new to you, the [Services and DNS chapter](/guides/introduction-to-kubernetes/05-services-and-networking) of our Kubernetes guide covers them, and the [Kubernetes networking simulator](/games/kubernetes-networking-cni-simulator) shows the packet path through kube-proxy's rules. Ten backend pods and three client pods run on the worker, so every measured connection goes through the worker's kube-proxy rules. The Services have no selector. Each gets a hand-written EndpointSlice with 3 endpoints chosen from the 10 backend pods, so 10,000 Services means 30,000 real, reachable endpoints without 10,000 pods. kube-proxy only reads Services and EndpointSlices, so it cannot tell the difference. Each run grows the cluster to 1,000, then 5,000, then 10,000 Services, and at each size measures:
+If Services, ClusterIPs and EndpointSlices are new to you, the [Services and DNS chapter](/guides/introduction-to-kubernetes/05-services-and-networking) of our Kubernetes guide covers them, and the [Kubernetes networking simulator](/games/kubernetes-networking-cni-simulator) shows the packet path through kube-proxy's rules. Ten backend pods and three client pods run on the worker, so every measured connection goes through the worker's kube-proxy rules. The Services have no selector. Each gets a hand-written EndpointSlice with 3 endpoints chosen from the 10 backend pods, so 10,000 Services means 30,000 endpoints, all reachable, without 10,000 pods. They are 30,000 references to only 10 pod IPs on the same node, which is less varied than a real cluster, but kube-proxy builds its rules from Services and EndpointSlices alone, so it programs them like any other Service. Each run grows the cluster to 1,000, then 5,000, then 10,000 Services, and at each size measures:
 
 - **New-connection latency:** 3,000 TCP handshakes, one at a time, to random ClusterIPs, and 3,000 straight to the pod IPs as a baseline.
 - **Throughput:** 15 seconds of HTTP requests with a new connection each, 16 workers, random ClusterIPs.
-- **Programming latency:** the time from an API write until the ClusterIP answers from a client pod. Two kinds: an existing Service gets its endpoints (what a rollout or scale-up does), and a brand-new Service.
-- **Churn:** 60 seconds of 20 EndpointSlice updates per second, with programming-latency trials running during it.
+- **Programming latency:** the time from an API write until the ClusterIP answers from a client pod. Two kinds: an existing Service with no endpoints gets three (what happens when the first pods behind a Service become ready), and a brand-new Service.
+- **Churn:** about 20 EndpointSlice updates per second for 60 to 70 seconds (the last programming trial could run past the minute), with programming-latency trials running during it.
 - **kube-proxy cost:** CPU of the whole kube-proxy container from its cgroup, memory from its `/metrics`, idle, under churn, and during the bulk add; rule and object counts on the node.
 
 Every mode ran twice, on a new cluster each time, with the order reversed in the second round (iptables, ipvs, nftables, then nftables, ipvs, iptables). Percentiles pool both rounds; where the two rounds differ, both are shown.
@@ -149,7 +149,7 @@ https://github.com/The-DevOps-Daily/kube-proxy-ipvs-to-nftables
 
 ## New connections: nftables stays flat, iptables taxes everything
 
-A new TCP connection to a ClusterIP took the same time in nftables mode at 10,000 Services as at 1,000. iptables mode more than doubled, and so did connections that never touched a Service.
+A new TCP connection to a ClusterIP took about the same time in nftables mode at 10,000 Services as at 1,000. In iptables mode it more than doubled, and connections that never touched a Service tripled.
 
 ```chart
 {
@@ -173,7 +173,7 @@ A new TCP connection to a ClusterIP took the same time in nftables mode at 10,00
 | ipvs     | 195 us | 209 us | 279 us |                     235 us |
 | nftables | 174 us | 184 us | 184 us |                     171 us |
 
-The dashed line is the surprise. In iptables mode the first packet of every new connection on the node walks kube-proxy's `KUBE-SERVICES` chain, one rule per Service port, before it is known not to be a Service. A connection to a ClusterIP stops at its own rule, on average halfway down; a connection to a pod IP matches nothing and walks all of it. So at 10,000 Services, iptables made pod-to-pod connections slower (662 us) than Service connections (453 us), and 3.9 times slower than nftables. This is the O(n) rule walk that [the nftables announcement](https://kubernetes.io/blog/2025/02/28/nftables-kube-proxy/) describes; we did not expect it to show this clearly on traffic that has nothing to do with Services. nftables does one lookup in a verdict map, ipvs one hash lookup, so both stay close to their 1,000-Service numbers.
+The dashed line is the surprise. In iptables mode the first packet of a new connection from a pod walks kube-proxy's `KUBE-SERVICES` chain, one rule per Service port, before it is known not to be a Service. A connection to a ClusterIP stops at its own rule, on average halfway down; a connection to a pod IP matches nothing and walks all of it. So at 10,000 Services, iptables made pod-to-pod connections slower (662 us) than Service connections (453 us), and 3.9 times slower than nftables. This is the O(n) rule walk that [the nftables announcement](https://kubernetes.io/blog/2025/02/28/nftables-kube-proxy/) describes; we did not expect it to show this clearly on traffic that has nothing to do with Services. nftables does one lookup in a verdict map and stayed flat (174 to 184 us, 6%). ipvs does a hash lookup but still grew 43%, from 195 to 279 us; we did not find out why.
 
 nftables was the fastest of the three at every size: its median handshake was 11% shorter than ipvs's at 1,000 Services and 34% shorter at 10,000. The upstream post says the same, more modestly: nftables is "very slightly" faster than ipvs, and the point is that it is not slower.
 
@@ -183,7 +183,7 @@ Throughput, 15 seconds of new-connection HTTP requests from 16 workers, was nois
 
 ## Programming: how long until a change works
 
-This is the number people feel during a rollout: a new pod is ready, and it takes this long before the node sends it traffic. We measured it from the API write to the first successful connection from a client pod, with 5 ms resolution.
+This is the number people feel when pods become ready: it takes this long before the node sends them traffic. We measured it from the API write to the first successful connection from a client pod, with 5 ms resolution.
 
 ```chart
 {
@@ -206,11 +206,11 @@ This is the number people feel during a rollout: a new pod is ready, and it take
 | ipvs                     |  2,727 ms (p90 4,955) |                      2,580 ms |    4,262 ms |                    10,828 / 7,458 ms |
 | nftables                 |      517 ms (p90 646) |                      1,124 ms |    1,919 ms |                     3,769 / 2,305 ms |
 
-Medians; the last column is one trial per round. "During churn" means 20 EndpointSlice updates per second elsewhere in the cluster.
+Medians; the last column is one trial per round. The endpoints trial creates the Service without endpoints, waits 2.5 s and then adds them, and we did not verify that the empty Service had been programmed by then. An early connection attempt refused by the no-endpoints rule is a sign that it had; in iptables mode at 10,000 Services none of the 30 trials had a refused attempt, so that number may include the Service's own sync. In every other configuration at least 23 of 30 trials had one.
 
 nftables was the fastest at every size for the most common change. At 10,000 Services it put new endpoints into service in about half a second, where iptables and ipvs took about 3 seconds at the median and 5 to 6 at p90.
 
-The one place ipvs won was a brand-new Service at 1,000 Services: 696 ms against 1,092 ms for nftables. That is not the backend. A new Service arrives as two changes, and kube-proxy's default `minSyncPeriod` is 0 for ipvs and 1 second for nftables (more on that below). At 5,000 and 10,000 Services the sync time outgrows that second and nftables wins again.
+The one place ipvs won was a brand-new Service at 1,000 Services: 696 ms against 1,092 ms for nftables. We think that is mostly a default rather than the backend: a new Service arrives as two changes, and kube-proxy's default `minSyncPeriod` is 0 for ipvs and 1 second for nftables (more on that below), so nftables waits about a second before it may apply the second change. We did not rerun with equal settings to prove it. At 5,000 and 10,000 Services the sync time outgrows that second and nftables wins again.
 
 The last column checks the blog post's claim that ipvs, lacking batch updates, can be slower than iptables "when making a large number of changes at once". It was: a Service created right after 5,000 others took 7.5 to 10.8 seconds to work in ipvs mode, against 3.9 to 4.3 for iptables and 2.3 to 3.8 for nftables.
 
@@ -221,7 +221,7 @@ The last column checks the blog post's claim that ipvs, lacking batch updates, c
   "type": "line",
   "title": "kube-proxy CPU under endpoint churn",
   "unit": " cores",
-  "caption": "Whole kube-proxy container (cgroup cpu.stat, including the iptables-restore, nft and ipset processes it runs) during 60 s of 20 EndpointSlice updates per second. Mean of 2 rounds; the rounds were within 15% of each other.",
+  "caption": "Whole kube-proxy container (cgroup cpu.stat, including the iptables-restore, nft and ipset processes it runs) during 60 to 70 s of about 20 EndpointSlice updates per second. Mean of 2 rounds; the rounds were within 15% of each other.",
   "x": ["1,000 Services", "5,000 Services", "10,000 Services"],
   "series": [
     { "name": "iptables", "data": [0.16, 0.54, 0.82] },
@@ -231,15 +231,15 @@ The last column checks the blog post's claim that ipvs, lacking batch updates, c
 }
 ```
 
-| Mode, at 10,000 Services |            CPU, idle |         CPU, churn | Syncs in 60 s of churn | Sync p50 | CPU to absorb 5,000 new Services | kube-proxy RSS |
-| ------------------------ | -------------------: | -----------------: | ---------------------: | -------: | -------------------------------: | -------------: |
-| iptables                 | 0.001 to 0.009 cores | 0.80 to 0.84 cores |                17 / 14 |    3.2 s |                       51 to 60 s | 171 to 178 MiB |
-| ipvs                     |   0.13 to 0.16 cores | 1.32 to 1.34 cores |                26 / 22 |    3.0 s |                       76 to 79 s | 148 to 152 MiB |
-| nftables                 |                    0 | 0.48 to 0.51 cores |                37 / 37 |    0.8 s |                       39 to 41 s | 156 to 158 MiB |
+| Mode, at 10,000 Services |            CPU, idle |         CPU, churn | Syncs per minute of churn |    Sync p50 | CPU to absorb 5,000 new Services | kube-proxy RSS |
+| ------------------------ | -------------------: | -----------------: | ------------------------: | ----------: | -------------------------------: | -------------: |
+| iptables                 | 0.001 to 0.009 cores | 0.80 to 0.84 cores |                   15 / 13 | 3.2 / 3.2 s |                       51 to 60 s | 171 to 178 MiB |
+| ipvs                     |   0.13 to 0.16 cores | 1.32 to 1.34 cores |                   20 / 17 | 3.1 / 3.3 s |                       76 to 79 s | 148 to 152 MiB |
+| nftables                 |        < 0.001 cores | 0.48 to 0.51 cores |                   36 / 33 | 0.8 / 0.8 s |                       39 to 41 s | 156 to 158 MiB |
 
-Ranges are the two rounds. Sync p50 comes from kube-proxy's own histogram, whose buckets double in size, so it is approximate.
+Ranges are the two rounds. Syncs and sync p50 are the IPv4 proxier's (kube-proxy runs one per IP family); the p50 comes from kube-proxy's own histogram, whose buckets double in size, so it is approximate.
 
-ipvs was the most expensive mode under churn at every size, already 1.1 cores at 1,000 Services. Part of that is its `minSyncPeriod` of 0: it syncs again as soon as one sync ends (116 syncs in 60 seconds at 1,000 Services, against 54 for iptables and 61 for nftables), so it never batches. It also does a full resync every 30 seconds that costs real CPU at 10,000 Services even when nothing changes. nftables did the same job with fewer cores and syncs that were four times shorter.
+ipvs was the most expensive mode under churn at every size, already 1.1 cores at 1,000 Services. Its `minSyncPeriod` of 0 probably contributes: it starts the next sync as soon as one ends (101 to 110 syncs per minute at 1,000 Services, against 50 for iptables and 56 to 57 for nftables), so each sync covers fewer changes. It also used 0.13 to 0.16 cores at 10,000 Services with nothing changing, which fits a full resync every 30 seconds (its `syncPeriod`). nftables did the same job with fewer cores and syncs that were about four times shorter.
 
 ## What each mode writes on the node
 
@@ -284,17 +284,17 @@ Here is one Service, `10.96.16.1:80` with three endpoints, as each mode programm
 
 At 10,000 Services that becomes:
 
-| Mode, at 10,000 Services | What is on the worker                                                                                                                                     |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iptables                 | 110,722 iptables rules, 110,712 of them mentioning a `KUBE-` chain                                                                                        |
-| ipvs                     | 10,064 IPVS virtual servers, 30,187 real servers, 20,136 ipset entries, 10,062 addresses on `kube-ipvs0`, and 32 iptables rules mentioning `KUBE-` chains |
-| nftables                 | one `kube-proxy` table: 10,089 rules and 20,143 set and map elements; 3 iptables rules for the kubelet's `KUBE-FIREWALL` chain, which every mode has      |
+| Mode, at 10,000 Services | What is on the worker                                                                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iptables                 | 110,722 iptables rules, 110,712 of them mentioning a `KUBE-` chain                                                                                                                                        |
+| ipvs                     | 10,064 IPVS virtual servers, 30,187 real servers, 20,136 ipset entries, 10,062 addresses on `kube-ipvs0`, and 32 iptables rules mentioning `KUBE-` chains                                                 |
+| nftables                 | an `ip kube-proxy` table (round 1; there is also an almost empty `ip6` one): 10,089 rules and 20,143 set and map elements; 3 iptables rules for the kubelet's `KUBE-FIREWALL` chain, which every mode has |
 
 Everything scaled linearly with Services in every mode; the difference is how it is looked up and how it is updated, which is what the numbers above measure.
 
 ## Switching a running cluster from ipvs to nftables
 
-The upstream instruction is short: change `mode: ipvs` to `mode: nftables` in the kube-proxy ConfigMap and restart kube-proxy. We did exactly that on a cluster with 10,000 Services, with two probes running through one ClusterIP: a keep-alive connection sending a request every 200 ms, and a new connection every 200 ms. As a control, we also restarted kube-proxy without changing the mode, before and after the switch.
+The upstream instruction is short: change `mode: ipvs` to `mode: nftables` in the kube-proxy ConfigMap and restart kube-proxy. We did exactly that on a cluster with 10,000 Services, with two probes running through one ClusterIP: a keep-alive connection sending a request about every 200 ms, and a new connection about every 200 ms. As a control, we also restarted kube-proxy without changing the mode, before and after the switch.
 
 ```tabs
 {
@@ -309,26 +309,26 @@ The upstream instruction is short: change `mode: ipvs` to `mode: nftables` in th
 
 With 10,000 Services, the switch cut Service traffic on the node for about two minutes:
 
-| Step, 10,000 Services              | New kube-proxy finished its first sync | New connections through the ClusterIP                              | Keep-alive connection                           |
-| ---------------------------------- | -------------------------------------: | ------------------------------------------------------------------ | ----------------------------------------------- |
-| Restart in ipvs mode (control)     |                                    9 s | no failures                                                        | survived                                        |
-| **Switch to nftables**             |                              **116 s** | **failed from 3 s to 116 s**, then 7 refused between 120 and 138 s | broke at 3.5 s, could not reconnect until 117 s |
-| Restart in nftables mode (control) |                                  183 s | no failures                                                        | survived                                        |
-| Roll back to ipvs                  |                                   65 s | failed from 3.3 to 5.7 s                                           | survived                                        |
+| Step, 10,000 Services              | New kube-proxy finished its first sync | New connections through the ClusterIP                                       | Keep-alive connection                           |
+| ---------------------------------- | -------------------------------------: | --------------------------------------------------------------------------- | ----------------------------------------------- |
+| Restart in ipvs mode (control)     |                                    9 s | no failures                                                                 | survived                                        |
+| **Switch to nftables**             |                              **116 s** | **failed attempts from 3 s to 116 s**, then 7 refused between 120 and 138 s | broke at 3.5 s, could not reconnect until 117 s |
+| Restart in nftables mode (control) |                                  183 s | no failures                                                                 | survived                                        |
+| Roll back to ipvs                  |                                   65 s | 3 failed attempts, started at 3.3 to 5.7 s                                  | survived                                        |
 
-Seconds after the ConfigMap edit. `kubectl rollout status` reported success after 3 to 7 seconds every time, long before kube-proxy had finished its first sync.
+Seconds after the ConfigMap edit. A new connection was attempted 200 ms after the previous attempt finished, and a failed attempt took up to 1 s; the times are when the first and last failed attempts started, and every attempt after the last one succeeded. The probes ran until 280 s. `kubectl rollout status` reported success after 3 to 7 seconds every time, long before kube-proxy had finished its first sync.
 
-The restarts are the controls, and they explain the outage. A restart in the same mode leaves the old rules in the kernel, serving traffic, until the new kube-proxy replaces them. A mode switch does not: the new kube-proxy first deletes the other modes' rules (that is how the IPVS virtual servers, the ipsets and `kube-ipvs0` disappeared), then programs its own. In nftables mode that first sync took 109 seconds at 10,000 Services on this machine, and it is one transaction, so every Service on the node came back at the same moment. Until then the node had no Service rules at all.
+The restarts are the controls, and they explain the outage. A restart in the same mode leaves the old rules in the kernel, serving traffic, until the new kube-proxy replaces them. A mode switch does not: the new kube-proxy first deletes the other modes' rules (that is how the IPVS virtual servers, the ipsets and `kube-ipvs0` disappeared), then programs its own. In nftables mode that first sync took 109 seconds at 10,000 Services on this machine. Until it finished, the node had no Service rules at all. We probed one ClusterIP, but nftables applies a sync as one transaction, so we expect every Service on the node, NodePorts included, to have come back at the same moment.
 
 Three more details from the same run:
 
 - **The established connection broke on the switch and survived the rollback.** Our explanation: in ipvs mode the kernel IPVS code rewrites the packets of a connection, and once kube-proxy deletes the IPVS state, nothing translates that connection any more. A connection made in nftables mode is translated by netfilter's conntrack, which outlives the kube-proxy table, so it survived the switch back.
-- **The rollback was faster for our test Service than for the node.** ipvs programs Services one at a time through netlink rather than in one transaction, which is the likely reason our Service answered again after 6 seconds while the full sync took 65. Other Services on the node may have waited longer.
+- **The rollback was faster for our test Service than for the node.** ipvs programs Services one at a time through netlink rather than in one transaction, which is the likely reason the last failed attempt on our Service started at 5.7 seconds while the full sync took 65. Other Services on the node may have waited longer.
 - **A plain kube-proxy restart in nftables mode is not free either.** No connection failed, but the new kube-proxy needed 183 seconds for its first sync. Endpoint changes on that node would have waited for it. At this scale, a kube-proxy upgrade is a few minutes of stale endpoints per node.
 
-kube-proxy logged four `"Failed to execute iptables-restore"` errors at startup after the switch, `CHAIN_DEL failed (Device or resource busy)` for `KUBE-MARK-MASQ` and `KUBE-PROXY-FIREWALL`, for IPv4 and IPv6. They look alarming and were harmless here: afterwards the node had the same 3 iptables rules mentioning `KUBE-` chains as a fresh nftables node. The only leftovers were 17 empty IPv6 ipsets (`KUBE-6-*`). Session affinity (`ClientIP` stuck to 1 of 3 backends), `externalTrafficPolicy: Local` (the NodePort answered only on the node with an endpoint), and NodePorts on both nodes behaved the same before and after.
+kube-proxy logged four `"Failed to execute iptables-restore"` errors at startup after the switch, `CHAIN_DEL failed (Device or resource busy)` for `KUBE-MARK-MASQ` and `KUBE-PROXY-FIREWALL`, for IPv4 and IPv6. They look alarming, and in what we checked they did no harm: afterwards the node had the same 3 IPv4 iptables rules mentioning `KUBE-` chains as a fresh nftables node. We did not inspect the IPv6 iptables tables. The only leftovers we found were 17 empty IPv6 ipsets (`KUBE-6-*`), and we did not find out what refused the 7 connections after the first sync. Session affinity (`ClientIP` stuck to 1 of 3 backends), `externalTrafficPolicy: Local` (the NodePort answered only on the node with an endpoint), and NodePorts on both nodes behaved the same before and after.
 
-In a smoke run with 200 Services before the main one, the same switch cost about a second of failed new connections (from 1.8 to 3.0 s), and a request on the keep-alive connection timed out (that run used a 1-second deadline). The outage grows with the number of Services, because the first sync does.
+In a smoke run with 200 Services before the main one, the same switch cost two failed new connections, attempted at 1.8 and 3.0 s, and a request on the keep-alive connection timed out (that run used a 1-second deadline). The outage grows with the number of Services, because the first sync does.
 
 ### The same switch from iptables
 
@@ -336,14 +336,14 @@ We ran the same sequence on an iptables cluster with 10,000 Services, because ip
 
 | Step, 10,000 Services              | New kube-proxy finished its first sync | New connections through the ClusterIP            | Keep-alive connection |
 | ---------------------------------- | -------------------------------------: | ------------------------------------------------ | --------------------- |
-| Restart in iptables mode (control) |                                  501 s | no failures                                      | survived              |
-| **Switch to nftables**             |                              **268 s** | **failed from 6 s to 267 s**                     | survived              |
+| Restart in iptables mode (control) |                                  501 s | none until the probe stopped at 280 s            | survived              |
+| **Switch to nftables**             |                              **268 s** | **failed attempts from 6 s to 267 s**            | survived              |
 | Restart in nftables mode (control) |                                  189 s | no failures                                      | survived              |
 | Roll back to iptables              |                                  509 s | failed from 2 s until the probe stopped at 280 s | survived              |
 
-The established connection survived every step, because iptables and nftables both leave the translation to netfilter's conntrack. Everything else was worse than from ipvs. The new kube-proxy spent about two and a half minutes deleting the 110,000 iptables rules before its nftables sync even started (its nftables syncs took 112 s in total), and new connections failed for almost four and a half minutes. The rollback was the slowest: the first iptables sync finished 509 seconds after the edit.
+The established connection survived every step we could watch (for the plain iptables restart and the rollback, the probes stopped at 280 s, before the first sync), which fits iptables and nftables both leaving the translation to netfilter's conntrack. Everything else was worse than from ipvs. The new kube-proxy spent about two and a half minutes deleting the 110,000 iptables rules before its nftables sync even started (its nftables syncs took 112 s in total), and new connections failed for almost four and a half minutes. The rollback was the slowest: the first iptables sync finished 509 seconds after the edit.
 
-The control row is the other lesson for iptables users: a plain kube-proxy restart at 10,000 Services took 501 seconds before the new kube-proxy had synced once. No connection failed, because the old rules stayed in place, but for more than 8 minutes no change to a Service or its endpoints would have reached that node. While it ran, we watched `iptables-restore` use 100% of a core on each node. iptables mode also answered NodePorts on 127.0.0.1 (`200`), and nftables mode did not (`000`); that is the documented default difference.
+The control row is the other lesson for iptables users: a plain kube-proxy restart at 10,000 Services took 501 seconds before the new kube-proxy had synced once. No failure was observed in the 280 seconds we probed, which fits the old rules staying in place, but for more than 8 minutes no change to a Service or its endpoints would have reached that node. While it ran, we watched `iptables-restore` use 100% of a core on each node. iptables mode also answered NodePorts on 127.0.0.1 (`200`), and nftables mode did not (`000`); that is the documented default difference.
 
 ## Rehearse 1.40 on 1.37 today
 
@@ -373,18 +373,18 @@ featureGates:
 
 kube-proxy exited at once with exit code 1 and went into `CrashLoopBackOff` (3 restarts in our 45-second window). The warning about a deprecated gate is expected: the gate exists only to be removed. Note the wording too: "blank means the best-available proxy [currently iptables]". A cluster that "fixes" this by deleting the `mode:` line lands on iptables, not nftables.
 
-The data plane did not go down with it. While kube-proxy was crash-looping, the existing Service still answered all 20 of 20 requests through the IPVS state the old kube-proxy had left in the kernel. Nothing was updating it, though: new Services and new endpoints would not have been programmed on that node. That is the failure mode to expect on upgrade day if nobody migrated: traffic keeps flowing, and then Services stop picking up changes, one node at a time as nodes are upgraded. Monitoring a crash-looping kube-proxy DaemonSet catches it; monitoring Service errors does not, at first.
+The data plane did not go down with it, at first. While kube-proxy was crash-looping, the existing Service still answered all 20 of 20 requests through the IPVS state the old kube-proxy had left in the kernel. Nothing was updating that state: new Services and new endpoints would not have been programmed on that node. And that only holds on a node that keeps its kernel state. A node that is rebooted or replaced during the upgrade, which is how most upgrades roll, comes up with no IPVS state and a kube-proxy that will not start, so it has no Service rules at all. Monitoring for a crash-looping kube-proxy DaemonSet catches both cases; monitoring Service errors catches the second one only after traffic has failed.
 
 ## The migration checklist
 
 This is the order we would follow on a real fleet. Steps 1 to 4 change nothing.
 
 1. **Inventory.** Record the mode of every cluster (the ConfigMap check above), the node kernel (`uname -r`, 5.13 or later for nftables) and the Kubernetes version (1.36 or later is the upstream recommendation for nftables). On managed platforms, find out who owns kube-proxy. If a vendor CNI replaces kube-proxy entirely, as Cilium can (see [Cilium vs Calico](/comparisons/cilium-vs-calico)), this migration may not apply to you.
-2. **Translate the ipvs-only settings.** Anything under `ipvs:` in the config has no nftables equivalent: `scheduler` (nftables picks endpoints at random, like iptables), `strictARP`, `excludeCIDRs`, and the `tcpTimeout`, `tcpFinTimeout` and `udpTimeout` IPVS timeouts. If you set `ipvs.minSyncPeriod` or `ipvs.syncPeriod`, set `nftables.minSyncPeriod` and `nftables.syncPeriod` instead, and know the defaults differ (0s and 1s, see above). MetalLB in L2 mode is the usual reason for `strictARP: true`; with nftables mode there is no `kube-ipvs0` interface answering ARP for Service IPs, so the setting has nothing to fix.
-3. **Check what nftables does differently.** From the [kube-proxy docs](https://kubernetes.io/docs/reference/networking/virtual-ips/#migrating-from-iptables-mode-to-nftables): NodePorts listen only on the node's primary IPs by default (`--nodeport-addresses primary`), kube-proxy adds no firewall-accept rules for NodePorts, and it does not install the pre-6.1-kernel conntrack workaround unless you ask for it (`--conntrack-tcp-be-liberal`). NodePort on 127.0.0.1 is off by default in nftables mode and needs the `KubeProxyNFTablesLocalhostNodePorts` gate (alpha in 1.37). ipvs mode did not serve NodePorts on 127.0.0.1 either in our test, so this is only new if you are coming from iptables.
+2. **Translate the ipvs-only settings.** Anything under `ipvs:` in the config has no nftables equivalent: `scheduler` (nftables picks endpoints at random, like iptables), `strictARP`, `excludeCIDRs`, and the `tcpTimeout`, `tcpFinTimeout` and `udpTimeout` IPVS timeouts. If you set `ipvs.minSyncPeriod` or `ipvs.syncPeriod`, set `nftables.minSyncPeriod` and `nftables.syncPeriod` instead, and know the defaults differ (0s and 1s, see above). MetalLB in L2 mode is the usual reason for `strictARP: true`, and its docs ask for it only in ipvs mode: in nftables mode there is no `kube-ipvs0` interface holding Service IPs.
+3. **Check what nftables does differently.** From the [kube-proxy docs](https://kubernetes.io/docs/reference/networking/virtual-ips/#migrating-from-iptables-mode-to-nftables): NodePorts listen only on the node's primary IPs by default (`--nodeport-addresses primary`), kube-proxy adds no firewall-accept rules for NodePorts, and it does not install the pre-6.1-kernel conntrack workaround unless you ask for it (`--conntrack-tcp-be-liberal`). NodePort on 127.0.0.1 is off by default in nftables mode; in 1.37 it needs the `KubeProxyNFTablesLocalhostNodePorts` gate (alpha) and `--nodeport-addresses primary,localhost`. ipvs mode did not serve NodePorts on 127.0.0.1 either in our test, so this is only new if you are coming from iptables.
 4. **Check the tools that read kube-proxy's rules.** Anything that runs `ipvsadm`, reads `/proc/net/ip_vs`, scrapes an IPVS exporter, or parses `iptables-save` for `KUBE-` chains will see nothing after the switch. See the command table below.
 5. **Rehearse the 1.40 failure on one node pool**, before you migrate it: `KubeProxyIPVS: false` on 1.37 or later. If something in your bootstrap re-enables `ipvs`, this is where you find out.
-6. **Switch one node at a time, drained.** The upstream instruction is to change `mode: ipvs` to `mode: nftables` in the ConfigMap and restart kube-proxy. The ConfigMap is shared, so in a kubeadm-style cluster every kube-proxy picks it up on its next restart. To do it node by node, give the DaemonSet an `OnDelete` update strategy for the duration, edit the ConfigMap, then cordon, drain, delete that node's kube-proxy pod, verify, uncordon, and move on. Draining matters: from the moment the new kube-proxy starts until its first sync finishes, the node has no Service rules (116 s at 10,000 Services in our test), and established connections through ClusterIPs did not survive the switch. A drain moves most pods away, but DaemonSet pods and host processes stay on the node and still use Services, so do it in a quiet window. Incoming NodePort and load balancer traffic to the node fails in that gap too, so take the node out of the load balancer first.
+6. **Switch one node at a time, drained.** The upstream instruction is to change `mode: ipvs` to `mode: nftables` in the ConfigMap and restart kube-proxy. The ConfigMap is shared, so in a kubeadm-style cluster every kube-proxy picks it up on its next restart. To do it node by node, give the DaemonSet an `OnDelete` update strategy for the duration, edit the ConfigMap, then cordon, drain, delete that node's kube-proxy pod, verify, uncordon, and move on. Draining matters: from the moment the new kube-proxy starts until its first sync finishes, the node has no Service rules (116 s at 10,000 Services in our test), and established connections through ClusterIPs did not survive the switch. A drain moves most pods away, but DaemonSet pods and host processes stay on the node and still use Services, so do it in a quiet window. NodePort and load balancer traffic to the node depends on the same rules, so we would expect it to fail in that gap too (we did not probe it): take the node out of the load balancer first.
 7. **Verify on the node before you uncordon it**, and do not go by `kubectl rollout status`, which reported success after a few seconds every time: wait until `kubeproxy_sync_proxy_rules_last_timestamp_seconds` on that kube-proxy is newer than its start time. Then check that the kube-proxy log says `"Using nftables Proxier"`, `nft list table ip kube-proxy` is populated, `ip link show kube-ipvs0` reports that the device does not exist, and the [Services on that node answer](#h2-switching-a-running-cluster-from-ipvs-to-nftables).
 8. **Clean up after the last node.** Remove the `ipvs` settings from the config, the IPVS kernel modules from any node bootstrap that loads them, and `ipvsadm` from your runbooks.
 
@@ -432,24 +432,33 @@ We found these while building the lab. Each would have put a wrong number in thi
 
 **In ipvs mode, a pod that reaches the same backend directly and through a Service can lose connections.** Our pod-IP baseline first ran from the same client pod as the ClusterIP test, right after it, and about 2% of its handshakes timed out. We reproduced it on purpose in each mode with 200 Services: 3,000 handshakes to ClusterIPs, then 3,000 straight to the backend pod IPs from the same pod. In ipvs mode 62 of the direct handshakes timed out; in iptables and nftables modes none did, and none did from a second pod in any mode. Our best guess is that a new direct connection that reuses a client port looks to IPVS like the return direction of an earlier connection it still tracks to the same pod and port, but we did not trace it, and we do not know whether it is related to the 27 request timeouts that also happened only in ipvs mode. Each test now has its own client pod.
 
-**"A new Service" is two changes, and minSyncPeriod decides the second one.** A new Service and its EndpointSlice arrive as two events a few milliseconds apart. kube-proxy syncs on the first, then waits `minSyncPeriod` before it may sync again. That default is 1 second for iptables and nftables and 0 for ipvs (we read the effective values from each kube-proxy's `/configz`), so a new-Service test mostly measures a default, not a backend. We report it, but the main programming-latency number is a single change: endpoints added to an existing Service, which is what a rollout or a scale-up does.
+**"A new Service" is two changes, and minSyncPeriod shapes the second one.** A new Service and its EndpointSlice arrive as two events a few milliseconds apart. kube-proxy syncs on the first, then waits `minSyncPeriod` before it may sync again. That default is 1 second for iptables and nftables and 0 for ipvs (we read the effective values from each kube-proxy's `/configz`), so a new-Service test is shaped by a default as well as by the backend; we did not isolate how much. We report it, but the main programming-latency number is a single change: endpoints added to an existing Service, which is what a rollout or a scale-up does.
+
+## Scoring our own claim
+
+We wrote four claims down before the first run, with what would prove each wrong ([CLAIM.md](https://github.com/The-DevOps-Daily/kube-proxy-ipvs-to-nftables/blob/main/CLAIM.md) in the repo). How they did:
+
+1. **"nftables is at least as good as ipvs at every size."** Partly wrong. It held for median handshakes, for endpoints being programmed and for CPU. It failed two of the tests we had set: pooled p99 handshake time was more than 10% worse than ipvs at 1,000 Services (1.0 ms against 0.8) and at 5,000 (3.1 ms against 0.6), although those tails moved a lot between rounds, and a brand-new Service at 1,000 Services was faster in ipvs mode.
+2. **"iptables degrades with the number of Services."** Held: median handshake 2.2 times slower and churn CPU 5 times higher at 10,000 than at 1,000.
+3. **"The switch is a ConfigMap change and a restart, but not invisible."** Held, and the outage was far longer than we expected: almost two minutes at 10,000 Services instead of a blip.
+4. **"You can rehearse 1.40 on 1.37."** Held.
 
 ## What we could not conclude
 
-- **Real nodes.** kind runs both nodes as containers on one kernel. The proxy rules are real, in each node's own network namespace, but the API server, etcd, both kube-proxies, the backends and the clients shared 8 vCPUs. Absolute numbers will differ on real nodes; we would trust the ratios and the shapes of the curves more than the microseconds.
+- **Real nodes.** kind runs both nodes as containers on one kernel. The proxy rules are real, in each node's own network namespace, but the API server, etcd, both kube-proxies, the backends and the clients shared 8 vCPUs. Absolute numbers will differ on real nodes, and so may the ratios; we would trust the direction and the shape of each curve more than any single number.
 - **Tail latency.** p99 handshake times moved by up to 5 times between rounds of the same configuration on this shared-vCPU droplet. Two rounds cannot rank the modes on tails, except for the ipvs tail at 10,000 Services that repeated.
 - **Other versions.** One Kubernetes version (1.37.0), one kernel (6.8), the `nft` binary that ships in the kube-proxy image. The upstream post says nftables performance fixes went into 1.36; later versions may have more. The 109-second first sync is the number we would most like to see on a newer release and on real hardware.
 - **Defaults, not tuning.** We used kind's and kubeadm's kube-proxy settings. Part of what we measured is the defaults: `minSyncPeriod` is 1 s for iptables and nftables and 0 for ipvs, which helps ipvs on single new Services and costs it CPU under churn. We did not test tuned values.
-- **Synthetic endpoints.** 10,000 Services pointed at 10 real backend pods through hand-written EndpointSlices. kube-proxy cannot tell, but a real cluster also has the EndpointSlice controller, kubelet churn and real traffic patterns.
+- **Synthetic endpoints.** 10,000 Services pointed at 10 real backend pods on the worker through hand-written EndpointSlices. kube-proxy programs them like any Service, but a real cluster has far more distinct endpoint IPs, and also has the EndpointSlice controller, kubelet churn and real traffic patterns.
 - **Two nodes, one client node.** We did not measure cross-node traffic, UDP, `LoadBalancer` Services or NetworkPolicy interaction.
 - **The cause of the ipvs request timeouts.** 27 of 462,937 requests timed out in ipvs mode and none in the other modes; we did not trace them.
 
 ## Summary
 
 - `ipvs` mode has a fixed end: off by default in 1.40, deleted in 1.43. On 1.37 you can already see what 1.40 will do with `KubeProxyIPVS: false`.
-- On the same node, nftables did everything ipvs did, faster and with less CPU: flat connection latency up to 10,000 Services, new endpoints working within about half a second, and the cheapest kube-proxy under churn. The only exception we found was a brand-new Service at 1,000 Services, which is a `minSyncPeriod` default, not the backend.
-- If you are on iptables, the case for nftables grows with your Service count. At 10,000 Services iptables slowed down every new connection on the node, including pod-to-pod.
-- Plan the switch as a node-by-node, drained operation. The new kube-proxy deletes the old rules before it has programmed new ones, and at 10,000 Services that gap was almost two minutes. `kubectl rollout status` will say it is done after a few seconds; kube-proxy's `kubeproxy_sync_proxy_rules_last_timestamp_seconds` metric, or a request through a ClusterIP on that node, tells you when it really is.
+- On the same node, nftables beat ipvs on median handshakes, on endpoints being programmed and on CPU under churn: flat median connection latency up to 10,000 Services, new endpoints working within about half a second at the median, and the cheapest kube-proxy under churn. The exceptions were a brand-new Service at 1,000 Services, where ipvs's `minSyncPeriod` default of 0 probably helped, and p99 handshake times, which were too noisy to rank.
+- If you are on iptables, the case for nftables grows with your Service count. At 10,000 Services iptables slowed down the new connections we measured from a pod, to Services and straight to pods.
+- Plan the switch as a node-by-node, drained operation. The new kube-proxy deletes the old rules before it has programmed new ones, and at 10,000 Services that gap was almost two minutes. `kubectl rollout status` will say it is done after a few seconds; kube-proxy's `kubeproxy_sync_proxy_rules_last_timestamp_seconds` metric tells you when it really is; then check a few representative Services from that node.
 - Roll back while you still can: until 1.40 it is a ConfigMap change, from 1.43 it is not possible.
 
 Everything here can be rerun from the repo on a throwaway machine in about three hours. If you try it on real nodes or a newer release, we would like to see your numbers, especially the first-sync time.
