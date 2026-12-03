@@ -7,7 +7,7 @@ category:
 date: '2026-12-11'
 publishedAt: '2026-12-11T07:07:00Z'
 updatedAt: '2026-12-11T07:07:00Z'
-readingTime: '24 min read'
+readingTime: '28 min read'
 author:
   name: 'DevOps Daily Team'
   slug: 'devops-daily-team'
