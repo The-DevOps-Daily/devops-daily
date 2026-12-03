@@ -1,12 +1,12 @@
 ---
 title: 'Where RSA Still Hides in Your Stack: We Scanned SSH, TLS, DKIM and JWTs'
-excerpt: 'We wrote a small open-source scanner and ran it on our own stack and on 56 public targets. Our websites already used post-quantum key exchange. The gap we found was a Go SMTP service, held back by an old go line in go.mod. Much of the remaining RSA sits where site owners do not choose it: all 26 keys published by 8 OpenID providers are RSA, and 28 of 50 DKIM keys at big domains are RSA-1024.'
+excerpt: 'On December 2, 2026, U.S. agencies and eight large tech companies urged a faster move to post-quantum cryptography. Here is where to start: an open-source scanner for RSA and classical key exchange in SSH, TLS, DKIM and JWTs, results from 56 public targets, and the one-line go.mod fix that turns on post-quantum TLS in Go.'
 category:
   name: 'Security'
   slug: 'security'
-date: '2026-12-04'
-publishedAt: '2026-12-04T15:00:00Z'
-updatedAt: '2026-12-04T15:00:00Z'
+date: '2026-12-03'
+publishedAt: '2026-12-03T10:00:00Z'
+updatedAt: '2026-12-03T10:00:00Z'
 readingTime: '15 min read'
 author:
   name: 'DevOps Daily Team'
@@ -22,14 +22,17 @@ tags:
   - Go
 ---
 
-We scanned our own stack for RSA and for connections without post-quantum key exchange. The public websites were already done: each one negotiated the hybrid group X25519MLKEM768 in TLS 1.3. Every SSH server already offered a hybrid post-quantum key exchange. The gap we found was in a Go SMTP submission service. It was built with Go 1.27, but its `go.mod` still said `go 1.23`, and for that line Go keeps post-quantum key exchange off. One line fixes it.
+On December 2, 2026, the Office of the National Cyber Director, the NSA and CISA published a [joint statement on recent advances in cryptographic capabilities](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities). It says the latest U.S. frontier AI models have solved previously unsolved problems in mathematics, and that AI companies "have disclosed discoveries that impact the security of some cryptography currently in use". It also says these advances "do not present an immediate and widespread threat" to that cryptography. The same day, Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI and Oracle published a [joint statement](https://openai.com/index/joint-statement-post-quantum-cryptography/) that backs U.S. government guidance to move to the algorithms in NIST's post-quantum cryptography standards "as soon as possible". [Fortune](https://fortune.com/2026/12/03/amazon-apple-openai-anthropic-and-other-top-ai-and-tech-companies-urge-moving-to-stronger-encryption-as-soon-as-possible-in-rare-joint-statement/) has the background.
 
-We also scanned 56 public targets: 20 websites, 9 mail servers, 4 Git hosts, the DKIM selectors of 15 domains and 8 OpenID providers. In this sample, much of the remaining RSA sits in places the site owner does not choose. All 26 keys published by the OpenID providers are RSA. 28 of the 50 DKIM keys we found are RSA-1024. GitLab still advertises a DSA host key.
+Neither statement says which algorithms are affected or how, and Fortune quotes Cloudflare's CEO saying that not all the details can be shared yet. We do not guess at them here. The direction is clear, though, and the next question for most teams is where to start. This post is the where-do-I-start answer.
+
+We wrote a small open-source scanner and ran it on 56 public targets: 20 websites, 9 mail servers, 4 Git hosts, the DKIM selectors of 15 domains and 8 OpenID providers. In this sample, much of the remaining RSA sits in places the site owner does not choose. All 26 keys published by the OpenID providers are RSA. 28 of the 50 DKIM keys we found are RSA-1024. GitLab still advertises a DSA host key.
 
 This post shows how to find the same things in your stack with one binary, and which fixes to make first.
 
 ## TLDR
 
+- On December 2, 2026, U.S. agencies and eight large tech companies urged a faster move to post-quantum cryptography. The details behind it are not public, and you do not need them to start: fix key exchange first.
 - RSA in your stack is two separate problems. **Key exchange** (TLS, SSH) can be recorded today and decrypted later, so it is the urgent part, and the fix is a hybrid post-quantum group such as X25519MLKEM768. **Signatures and keys** (certificates, host keys, DKIM, JWTs) protect authenticity, not secrecy: breaking them later does not decrypt old sessions. They follow NIST's timeline: deprecated after 2030, disallowed after 2035.
 - Ed25519 and ECDSA are not post-quantum either. Moving from RSA to Ed25519 gives you smaller, faster keys, not quantum safety.
 - 13 of 20 large websites negotiated X25519MLKEM768 with our client. GitHub, Amazon, Stripe, Netflix, Wikipedia, Yahoo and Bing did not. OpenSSL 3.5 gave the same answer for all 20.
@@ -37,9 +40,9 @@ This post shows how to find the same things in your stack with one binary, and w
 - In an April 2026 test by Red Sift, Gmail, Microsoft 365 and Yahoo did not verify Ed25519 DKIM signatures. Amazon SES offers only RSA-1024 and RSA-2048. For DKIM, the useful work today is removing RSA-1024 keys and dead selectors.
 - The scanner is [where-rsa-hides](https://github.com/The-DevOps-Daily/where-rsa-hides): `ssh`, `keys`, `tls`, `dkim`, `jwks` and `jwt` checks, table or JSON output, and a CI mode.
 
-## About the "2048-bit RSA is cracked" rumor
+## What is public and what is not
 
-A widely shared post claims that a frontier AI lab has broken 2048-bit RSA. This is unconfirmed. We found no paper, no demonstration and no statement from any lab. The closest public results are much smaller. In November 2026 Google DeepMind [repeated a 1024-bit RSA computation from earlier research](https://storage.googleapis.com/deepmind-media/papers/Faster_Affine_Root_and_a_1024bit%20Computation.pdf) at 3.5 times lower cost, and its paper says: "Our results don't threaten deployed cryptosystems today that are based on 2048-bit and larger RSA." In September 2026 the public factoring record moved past 860 bits ([RSA-260](https://cognition.com/blog/factoring-rsa-260), then [RSA-896](https://saweis.net/posts/rsa-896.html)), and both write-ups say this does not change the security of RSA-2048. The advice that came with the rumor is still sound, for two reasons. First, encrypted traffic can be recorded now and decrypted later, when a large enough quantum computer exists. This is called **harvest now, decrypt later**. Craig Gidney [estimated in 2025](https://arxiv.org/abs/2505.15917) that RSA-2048 "could be factored in less than a week" by a quantum computer "with less than a million noisy qubits", and a 2026 paper, with similar hardware assumptions, puts the count [below one hundred thousand physical qubits](https://arxiv.org/abs/2602.11457). Second, NIST has set dates: its final [IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) (October 2026) says it "will deprecate quantum-vulnerable public-key cryptography after 2030 and disallow its use under NIST standards and guidelines after 2035". You do not need to believe the rumor to start.
+The December 2 statements do not name RSA-2048 or any other algorithm. Before them, a widely shared post claimed that a frontier AI lab had broken 2048-bit RSA. We still found no paper or demonstration of that, and the official assessment is that there is no immediate and widespread threat. The closest public results are much smaller. In November 2026 Google DeepMind [repeated a 1024-bit RSA computation from earlier research](https://storage.googleapis.com/deepmind-media/papers/Faster_Affine_Root_and_a_1024bit%20Computation.pdf) at 3.5 times lower cost, and its paper says: "Our results don't threaten deployed cryptosystems today that are based on 2048-bit and larger RSA." In September 2026 the public factoring record moved past 860 bits ([RSA-260](https://cognition.com/blog/factoring-rsa-260), then [RSA-896](https://saweis.net/posts/rsa-896.html)), and both write-ups say this does not change the security of RSA-2048. The advice to move is sound without those details, for two reasons. First, encrypted traffic can be recorded now and decrypted later, when a large enough quantum computer exists. This is called **harvest now, decrypt later**. Craig Gidney [estimated in 2025](https://arxiv.org/abs/2505.15917) that RSA-2048 "could be factored in less than a week" by a quantum computer "with less than a million noisy qubits", and a 2026 paper, with similar hardware assumptions, puts the count [below one hundred thousand physical qubits](https://arxiv.org/abs/2602.11457). Second, NIST has set dates: its final [IR 8547](https://csrc.nist.gov/pubs/ir/8547/final) (October 2026) says it "will deprecate quantum-vulnerable public-key cryptography after 2030 and disallow its use under NIST standards and guidelines after 2035". You do not need the undisclosed details to start.
 
 ## Prerequisites
 
@@ -196,26 +199,11 @@ Many of the RSA-1024 keys sit on selectors from third-party senders (`k1`, `mand
 
 **OpenID providers.** We read the JWKS of Google, Microsoft, Apple, GitHub Actions, GitLab, Slack, Salesforce and Facebook. All 26 published keys are RSA (22 of 2048 bits, 4 of 4096). The repo's CI also requests its own GitHub Actions OIDC token and pipes it into `where-rsa-hides jwt -`: the header says `RS256`. If you verify ID tokens from these providers, your code depends on their RSA keys, and you cannot change that.
 
-## What we found in our own stack
-
-We ran the same checks on our servers, domains and code. Hostnames and counts are left out on purpose.
-
-- **Public websites:** TLS 1.3, X25519MLKEM768, ECDSA P-256 certificates, between our scanner and the CDN edge. The CDN did the work. The hop from the CDN to the origin is a separate connection and needs its own check.
-- **SSH servers:** every server offered `sntrup761x25519-sha512`, the hybrid default since OpenSSH 9.0, and our clients negotiate it (`ssh -v` prints `kex: algorithm: sntrup761x25519-sha512@openssh.com`). Servers on OpenSSH releases before 9.9 have no ML-KEM; newer ones also offer `mlkem768x25519-sha256`. Every server still has an RSA host key, and an old DSA host key file was still on disk, never loaded by sshd. We removed it.
-- **SMTP submission:** classical X25519 only, and an RSA-2048 certificate. This was the real gap, and the next section explains it. We fixed both the same day: after the one-line change it negotiates X25519MLKEM768, and the certificate was reissued as ECDSA P-256.
-- **DKIM:** the keys our mail provider manages are RSA-2048. Leftover selectors from a provider we no longer send through are RSA-1024.
-- **SSH user keys:** mostly RSA-2048 and RSA-3072, a few Ed25519, and some PEM-format RSA keys from 2019 and 2020.
-- **Code:** no service of ours verifies JWTs itself. The session cookie is a JWE with `dir` and `A256CBC-HS512` (symmetric), and webhooks use HMAC-SHA256. Symmetric cryptography is not broken by Shor's algorithm. Common webhook schemes such as Stripe's and GitHub's are HMAC-SHA256 too, so there is no RSA to move off.
-
-Most of the work went into the parts that are not cryptography at all: finding which selectors are still in use and which `authorized_keys` lines still belong to someone.
-
 ## The Go go.mod trap
 
-Our SMTP service is a Go program. Its Dockerfile builds with Go 1.27.4, and Go has enabled X25519MLKEM768 by default since 1.24, so we expected post-quantum key exchange. The scanner said X25519.
+Go has enabled X25519MLKEM768 by default since 1.24, so you would expect any Go service built with a current toolchain to negotiate it. It does not if its `go.mod` declares an older Go version. [Go's GODEBUG documentation](https://go.dev/doc/godebug) says: "When compiling a work module or workspace that declares an older Go version, the Go toolchain amends its defaults to match that older Go version as closely as possible." The [Go 1.24 release notes](https://go.dev/doc/go1.24) say X25519MLKEM768 "is enabled by default when Config.CurvePreferences is nil" and that `tlsmlkem=0` reverts it. A module that declares Go 1.23 gets `tlsmlkem=0`. Go 1.24 also removed the older Kyber draft, so such a module has no post-quantum key exchange at all.
 
-The cause is the `go` line. The service's `go.mod` still said `go 1.23`. [Go's GODEBUG documentation](https://go.dev/doc/godebug) says: "When compiling a work module or workspace that declares an older Go version, the Go toolchain amends its defaults to match that older Go version as closely as possible." The [Go 1.24 release notes](https://go.dev/doc/go1.24) say X25519MLKEM768 "is enabled by default when Config.CurvePreferences is nil" and that `tlsmlkem=0` reverts it. A module that declares Go 1.23 gets `tlsmlkem=0`. Go 1.24 also removed the older Kyber draft, so such a module has no post-quantum key exchange at all.
-
-We reproduced it with the same server code and the same toolchain, changing only the `go` line (`demo/gomod-go-line/run.sh` in the repo):
+We reproduced it with the same TLS server code and the same Go 1.27.4 toolchain, changing only the `go` line (`demo/gomod-go-line/run.sh` in the repo):
 
 ```terminal
 {
@@ -280,6 +268,8 @@ For tokens you issue yourself, you have more choices. [RFC 7518](https://www.rfc
 | JWE with `RSA-OAEP` or `ECDH-ES`                             | Harvest now, decrypt later     | Keep long-term secrets out of the payload. Where both sides can share a key, use `dir`. Short expiry limits replay, not later decryption |
 | `alg: none`                                                  | Broken today                   | Reject it                                                                                                                                |
 
+Webhook signatures are usually symmetric. Stripe and GitHub sign webhooks with HMAC-SHA256, which Shor's algorithm does not break, so there is no RSA to move off there.
+
 ```bash
 where-rsa-hides jwks https://accounts.google.com/.well-known/openid-configuration
 pbpaste | where-rsa-hides jwt -      # read tokens from stdin, never from argv
@@ -313,10 +303,11 @@ What about secrets you already sent? A session protected only by a classical key
 - **The client side is not scanned.** The scanner tests what servers accept. Your own outbound connections (service to API, CI to registry) depend on your clients, and an old Go `go` line or an old OpenSSL affects those too.
 - **A published DKIM selector is not proof it signs mail.** We counted keys in DNS, not signatures on messages. Some of the RSA-1024 selectors above are probably unused.
 - **Selector guessing misses random names.** Our 43-name list cannot find Amazon SES Easy DKIM selectors or any other random ones.
-- **No verdict on the rumor.** We can say that no public evidence supports it. We cannot prove a negative.
+- **The CDN hop is a separate connection.** A site behind a CDN can negotiate X25519MLKEM768 at the edge while the hop from the CDN to the origin still uses a classical group. Scan the origin directly too.
+- **No details on the December 2 disclosures.** We do not know which cryptography they affect, and no public evidence shows that RSA-2048 is broken. Nothing in this post depends on it: the fixes above are the ones NIST had already scheduled.
 
 ## Summary
 
-RSA is still everywhere, but most of what we found is in signatures and keys. Those follow NIST's 2030 to 2035 timeline and depend on CAs and providers offering ML-DSA, though anything signed to last for years needs a plan sooner. The urgent part is key exchange, because it can be recorded today. Check that every TLS and SSH endpoint you run negotiates a hybrid group, and look for anything that pins the old defaults. In our case it was not a missing upgrade. It was an old `go` line in a `go.mod` file.
+RSA is still everywhere, but most of what we found is in signatures and keys. Those follow NIST's 2030 to 2035 timeline and depend on CAs and providers offering ML-DSA, though anything signed to last for years needs a plan sooner. The urgent part is key exchange, because it can be recorded today. Check that every TLS and SSH endpoint you run negotiates a hybrid group, and look for anything that pins the old defaults. Often the gap is not a missing upgrade but a setting that keeps the old defaults, such as an old `go` line in a `go.mod` file.
 
 Run `where-rsa-hides` once against your hosts, put the `--ci` check in a pipeline so a regression fails the build, and fix the key exchange first.
