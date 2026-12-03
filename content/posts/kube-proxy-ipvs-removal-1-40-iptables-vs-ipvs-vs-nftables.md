@@ -1,6 +1,6 @@
 ---
-title: 'IPVS Is Gone in Kubernetes 1.40: iptables vs IPVS vs nftables at 1k to 10k Services, Measured'
-excerpt: 'SIG Network has scheduled the removal of kube-proxy ipvs mode for Kubernetes 1.40. We ran iptables, ipvs and nftables side by side at 1,000, 5,000 and 10,000 Services, switched a running 10k-Service cluster from ipvs to nftables and back, and rehearsed the 1.40 failure on 1.37. Here are the numbers, what broke during the switch, and a migration checklist with a rollback.'
+title: 'Kubernetes 1.40 Disables IPVS by Default: iptables vs IPVS vs nftables at up to 10,000 Services, Measured'
+excerpt: 'kube-proxy ipvs mode is disabled by default in Kubernetes 1.40 and removed in 1.43. We ran iptables, ipvs and nftables side by side at 1,000, 5,000 and 10,000 Services, switched a running 10k-Service cluster from ipvs to nftables and back, and rehearsed the 1.40 failure on 1.37. Here are the numbers, what broke during the switch, and a migration checklist with a rollback.'
 category:
   name: 'Kubernetes'
   slug: 'kubernetes'
@@ -23,15 +23,15 @@ tags:
   - Upgrades
 ---
 
-Kubernetes 1.40 is where kube-proxy's `ipvs` mode stops working: SIG Network [scheduled the removal on 16 November 2026](https://kubernetes.io/blog/2026/11/16/ipvs-removal/), and from 1.40 kube-proxy refuses to start in `ipvs` mode unless you turn a deprecated feature gate back on. If you picked ipvs years ago because iptables did not scale, the question is what you lose by moving. We measured all three Linux modes side by side at 1,000, 5,000 and 10,000 Services on Kubernetes 1.37: nftables was the fastest at every size, on new connections, on getting new endpoints into service, and on CPU. The move itself is where the risk is. Switching a 10,000-Service node from ipvs to nftables the way the upstream post describes cut new connections through the Service we probed for almost two minutes, and broke an established one. This post has the numbers, the reason for that outage, and a migration checklist with a rollback.
+kube-proxy's `ipvs` mode is disabled by default in Kubernetes 1.40 and removed in 1.43. SIG Network [set out the plan on 16 November 2026](https://kubernetes.io/blog/2026/11/16/ipvs-removal/): from 1.40 kube-proxy refuses to start in `ipvs` mode unless you turn a deprecated feature gate back on, and in 1.43 the code is deleted, so 1.40 is the practical deadline. If you picked ipvs years ago because iptables did not scale, the question is what you lose by moving. We measured all three Linux modes side by side at 1,000, 5,000 and 10,000 Services on Kubernetes 1.37: nftables was the fastest at every size, on new connections, on getting new endpoints into service, and on CPU. The move itself is where the risk is. Switching a 10,000-Service node from ipvs to nftables the way the upstream post describes cut new connections through the Service we probed for almost two minutes, and broke an established one. This post has the numbers, the reason for that outage, and a migration checklist with a rollback.
 
 ## TL;DR
 
-- **Deadline:** 1.40, expected around August 2027. From 1.40 kube-proxy in `ipvs` mode exits at startup unless `KubeProxyIPVS: true` is set; in 1.43 the code is deleted. You can rehearse the failure on 1.37 today.
+- **Dates:** `ipvs` mode is disabled by default in 1.40 (expected around August 2027) and removed in 1.43. Disabled by default means kube-proxy in `ipvs` mode exits at startup unless `KubeProxyIPVS: true` is set, so plan for 1.40. You can rehearse the failure on 1.37 today.
 - **nftables beat ipvs on every median we measured but one.** At 10,000 Services: a new connection's handshake took 184 us (ipvs 279, iptables 453), new endpoints worked after 517 ms (ipvs 2.7 s, iptables 3.4 s), and kube-proxy used 0.5 cores under endpoint churn (ipvs 1.3, iptables 0.8). The exception: a brand-new Service at 1,000 Services worked sooner in ipvs mode, probably helped by a default. Tail latency we could not rank.
 - **iptables mode slowed down pod-to-pod connections too**, not only Service traffic: direct handshakes from a pod to a pod on the same node went from 222 us to 662 us between 1,000 and 10,000 Services.
 - **The switch is not a restart.** The new kube-proxy deletes the old mode's rules first. At 10,000 Services, the new nftables kube-proxy finished its first sync 116 s after the change, and new connections through the ClusterIP we probed failed until then; the established connection broke. Drain each node before you switch it.
-- **Rollback worked** (back to ipvs, no reboot, the established connection survived). Until 1.40 it is a ConfigMap change; on 1.40 to 1.42 it also needs the gate turned back on; from 1.43 it is gone.
+- **Rollback worked** (back to ipvs, no reboot, the established connection survived). Until 1.40 it is a ConfigMap change; on 1.40 to 1.42 it also needs the gate turned back on; from 1.43, when ipvs is removed, there is nothing to roll back to.
 - **From iptables the switch was worse:** new connections through the probed Service failed for about four and a half minutes at 10,000 Services, and even a plain kube-proxy restart in iptables mode took 501 s to finish its first sync.
 - Watch out for kube-proxy's own CPU metric: it missed 8% to 86% of the work, which runs in `iptables-restore`, `nft` and `ipset` child processes.
 
@@ -54,7 +54,7 @@ Kubernetes 1.40 is where kube-proxy's `ipvs` mode stops working: SIG Network [sc
 | 2026-11-16         | [Scheduling the removal of the kube-proxy IPVS backend](https://kubernetes.io/blog/2026/11/16/ipvs-removal/), Dan Winship, SIG Network                                                               | "we (Kubernetes SIG Network) now plan to remove it in Kubernetes 1.40. All ipvs users should therefore be planning to migrate to either the nftables or iptables backends."                                                 |
 | checked 2026-12-03 | [Virtual IPs and Service Proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/)                                                                                                      | "Support for ipvs mode will be disabled by default from Kubernetes v1.40 (you can re-enable it with the KubeProxyIPVS feature gate); ipvs mode will be fully removed in Kubernetes v1.43."                                  |
 
-So the blog post and the KEP describe the same plan in different words. In 1.40 an `ipvs` node stops working unless someone has turned the gate back on, and in 1.43 the escape hatch goes too. For planning, 1.40 is the deadline. At three minor releases a year (1.35 shipped on 17 December 2025, 1.36 on 22 April 2026, 1.37 on 26 August 2026), 1.40 lands around August 2027. If you read our [Kubernetes 1.37 release post](/posts/kubernetes-1-37-garhwal-what-shipped) before this week, it said 1.43; we have corrected it.
+The blog post says "remove it in Kubernetes 1.40", and the KEP and the docs say disabled by default in 1.40 and removed in 1.43. They describe the same plan. Disabled by default means an `ipvs` node stops working on 1.40 unless someone turns the gate back on, and in 1.43 that escape hatch goes too. For planning, treat 1.40 as the deadline. At three minor releases a year (1.35 shipped on 17 December 2025, 1.36 on 22 April 2026, 1.37 on 26 August 2026), 1.40 lands around August 2027. Our [Kubernetes 1.37 release post](/posts/kubernetes-1-37-garhwal-what-shipped) gave only the 1.43 removal date in two places; it now gives both dates everywhere.
 
 ```diagram
 {
@@ -62,8 +62,8 @@ So the blog post and the KEP describe the same plan in different words. In 1.40 
   "nodes": [
     { "label": "1.35", "sub": "deprecated, logs a warning", "icon": "activity", "tone": "amber" },
     { "label": "1.37", "sub": "KubeProxyIPVS gate, on", "icon": "gear", "tone": "amber" },
-    { "label": "1.40", "sub": "gate off: kube-proxy exits", "icon": "shield", "tone": "red" },
-    { "label": "1.43", "sub": "gate locked, code deleted", "icon": "shield", "tone": "red" },
+    { "label": "1.40", "sub": "disabled by default: kube-proxy exits", "icon": "shield", "tone": "red" },
+    { "label": "1.43", "sub": "removed: gate locked, code deleted", "icon": "shield", "tone": "red" },
     { "label": "nftables", "sub": "the replacement", "icon": "net", "tone": "green" }
   ]
 }
@@ -455,10 +455,10 @@ We wrote four claims down before the first run, with what would prove each wrong
 
 ## Summary
 
-- `ipvs` mode has a fixed end: off by default in 1.40, deleted in 1.43. On 1.37 you can already see what 1.40 will do with `KubeProxyIPVS: false`.
+- `ipvs` mode has a fixed end: disabled by default in 1.40, removed in 1.43. On 1.37 you can already see what 1.40 will do with `KubeProxyIPVS: false`.
 - On the same node, nftables beat ipvs on median handshakes, on endpoints being programmed and on CPU under churn: flat median connection latency up to 10,000 Services, new endpoints working within about half a second at the median, and the cheapest kube-proxy under churn. The exceptions were a brand-new Service at 1,000 Services, where ipvs's `minSyncPeriod` default of 0 probably helped, and p99 handshake times, which were too noisy to rank.
 - If you are on iptables, the case for nftables grows with your Service count. At 10,000 Services iptables slowed down the new connections we measured from a pod, to Services and straight to pods.
 - Plan the switch as a node-by-node, drained operation. The new kube-proxy deletes the old rules before it has programmed new ones, and at 10,000 Services that gap was almost two minutes. `kubectl rollout status` will say it is done after a few seconds; kube-proxy's `kubeproxy_sync_proxy_rules_last_timestamp_seconds` metric tells you when it really is; then check a few representative Services from that node.
-- Roll back while you still can: until 1.40 it is a ConfigMap change, from 1.43 it is not possible.
+- Roll back while you still can: until 1.40 it is a ConfigMap change, on 1.40 to 1.42 it also needs the gate turned back on, and from 1.43 it is not possible.
 
 Everything here can be rerun from the repo on a throwaway machine in about three hours. If you try it on real nodes or a newer release, we would like to see your numbers, especially the first-sync time.
