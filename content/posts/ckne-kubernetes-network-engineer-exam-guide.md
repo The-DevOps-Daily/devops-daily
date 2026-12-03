@@ -151,7 +151,7 @@ ip route
 tcpdump -ni any port 53
 ```
 
-Be able to distinguish kube-proxy modes from CNI service replacements. Inspect the actual cluster configuration before assuming `iptables` rules explain a Service. Kubernetes supports `iptables` and `nftables` modes, while the [Kubernetes 1.37 release guide](/posts/kubernetes-1-37-garhwal-what-shipped) covers why `ipvs` is deprecated and should not be the new thing you learn for this exam.
+Be able to distinguish kube-proxy modes from CNI service replacements. Inspect the actual cluster configuration before assuming `iptables` rules explain a Service. Kubernetes supports `iptables` and `nftables` modes, while the [Kubernetes 1.37 release guide](/posts/kubernetes-1-37-garhwal-what-shipped) covers why `ipvs` is deprecated and should not be the new thing you learn for this exam. To see what each mode writes on a node and the commands that inspect it, read our [iptables vs ipvs vs nftables measurements](/posts/kube-proxy-ipvs-removal-1-40-iptables-vs-ipvs-vs-nftables).
 
 ### Service Networking and DNS: prove the backend set
 
