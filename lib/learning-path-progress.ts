@@ -1,10 +1,10 @@
 // Progress for learning path steps, read from and written to the same
 // localStorage keys the content pages use. Guide chapters, exercise steps,
 // checklist items and interview questions go through writeLocalStorage, so
-// Pro progress sync (lib/pro-sync/content.ts) records them like a tick on the
+// progress sync (lib/pro-sync/content.ts) records them like a tick on the
 // page itself. Pages that save nothing (posts, quizzes, flashcards,
-// simulators, challenges) get a "done" mark in MANUAL_KEY, kept in this
-// browser only.
+// simulators, challenges) get a "done" mark in MANUAL_KEY, which syncs as the
+// "mark" item type for signed-in readers and stays in this browser otherwise.
 
 import type { StepTrack } from './learning-path-types';
 
@@ -88,6 +88,3 @@ export function withStepDone(track: StepTrack, value: unknown, done: boolean, no
     }
   }
 }
-
-/** Saved to a free DevOps Daily account when sync is on; manual marks stay in this browser. */
-export const syncsToAccount = (track: StepTrack) => track.kind !== 'manual';

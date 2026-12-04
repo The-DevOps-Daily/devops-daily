@@ -9,7 +9,7 @@
   "tags": ["linux", "bash", "ssh", "nginx"],
   "order": 1,
   "updatedAt": "2026-12-04",
-  "next": "docker",
+  "next": "git",
   "prerequisites": [
     "A computer with a terminal. Windows works with WSL.",
     "No Linux or programming experience needed."

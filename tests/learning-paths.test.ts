@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   getAllLearningPaths,
   getPathPlacements,
@@ -10,11 +10,17 @@ import {
 import { doneItems, exerciseKey, guideKey, withStepDone } from '@/lib/learning-path-progress';
 import { ADAPTERS } from '@/lib/pro-sync/content';
 import type { StepTrack } from '@/lib/learning-path-types';
+import { freeRealLab, pathCta } from '@/lib/pro/path-cta';
+import { parsePricing } from '@/lib/pro/pricing';
+import savedPricing from '@/lib/pro/pricing.json';
 
 const dir = path.join(process.cwd(), 'content', 'learning-paths');
 const files = fs.readdirSync(dir).filter((file) => file.endsWith('.json'));
 
 describe('learning path content', () => {
+  // The first load reads every post, guide and quiz; slow machines need longer than 5 s.
+  beforeAll(() => getAllLearningPaths(), 60_000);
+
   it('has the paths', () => {
     expect(files.length).toBeGreaterThanOrEqual(5);
   });
@@ -23,6 +29,8 @@ describe('learning path content', () => {
   // throws on a slug, guide chapter, simulator or Pro link that does not exist.
   it('resolves every step to a real page', async () => {
     const paths = await getAllLearningPaths();
+    // "learning-paths" is the hub's cover key in generate-content-og.ts.
+    expect(paths.map((p) => p.slug)).not.toContain('learning-paths');
     expect(paths.map((p) => p.slug).sort()).toEqual(
       files.map((file) => file.replace(/\.json$/, '')).sort()
     );
@@ -31,6 +39,9 @@ describe('learning path content', () => {
         expect(step.href, step.id).toMatch(/^\/[a-z0-9-/#]+$/);
         expect(step.minutes, step.id).toBeGreaterThan(0);
         expect(step.title, step.id).not.toBe('');
+        if (step.track.kind === 'manual') {
+          expect(ADAPTERS.mark.ownerOf(step.track.items[0]), step.id).toBe('all');
+        }
       }
     }
   });
@@ -107,16 +118,41 @@ describe('learning path progress', () => {
     expect(doneItems(interview, withStepDone(interview, {}, true))).toEqual(['q']);
   });
 
-  // The page keys must be the ones Pro sync watches, or path ticks never reach the account.
+  // The keys must be the ones progress sync watches, or path ticks never reach the account.
   it('writes the keys Pro progress sync reads', () => {
     expect(ADAPTERS.guide.owner(guide.key)).toBe('x');
     expect(ADAPTERS.exercise.owner(exercise.key)).toBe('x');
     expect(ADAPTERS.checklist.owner(checklist.key)).toBe('x');
     expect(ADAPTERS.interview.owner(interview.key)).toBe('all');
+    expect(ADAPTERS.mark.owner(manual.key)).toBe('all');
     for (const type of ['guide', 'exercise', 'checklist', 'interview'] as const) {
       expect(ADAPTERS[type].owner(manual.key)).toBeNull();
     }
     const synced = ADAPTERS.exercise.read('x', withStepDone(exercise, null, true));
     expect(Object.keys(synced).sort()).toEqual(['x/s1', 'x/s2']);
+    expect(Object.keys(ADAPTERS.mark.read('all', withStepDone(manual, null, true)))).toEqual([
+      'post/p',
+    ]);
+  });
+});
+
+describe('the labs card wording', () => {
+  it('follows the free plan the learning app reports, unless set by hand', () => {
+    const pricing = parsePricing(savedPricing)!;
+    const withFreeLab = structuredClone(pricing);
+    withFreeLab.plans.free.features.push(
+      '1 free lab session: 20 minutes on a real machine, after you verify your email'
+    );
+    expect(freeRealLab('auto', withFreeLab)).toBe(true);
+    expect(freeRealLab(true, pricing)).toBe(true);
+    expect(freeRealLab(false, withFreeLab)).toBe(false);
+    expect(freeRealLab('auto', null)).toBe(false);
+  });
+
+  it('promises a real machine to free accounts only while LABS_FREE is on', () => {
+    expect(pathCta(false).body).not.toMatch(/real machine after/);
+    expect(pathCta(false).badges.real).toBe('Pro');
+    expect(pathCta(true).body).toMatch(/one 20-minute session on a real machine/);
+    for (const on of [true, false]) expect(pathCta(on).body).not.toMatch(/\u2014/);
   });
 });

@@ -7,9 +7,9 @@
   "level": "beginner",
   "category": "Docker",
   "tags": ["docker", "containers"],
-  "order": 2,
+  "order": 3,
   "updatedAt": "2026-12-04",
-  "next": "kubernetes",
+  "next": "ci-cd",
   "prerequisites": [
     "Comfortable in a Linux terminal. The Linux Basics to First Deploy path covers it."
   ],

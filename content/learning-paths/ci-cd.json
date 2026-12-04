@@ -7,10 +7,10 @@
   "level": "beginner",
   "category": "CI/CD",
   "tags": ["ci-cd", "github actions"],
-  "order": 5,
+  "order": 4,
   "updatedAt": "2026-12-04",
-  "next": "observability",
-  "prerequisites": ["Basic Git: commit, branch and push.", "A GitHub account."],
+  "next": "aws",
+  "prerequisites": ["Basic Git: commit, branch and push. The Git path covers it.", "A GitHub account."],
   "outcomes": [
     "Explain continuous integration, delivery and deployment",
     "Write GitHub Actions workflows that build, test and cache",
@@ -184,5 +184,5 @@
       ]
     }
   ],
-  "pro": ["git-merge-conflicts", "path-aws-devops-pro"]
+  "pro": ["git-concepts", "git-merge-conflicts", "path-aws-devops-pro"]
 }

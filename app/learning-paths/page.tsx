@@ -9,6 +9,7 @@ import { STEP_ICONS } from '@/components/learning-paths/step-icons';
 import { getAllLearningPaths } from '@/lib/learning-paths';
 import {
   formatHours,
+  LEVELS,
   roundHours,
   STEP_TYPE_LABELS,
   type LearningPath,
@@ -19,8 +20,8 @@ const TITLE = 'DevOps Learning Paths: Linux, Docker, Kubernetes and More';
 const DESCRIPTION =
   'Free, ordered learning paths that take you step by step through our guides, simulators, exercises and quizzes, with your progress saved as you go.';
 
-// The roadmaps hub image until the paths hub has its own.
-const IMAGE = '/images/pages/roadmaps.jpg';
+// Made by scripts/generate-content-og.ts (--only=path/learning-paths).
+const IMAGE = '/images/pages/learning-paths.jpg';
 
 export const metadata: Metadata = {
   title: { absolute: `${TITLE} | DevOps Daily` },
@@ -37,6 +38,12 @@ export const metadata: Metadata = {
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+const LEVEL_HEADINGS = {
+  beginner: 'start here: beginner paths',
+  intermediate: 'next: intermediate paths',
+  advanced: 'advanced paths',
+} as const;
 
 function PathCard({ learningPath, index }: { learningPath: LearningPath; index: number }) {
   const { totals } = learningPath;
@@ -126,7 +133,7 @@ const HOW = [
   },
   {
     title: 'Labs when you want more',
-    text: 'Every path ends with Pro labs on real machines and exam prep for the people who want to keep going.',
+    text: 'Every path ends with guided labs in our learning app, free with an account. Pro adds real machines and the full exam prep.',
   },
 ];
 
@@ -154,16 +161,34 @@ export default async function LearningPathsPage() {
           { label: 'hours of learning', value: roundHours(minutes) },
         ]}
         breadcrumbs={[{ label: 'Learning Paths' }]}
-        aside={<HeroArt name="roadmaps" />}
+        aside={<HeroArt name="learning-paths" />}
       />
 
       <section className="py-10 md:py-14">
         <div className="container mx-auto max-w-6xl px-4">
-          <div className="grid gap-6 md:grid-cols-2">
-            {paths.map((learningPath, index) => (
-              <PathCard key={learningPath.slug} learningPath={learningPath} index={index} />
-            ))}
-          </div>
+          {LEVELS.map((level) => {
+            const group = paths.filter((p) => p.level === level);
+            if (group.length === 0) return null;
+            return (
+              <section key={level} aria-labelledby={`level-${level}`} className="mb-12 last:mb-0">
+                <h2
+                  id={`level-${level}`}
+                  className="mb-4 font-mono text-xs font-normal text-muted-foreground"
+                >
+                  {`// ${LEVEL_HEADINGS[level]}`}
+                </h2>
+                <div className="grid gap-6 md:grid-cols-2">
+                  {group.map((learningPath) => (
+                    <PathCard
+                      key={learningPath.slug}
+                      learningPath={learningPath}
+                      index={paths.indexOf(learningPath)}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
 
           <h2 className="mt-16 font-mono text-xs font-normal text-muted-foreground">
             {'// how paths work'}

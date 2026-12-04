@@ -32,79 +32,128 @@ import {
 
 const DIR = path.join(process.cwd(), 'content', 'learning-paths');
 
-/** Pages on learning.devops-daily.com a path may send readers to. */
+/**
+ * Pages on learning.devops-daily.com a path may send readers to. "free": the
+ * guided labs, open to any account. "real": a real machine, Pro (or the one
+ * free session when LABS_FREE is on). "preview": exam prep with a free preview.
+ */
 export const PRO_LINKS: Record<string, ProLink> = {
   'linux-terminal': {
-    title: 'Linux terminal lab',
+    title: 'Guided Linux lab',
     description: 'Files, permissions, processes, pipes and redirection, with every step checked.',
     path: '/labs/linux-terminal',
+    access: 'free',
   },
   'linux-real': {
     title: 'Linux on a real machine',
     description: 'The same lessons on a real Linux box that starts just for you.',
     path: '/labs/linux-terminal/real',
+    access: 'real',
   },
   'docker-terminal': {
-    title: 'Docker lab',
+    title: 'Guided Docker lab',
     description: 'Run containers, debug services, build images and manage Compose stacks.',
     path: '/labs/docker-terminal',
+    access: 'free',
   },
   'kubernetes-terminal': {
-    title: 'Kubernetes lab',
+    title: 'Guided Kubernetes lab',
     description: 'Create workloads, expose Services, roll out changes and debug Pods with kubectl.',
     path: '/labs/kubernetes-terminal',
+    access: 'free',
   },
   'kubernetes-rbac': {
     title: 'Kubernetes RBAC lab',
-    description: 'Grant the least access a workload needs, then prove it with real checks.',
+    description: 'Grant the least access a workload needs, then prove it step by step.',
     path: '/labs/kubernetes-rbac',
+    access: 'free',
   },
   'break-fix': {
     title: 'Break-fix missions',
     description:
       'Fix a full disk, a service that will not start, a taken port and a crash-looping Pod.',
     path: '/labs/break-fix',
+    access: 'free',
   },
   'terraform-terminal': {
-    title: 'Terraform lab',
+    title: 'Guided Terraform lab',
     description: 'init, plan, apply and state, with your progress saved between sessions.',
     path: '/labs/terraform-terminal',
+    access: 'free',
   },
   'terraform-real': {
     title: 'Terraform on a real machine',
     description: 'Real terraform commands against a disposable environment.',
     path: '/labs/terraform-terminal/real',
+    access: 'real',
   },
   'promql-playground': {
-    title: 'PromQL lab',
+    title: 'Guided PromQL lab',
     description: 'Write the queries behind real dashboards and alerts, checked as you go.',
     path: '/labs/promql-playground',
+    access: 'free',
+  },
+  'promql-real': {
+    title: 'PromQL on a real Prometheus',
+    description: 'The same queries against a real Prometheus that starts just for you.',
+    path: '/labs/promql-playground/real',
+    access: 'real',
+  },
+  'git-concepts': {
+    title: 'Guided Git lab',
+    description: 'Stage, commit, branch, merge, fetch and rebase, with every step checked.',
+    path: '/labs/git-concepts',
+    access: 'free',
+  },
+  'git-real': {
+    title: 'Git on a real repository',
+    description: 'The same lessons with real git, a real repository and a real remote.',
+    path: '/labs/git-concepts/real',
+    access: 'real',
   },
   'git-merge-conflicts': {
-    title: 'Git merge conflicts lab',
-    description: 'Resolve merges and rebases that stopped halfway, with real git.',
+    title: 'Merge conflict lab',
+    description:
+      'Read conflict markers, resolve by editing, and take a whole side when that is right.',
     path: '/labs/git-merge-conflicts',
+    access: 'free',
   },
   'path-cka': {
     title: 'CKA exam prep',
     description:
       'The Certified Kubernetes Administrator domains, with quizzes and mock interviews.',
     path: '/paths/cka',
+    access: 'preview',
   },
   'path-ckad': {
     title: 'CKAD exam prep',
     description: 'The Kubernetes application developer exam, domain by domain.',
     path: '/paths/ckad',
+    access: 'preview',
+  },
+  'path-cks': {
+    title: 'CKS exam prep',
+    description: 'The Kubernetes security specialist exam, domain by domain.',
+    path: '/paths/cks',
+    access: 'preview',
   },
   'path-terraform-associate': {
     title: 'Terraform Associate exam prep',
     description: 'The HashiCorp exam domains, with practice that adapts to your gaps.',
     path: '/paths/terraform-associate',
+    access: 'preview',
+  },
+  'path-aws-saa': {
+    title: 'AWS Solutions Architect Associate prep',
+    description: 'Secure, resilient, fast and cost-aware designs for the SAA-C03 exam.',
+    path: '/paths/aws-solutions-architect-associate',
+    access: 'preview',
   },
   'path-aws-devops-pro': {
     title: 'AWS DevOps Engineer Professional prep',
     description: 'SDLC automation, IaC, monitoring and incident response for the DOP-C02 exam.',
     path: '/paths/aws-devops-engineer-professional',
+    access: 'preview',
   },
 };
 

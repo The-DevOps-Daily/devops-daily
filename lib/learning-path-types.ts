@@ -54,6 +54,7 @@ export interface ProLink {
   description: string;
   /** Path on learning.devops-daily.com, e.g. "/labs/docker-terminal". */
   path: string;
+  access: 'free' | 'real' | 'preview';
 }
 
 export interface LearningPath {

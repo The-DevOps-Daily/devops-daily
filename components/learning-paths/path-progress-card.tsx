@@ -33,7 +33,7 @@ function AccountLine() {
       >
         Create a free account
       </a>{' '}
-      to keep guide, exercise, checklist and interview progress on every device.
+      to keep it on every device.
     </p>
   );
 }

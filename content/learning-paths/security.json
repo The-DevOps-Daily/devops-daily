@@ -1,0 +1,189 @@
+{
+  "slug": "security",
+  "title": "Security Basics for DevOps",
+  "shortTitle": "Security",
+  "seoTitle": "Learn DevSecOps Basics: Threats, Secrets, Pipelines and Containers",
+  "description": "A free DevSecOps path: security principles, threat modeling, the OWASP Top 10, secrets, TLS, scanning in CI/CD and container hardening.",
+  "level": "intermediate",
+  "category": "Security",
+  "tags": ["security", "devsecops"],
+  "order": 9,
+  "updatedAt": "2026-12-04",
+  "prerequisites": [
+    "Comfortable with Linux, Git and a CI/CD pipeline. The earlier paths cover them.",
+    "Docker basics help for the last stage."
+  ],
+  "outcomes": [
+    "Apply least privilege and defense in depth to real systems",
+    "Find threats in a design with STRIDE before you write code",
+    "Spot the common web flaws from the OWASP Top 10",
+    "Keep secrets out of repositories and rotate them",
+    "Add scanning and security gates to a pipeline, and harden containers"
+  ],
+  "stages": [
+    {
+      "title": "Principles",
+      "summary": "The ideas every security decision comes back to.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "security-principles",
+          "parts": ["01-cia-triad"],
+          "why": "Confidentiality, integrity and availability, with examples you will meet at work."
+        },
+        {
+          "type": "guide",
+          "slug": "security-principles",
+          "parts": ["02-defense-in-depth"],
+          "why": "Layers of controls, and how to test that each one works."
+        },
+        {
+          "type": "guide",
+          "slug": "security-principles",
+          "parts": ["03-least-privilege"],
+          "why": "Least privilege for databases, Linux, Kubernetes and cloud IAM."
+        },
+        {
+          "type": "guide",
+          "slug": "security-principles",
+          "parts": ["04-zero-trust"],
+          "why": "Check identity on every request instead of trusting the network."
+        },
+        {
+          "type": "interview",
+          "slug": "zero-trust-architecture",
+          "why": "Explain zero trust without the buzzwords."
+        }
+      ]
+    },
+    {
+      "title": "Threats and common flaws",
+      "summary": "Find problems in a design early, and know the flaws attackers try first.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "threat-modeling",
+          "parts": ["01-stride"],
+          "why": "Walk a design with STRIDE and write down the threats."
+        },
+        {
+          "type": "guide",
+          "slug": "owasp-top-10",
+          "parts": ["01-broken-access-control"],
+          "why": "The most common web flaw: users reaching data that is not theirs."
+        },
+        {
+          "type": "guide",
+          "slug": "owasp-top-10",
+          "parts": ["03-injection"],
+          "why": "SQL and command injection, and the fixes that hold."
+        },
+        {
+          "type": "guide",
+          "slug": "owasp-top-10",
+          "parts": ["05-security-misconfiguration"],
+          "why": "Default settings and open doors that leak data."
+        }
+      ]
+    },
+    {
+      "title": "Secrets and encryption",
+      "summary": "Keep keys and passwords out of code, and protect data in transit.",
+      "steps": [
+        {
+          "type": "post",
+          "slug": "secrets-management-guide",
+          "why": "Vault, AWS Secrets Manager and Azure Key Vault compared."
+        },
+        {
+          "type": "post",
+          "slug": "pre-commit-hooks-security-guide",
+          "why": "Stop secrets before they reach the repository."
+        },
+        {
+          "type": "interview",
+          "slug": "secrets-management",
+          "why": "Answer the secrets questions interviews ask."
+        },
+        {
+          "type": "guide",
+          "slug": "cryptography-essentials",
+          "parts": ["03-tls-ssl"],
+          "why": "TLS handshakes and a safe server setup."
+        },
+        {
+          "type": "simulator",
+          "slug": "ssl-tls-handshake",
+          "minutes": 15,
+          "why": "Step through a TLS handshake message by message."
+        },
+        {
+          "type": "exercise",
+          "slug": "infrastructure-security-vault-sops",
+          "why": "Manage secrets with Vault and SOPS, hands on."
+        }
+      ]
+    },
+    {
+      "title": "Secure the pipeline",
+      "summary": "Let CI find problems before they ship.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "sast-tools",
+          "parts": ["01-sast-fundamentals"],
+          "why": "How static analysis finds flaws in source code."
+        },
+        {
+          "type": "post",
+          "slug": "dependency-scanning-guide",
+          "why": "Find vulnerable dependencies before attackers do."
+        },
+        {
+          "type": "guide",
+          "slug": "security-gates",
+          "parts": ["02-vulnerability-gates"],
+          "why": "Block builds on exploited CVEs, not on every warning."
+        },
+        {
+          "type": "post",
+          "slug": "software-supply-chain-security",
+          "why": "SBOMs, signing and SLSA for your pipeline."
+        },
+        {
+          "type": "post",
+          "slug": "dast-integration-guide",
+          "why": "Test the running app in CI with OWASP ZAP."
+        }
+      ]
+    },
+    {
+      "title": "Containers and response",
+      "summary": "Harden what you run, and know what to do when something goes wrong.",
+      "steps": [
+        {
+          "type": "checklist",
+          "slug": "docker-security",
+          "why": "Go through the container settings that matter most."
+        },
+        {
+          "type": "post",
+          "slug": "ghostlock-cve-2026-43499-container-boundary",
+          "why": "Why a container is not a security boundary on its own."
+        },
+        {
+          "type": "simulator",
+          "slug": "k8s-rbac-simulator",
+          "minutes": 15,
+          "why": "Grant a workload only the access it needs."
+        },
+        {
+          "type": "quiz",
+          "slug": "security-incident-response-quiz",
+          "why": "Test how you would handle a security incident."
+        }
+      ]
+    }
+  ],
+  "pro": ["kubernetes-rbac", "path-cks"]
+}

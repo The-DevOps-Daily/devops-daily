@@ -7,8 +7,9 @@
   "level": "intermediate",
   "category": "Observability",
   "tags": ["observability", "monitoring", "opentelemetry"],
-  "order": 6,
+  "order": 8,
   "updatedAt": "2026-12-04",
+  "next": "security",
   "prerequisites": [
     "Comfortable on a Linux server.",
     "Docker basics help for the hands-on exercises."
@@ -172,5 +173,5 @@
       ]
     }
   ],
-  "pro": ["promql-playground", "break-fix"]
+  "pro": ["promql-playground", "promql-real", "break-fix"]
 }

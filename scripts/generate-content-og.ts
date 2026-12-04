@@ -301,6 +301,17 @@ async function collectItems(): Promise<CoverItem[]> {
       ogSuffix: true,
     });
   }
+  // The /learning-paths hub's share image, next to the other hub images.
+  items.push({
+    type: 'path',
+    slug: 'learning-paths',
+    title: 'DevOps Learning Paths: Linux, Git, Docker, Kubernetes and More',
+    category: 'Free',
+    topicCategory: 'devops',
+    typeLabel: 'Learning paths',
+    directory: 'pages',
+    ogSuffix: false,
+  });
 
   return items;
 }

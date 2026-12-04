@@ -7,9 +7,9 @@
   "level": "intermediate",
   "category": "Terraform",
   "tags": ["terraform", "infrastructure as code"],
-  "order": 4,
+  "order": 7,
   "updatedAt": "2026-12-04",
-  "next": "ci-cd",
+  "next": "observability",
   "prerequisites": [
     "Comfortable in a terminal.",
     "A cloud account helps for the last stage. Free tiers work."
