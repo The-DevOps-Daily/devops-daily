@@ -10,6 +10,7 @@ const NAMES: Record<string, string> = {
   checklist: 'checklists',
   exercise: 'exercises',
   interview: 'interview questions',
+  mark: 'learning path steps',
 };
 
 /** "roadmaps, guides and checklists" */

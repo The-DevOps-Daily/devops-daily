@@ -219,6 +219,8 @@ function fakeLearnApp(
     signedIn?: boolean;
     /** Items the server refuses with 400 "Item N: ...", like an id it does not know. */
     refuse?: (item: SyncItem) => boolean;
+    /** The 400 text after "Item N: " (an older app says "unknown type or state, ..." for a new type). */
+    refuseError?: string;
     /** Extra rows a GET returns, junk included. */
     junk?: unknown[];
   } = {}
@@ -252,7 +254,8 @@ function fakeLearnApp(
       const { items } = JSON.parse(String(init.body)) as { items: SyncItem[] };
       puts.push(items);
       const bad = opts.refuse ? items.findIndex(opts.refuse) : -1;
-      if (bad >= 0) return json({ error: `Item ${bad}: unknown item id.` }, 400);
+      if (bad >= 0)
+        return json({ error: `Item ${bad}: ${opts.refuseError ?? 'unknown item id.'}` }, 400);
       for (const i of items) {
         const row = rows.get(key(i));
         if (!row || row.clientUpdatedAt < i.clientUpdatedAt)
@@ -509,6 +512,7 @@ describe('content adapters', () => {
       'ci-cd-github-actions'
     );
     expect(owner('interview', 'interview_progress_all')).toBe('all');
+    expect(owner('mark', 'learning-paths-done')).toBe('all');
     for (const key of [
       'guide--completed',
       'guide-A-completed',
@@ -520,10 +524,30 @@ describe('content adapters', () => {
       'roadmap-progress:v1',
       'pro-sync:outbox',
     ]) {
-      for (const type of ['guide', 'checklist', 'exercise', 'interview'] as const) {
+      for (const type of ['guide', 'checklist', 'exercise', 'interview', 'mark'] as const) {
         expect(owner(type, key), `${type} ${key}`).toBeNull();
       }
     }
+    // Marks: only the kinds the learning app takes.
+    expect(
+      ADAPTERS.mark.read('all', ['post/a', 'quiz/b', 'simulator/c', 'guide/d', 'post', 'Post/a', 3])
+    ).toEqual({ 'post/a': 'done', 'quiz/b': 'done', 'simulator/c': 'done' });
+    expect(
+      ADAPTERS.mark.write(
+        'all',
+        ['post/a', 'quiz/b'],
+        [
+          { itemType: 'mark', itemId: 'quiz/b', state: 'cleared', data: null, clientUpdatedAt: T },
+          {
+            itemType: 'mark',
+            itemId: 'challenge/c',
+            state: 'done',
+            data: null,
+            clientUpdatedAt: T,
+          },
+        ]
+      )
+    ).toEqual(['post/a', 'challenge/c']);
 
     expect(ADAPTERS.guide.read('g', ['01-intro', '02-setup', 'Bad Id', 3])).toEqual({
       'g/01-intro': 'done',
@@ -674,6 +698,7 @@ async function tickEverything(write: (key: string, value: unknown) => void) {
   write('interview_progress_all', {
     'argocd-app-of-apps-vs-applicationsets': { reviewed: true, confident: true },
   });
+  write('learning-paths-done', ['post/how-docker-works-under-the-hood']);
 }
 
 async function writer() {
@@ -692,6 +717,7 @@ describe('content sync between two browsers', () => {
     'checklist aws-security/enable-mfa',
     'exercise ci-cd-github-actions/project-setup',
     'interview argocd-app-of-apps-vs-applicationsets',
+    'mark post/how-docker-works-under-the-hood',
   ];
 
   it('each type ticked on one browser shows up on a fresh one, and unticks follow', async () => {
@@ -701,7 +727,13 @@ describe('content sync between two browsers', () => {
     await tickEverything(write);
     flushNow(one);
     await vi.waitFor(() =>
-      expect(ids.map((id) => app.rows.get(id)?.state)).toEqual(['done', 'done', 'done', 'done'])
+      expect(ids.map((id) => app.rows.get(id)?.state)).toEqual([
+        'done',
+        'done',
+        'done',
+        'done',
+        'done',
+      ])
     );
 
     const two = await startBrowser(app);
@@ -716,6 +748,7 @@ describe('content sync between two browsers', () => {
       reviewed: true,
       confident: true,
     });
+    expect(got('learning-paths-done')).toEqual(['post/how-docker-works-under-the-hood']);
     // B pushed nothing back: it only took the server's items.
     expect(app.calls.filter((c) => c.startsWith('PUT')).length).toBe(1);
 
@@ -730,9 +763,11 @@ describe('content sync between two browsers', () => {
       isStarted: true,
     });
     write('interview_progress_all', {});
+    write('learning-paths-done', []);
     flushNow(one);
     await vi.waitFor(() =>
       expect(ids.map((id) => app.rows.get(id)?.state)).toEqual([
+        'cleared',
         'cleared',
         'cleared',
         'cleared',
@@ -765,6 +800,7 @@ describe('content sync between two browsers', () => {
       'checklist',
       'exercise',
       'interview',
+      'mark',
     ]);
   });
 
@@ -862,6 +898,32 @@ describe('a bad item or row does not stop sync', () => {
     write('checklist_progress_c', { a: true, b: true });
     flushNow(b);
     await vi.waitFor(() => expect(app.rows.get('checklist c/b')?.state).toBe('done'));
+  });
+
+  it('an older learning app that does not know marks: no error, marks stay local, the rest lands', async () => {
+    const app = fakeLearnApp({
+      refuse: (i) => i.itemType === 'mark',
+      refuseError: 'unknown type or state, or a malformed field.',
+    });
+    const b = await startBrowser(app);
+    const statuses: string[] = [];
+    b.win.addEventListener('pro-sync:status', (e: Event) =>
+      statuses.push((e as CustomEvent<string>).detail)
+    );
+    const write = await writer();
+    const marks = Array.from({ length: 30 }, (_, i) => `post/p${i}`);
+    write('learning-paths-done', marks);
+    write('guide-g-completed', ['01-intro']);
+    flushNow(b);
+    await vi.waitFor(() => expect(app.rows.get('guide g/01-intro')?.state).toBe('done'));
+    // One refusal drops every mark, not one request per mark.
+    expect(app.puts.filter((batch) => batch.some((i) => i.itemType === 'mark')).length).toBe(1);
+    expect([...app.rows.keys()].some((k) => k.startsWith('mark '))).toBe(false);
+    expect(JSON.parse(b.storage.getItem('learning-paths-done')!)).toEqual(marks);
+    expect(JSON.parse(b.storage.getItem('pro-sync:outbox')!)).toEqual([]);
+    expect(statuses.at(-1)).toBe('saved');
+    // Offered again on a later page view, for when the learning app is updated.
+    expect(JSON.parse(b.storage.getItem('pro-sync:merged')!)).not.toContain('mark');
   });
 
   it('junk rows from the server are skipped and the good ones applied', async () => {

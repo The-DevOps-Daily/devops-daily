@@ -17,6 +17,7 @@ import { RelatedContent } from '@/components/related-content'
 import { RelatedAcrossTypes } from '@/components/related-across-types'
 import { getRelatedAcrossTypes } from '@/lib/related-cross-type'
 import { CarbonAds } from '@/components/carbon-ads'
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 interface FlashcardPageProps {
   params: Promise<{
@@ -81,6 +82,7 @@ export default async function FlashcardPage({ params }: FlashcardPageProps) {
       {/* Flashcard Set Info */}
       <section className="py-12 container mx-auto px-4">
         <div className="max-w-4xl mx-auto">
+          <PathBanner type="flashcards" slug={flashcardSet.id} className="mb-8" />
           <div className="flex items-start gap-6 mb-8">
             <div
               className="w-16 h-16 rounded-xl flex items-center justify-center text-white shrink-0"

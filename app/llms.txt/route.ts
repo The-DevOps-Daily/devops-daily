@@ -12,6 +12,7 @@ import { interviewQuestions } from '@/content/interview-questions';
 import { getInterviewQuestionHref } from '@/lib/interview-utils';
 import { getAllComparisons } from '@/lib/comparisons';
 import { getAllChallenges } from '@/lib/challenges';
+import { getAllLearningPaths } from '@/lib/learning-paths';
 
 export const dynamic = 'force-static';
 
@@ -32,6 +33,7 @@ export async function GET() {
       getAllChecklists(),
       getAllChallenges(),
     ]);
+  const learningPaths = await getAllLearningPaths();
   const simulators = games.filter((g) => g.type === 'simulator');
   const playable = games.filter((g) => g.type === 'game');
 
@@ -58,6 +60,7 @@ export async function GET() {
 - [News](${baseUrl}/news): Weekly curated DevOps news digests
 - [Simulators](${baseUrl}/simulators): ${simulators.length} hands-on DevOps labs that run in the browser
 - [Games](${baseUrl}/games): Opsville, a pixel-art DevOps town, plus ${playable.length} arcade and party games
+- [Learning Paths](${baseUrl}/learning-paths): Ordered, step-by-step paths through the free content for one topic at a time
 - [Roadmap](${baseUrl}/roadmap): DevOps learning path from beginner to expert
 - [Roadmaps](${baseUrl}/roadmaps): Structured learning paths (Junior, DevSecOps)
 - [Books](${baseUrl}/books): Curated DevOps book recommendations
@@ -96,6 +99,10 @@ ${checklists.map((c) => `- [${c.title}](${baseUrl}/checklists/${c.slug}): ${c.de
 ## Challenges
 
 ${challenges.map((c) => `- [${c.title}](${baseUrl}/challenges/${c.slug}): ${c.description} (${c.difficulty}, about ${c.minutes} minutes)`).join('\n')}
+
+## Learning Paths
+
+${learningPaths.map((p) => `- [${p.title}](${baseUrl}/learning-paths/${p.slug}): ${p.description} (${p.level}, ${p.totals.steps} steps)`).join('\n')}
 
 ## Interview Questions
 

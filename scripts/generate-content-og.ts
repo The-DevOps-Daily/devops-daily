@@ -45,6 +45,7 @@ interface JsonContentRecord {
   id?: string;
   slug?: string;
   title?: string;
+  seoTitle?: string;
   category?: string;
   tags?: unknown[];
   coverArt?: unknown;
@@ -286,6 +287,31 @@ async function collectItems(): Promise<CoverItem[]> {
       ogSuffix: true,
     });
   }
+
+  for (const learningPath of await readJsonDirectory('content/learning-paths')) {
+    items.push({
+      type: 'path',
+      slug: required(learningPath.slug, 'learning path slug'),
+      title: required(learningPath.seoTitle || learningPath.title, 'learning path title'),
+      category: learningPath.category || 'DevOps',
+      topicCategory: learningPath.category,
+      tags: learningPath.tags,
+      coverArt: learningPath.coverArt,
+      directory: 'learning-paths',
+      ogSuffix: true,
+    });
+  }
+  // The /learning-paths hub's share image, next to the other hub images.
+  items.push({
+    type: 'path',
+    slug: 'learning-paths',
+    title: 'DevOps Learning Paths: Linux, Git, Docker, Kubernetes and More',
+    category: 'Free',
+    topicCategory: 'devops',
+    typeLabel: 'Learning paths',
+    directory: 'pages',
+    ogSuffix: false,
+  });
 
   return items;
 }
