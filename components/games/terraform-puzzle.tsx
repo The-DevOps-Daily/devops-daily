@@ -352,7 +352,8 @@ function EvidencePanel({
         ref={scrollRef}
         id={`tfp-${layout}-evidence`}
         tabIndex={-1}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pt-0 [scrollbar-width:thin] focus:outline-none"
+        data-sim-scroll=""
+        className="min-h-0 flex-1 overflow-y-auto p-3 pt-0 [scrollbar-width:thin] focus:outline-none"
       >
         {active?.transcript && <TerminalView t={active.transcript} wrap={wrap} />}
         {active?.file && <FileView f={active.file} wrap={wrap} />}

@@ -114,6 +114,7 @@ export function Header() {
   return (
     <header
       ref={headerRef}
+      data-site-header=""
       className={cn(
         'bg-background/95 print:hidden',
         onSimulator ? 'relative' : 'sticky top-0',

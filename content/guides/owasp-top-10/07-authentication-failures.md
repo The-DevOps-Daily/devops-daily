@@ -313,7 +313,7 @@ OWASP's first prevention point is MFA wherever possible, because it stops creden
 
 - **Passkeys (WebAuthn/FIDO2)** are phishing-resistant: the browser binds the credential to your site's domain, so a lookalike site cannot use it. Offer them first, and consider them as the primary login instead of a password.
 - **Authenticator app codes (TOTP)** are a solid fallback, but a phishing page can relay them in real time.
-- **SMS and email codes** are the weakest options, because of SIM swaps and mailbox takeovers.
+- **SMS and email codes** are the weakest options, because of SIM swaps and mailbox takeovers. If you still send email codes, [our tested setup for email verification codes](/posts/email-verification-codes-what-works-today) covers expiry, attempt limits, origin binding and the new `OTP-Token` header.
 
 OWASP also lists weak MFA fallbacks as a failure: if "I lost my phone" leads to a security question, the attacker uses that path. Recovery codes issued at enrollment are the usual answer. For the implementation, use your identity provider's MFA, or a maintained library such as SimpleWebAuthn for passkeys, rather than writing the protocol yourself.
 

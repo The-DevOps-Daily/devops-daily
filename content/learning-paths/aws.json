@@ -1,0 +1,189 @@
+{
+  "slug": "aws",
+  "title": "AWS Fundamentals",
+  "shortTitle": "AWS",
+  "seoTitle": "Learn AWS Step by Step: IAM, EC2, S3, VPC and More, Free",
+  "description": "A free, ordered AWS path: accounts and IAM, EC2, S3, VPC networking, databases, load balancing, Lambda, monitoring and cost control.",
+  "level": "beginner",
+  "category": "AWS",
+  "tags": ["aws", "cloud"],
+  "order": 5,
+  "updatedAt": "2026-12-04",
+  "next": "kubernetes",
+  "prerequisites": [
+    "Comfortable in a Linux terminal.",
+    "An AWS account helps. The free tier covers most steps; set a budget alert first."
+  ],
+  "outcomes": [
+    "Set up an account safely, with IAM users, roles and MFA",
+    "Launch servers on EC2 and store files in S3",
+    "Design a VPC with public and private subnets",
+    "Pick between EC2, RDS, load balancers and Lambda for a workload",
+    "Watch your services with CloudWatch and keep the bill under control"
+  ],
+  "stages": [
+    {
+      "title": "Account, IAM and regions",
+      "summary": "Start safely: who can do what, and where your resources live.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["01-account-setup"],
+          "why": "Set up an account, MFA and a budget before anything else."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["02-iam-security"],
+          "why": "Users, roles and policies, and why roles beat long-lived keys."
+        },
+        {
+          "type": "interview",
+          "slug": "cloud-iam-basics",
+          "why": "Explain IAM the way an interviewer asks."
+        },
+        {
+          "type": "interview",
+          "slug": "cloud-regions-availability-zones",
+          "why": "What regions and availability zones are, and why they matter for uptime."
+        },
+        {
+          "type": "checklist",
+          "slug": "aws-security",
+          "why": "Go through the account settings that stop most incidents."
+        }
+      ]
+    },
+    {
+      "title": "Compute and storage",
+      "summary": "Run servers and store files, the two things almost every app needs.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["03-ec2-servers"],
+          "why": "Launch your first virtual server and connect to it."
+        },
+        {
+          "type": "post",
+          "slug": "ec2-imdsv1-enabled-metric",
+          "why": "Find instances that still allow the old metadata service, and turn it off."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["04-s3-storage"],
+          "why": "Buckets, objects, access and storage classes."
+        }
+      ]
+    },
+    {
+      "title": "Networking",
+      "summary": "Build the private network your servers live in.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["05-vpc-networking"],
+          "why": "Subnets, route tables, gateways and security groups."
+        },
+        {
+          "type": "simulator",
+          "slug": "aws-vpc-simulator",
+          "minutes": 20,
+          "why": "Build a VPC piece by piece and see which traffic gets through."
+        },
+        {
+          "type": "interview",
+          "slug": "aws-vpc-networking",
+          "why": "Explain public and private subnets and NAT clearly."
+        },
+        {
+          "type": "exercise",
+          "slug": "terraform-aws-vpc",
+          "why": "Build a real VPC with Terraform, public and private subnets included."
+        }
+      ]
+    },
+    {
+      "title": "Databases, scaling and serverless",
+      "summary": "Managed databases, traffic spread over many servers, and code without servers.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["06-rds-databases"],
+          "why": "Run a managed database with backups and failover."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["07-load-balancing"],
+          "why": "Load balancers and Auto Scaling groups."
+        },
+        {
+          "type": "simulator",
+          "slug": "load-balancer-simulator",
+          "minutes": 15,
+          "why": "See how load balancing algorithms spread traffic, and what happens when a server fails."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["09-lambda-serverless"],
+          "why": "Lambda functions, triggers and their limits."
+        },
+        {
+          "type": "post",
+          "slug": "serverless-killed-your-connection-pool",
+          "why": "Why serverless functions can exhaust database connections, and the fixes."
+        }
+      ]
+    },
+    {
+      "title": "Monitoring, cost and resilience",
+      "summary": "Know when something breaks, keep the bill in check, and survive a bad zone.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["08-cloudwatch-monitoring"],
+          "why": "Metrics, logs and alarms with CloudWatch."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-aws",
+          "parts": ["10-cost-management"],
+          "why": "Where AWS money goes, and how to see it early."
+        },
+        {
+          "type": "post",
+          "slug": "how-to-set-up-aws-cost-explorer-and-budgets-for-teams",
+          "why": "Set up Cost Explorer and budgets that warn a team in time."
+        },
+        {
+          "type": "interview",
+          "slug": "cloud-cost-optimization",
+          "why": "Talk through the usual ways to cut a cloud bill."
+        },
+        {
+          "type": "post",
+          "slug": "aws-use1-az4-thermal-event-single-az-lessons",
+          "why": "What a single-zone outage teaches about where you run things."
+        },
+        {
+          "type": "quiz",
+          "slug": "aws-quiz",
+          "why": "Test what you learned across the whole path."
+        },
+        {
+          "type": "flashcards",
+          "slug": "aws-essentials",
+          "why": "Review the services and terms with quick recall."
+        }
+      ]
+    }
+  ],
+  "pro": ["path-aws-saa", "path-aws-devops-pro"]
+}

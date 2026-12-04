@@ -341,8 +341,10 @@ export const LAB_SHELL_HEIGHT =
 /**
  * The lab's height on lg, as --sim-lab-h: the screen under the top row, less
  * what sits above the game (--sim-embed-top), the 8px gap and 24px of room.
+ * --site-header-h is 0 on a game page and the focus bar's height in focus mode.
  */
-const LAB_HEIGHT = 'calc(100dvh - var(--sim-embed-top, 12px) - var(--sim-bar-h) - 2rem)';
+const LAB_HEIGHT =
+  'calc(100dvh - var(--site-header-h, 0px) - var(--sim-embed-top, 12px) - var(--sim-bar-h) - 2rem)';
 
 export interface SimLabRowItem {
   id: string;
@@ -583,13 +585,19 @@ export function SimLabSplit({
       )}
     >
       {/* relative: sr-only text in a scrolling column stays inside it, never under the page. */}
-      <div className="min-w-0 space-y-2 lg:relative lg:space-y-3 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:[scrollbar-width:thin]">
+      <div
+        data-sim-scroll=""
+        className="min-w-0 space-y-2 lg:relative lg:space-y-3 lg:overflow-y-auto lg:pr-1 lg:[scrollbar-width:thin]"
+      >
         {head}
       </div>
       <div className="flex min-w-0 flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0">
         {terminal}
       </div>
-      <div className="min-w-0 space-y-2 lg:relative lg:col-start-1 lg:row-start-2 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:[scrollbar-width:thin]">
+      <div
+        data-sim-scroll=""
+        className="min-w-0 space-y-2 lg:relative lg:col-start-1 lg:row-start-2 lg:overflow-y-auto lg:pr-1 lg:[scrollbar-width:thin]"
+      >
         {rest}
         <CollapsibleOnLg.Provider value={true}>{panels}</CollapsibleOnLg.Provider>
       </div>
