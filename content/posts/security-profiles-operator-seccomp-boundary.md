@@ -237,6 +237,7 @@ seccomp is one layer, and layering is the whole point, because the container bou
 2. **Recorded custom profiles** for internet-facing and multi-tenant workloads, where the tighter allow-list is worth the record-review-enforce effort.
 3. **Drop capabilities and run as non-root** (`allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: ["ALL"]`). seccomp filters syscalls; capabilities filter privileged operations. You want both.
 4. **A real isolation boundary for genuinely untrusted code**: gVisor or Kata Containers, which do not share the host kernel the way a normal container does.
+5. **Runtime detection, and enforcement where you can test it**: a tool such as Falco or Tetragon watches what the container does after it starts. We measured both against seven attack-like behaviours in [Falco vs Tetragon, measured](/posts/falco-vs-tetragon-runtime-security-measured), including what a Tetragon SIGKILL still lets through.
 
 seccomp will not stop every attack, and it is not a substitute for patching the kernel bug that GhostLock exploited. What it does is remove the syscalls those exploits reach for, so a breakout primitive that needs `unshare` or `keyctl` finds the door already locked. Combined with the layers above, it turns "a container is not a security boundary" from a warning into a solved problem for the workloads that matter most.
 

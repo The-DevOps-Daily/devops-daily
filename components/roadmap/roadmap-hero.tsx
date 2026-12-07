@@ -5,6 +5,7 @@ import { Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { nextTopicId, summarize } from '@/lib/roadmap-progress';
 import { useRoadmap } from './roadmap-provider';
+import { useProSync } from '@/components/pro-sync-status';
 
 function useNextTopic() {
   const { trackedTopics, progress, loaded } = useRoadmap();
@@ -50,6 +51,7 @@ export function RoadmapStatusCard() {
     trackedTopics.map((t) => t.id)
   );
   const last = loaded ? progress.last : undefined;
+  const sync = useProSync();
   return (
     <section
       aria-labelledby="roadmap-status-title"
@@ -64,7 +66,11 @@ export function RoadmapStatusCard() {
         <h2 id="roadmap-status-title" className="ml-1 font-normal text-terminal-muted">
           Your progress
         </h2>
-        <span className="ml-auto text-terminal-muted">saved in this browser</span>
+        <span className="ml-auto text-terminal-muted">
+          {sync.active && sync.state === 'saved'
+            ? 'saved to your account'
+            : 'saved in this browser'}
+        </span>
       </div>
       <div className="space-y-1 px-4 py-3 leading-6">
         <p>

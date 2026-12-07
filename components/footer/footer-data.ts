@@ -108,9 +108,10 @@ export const contentSection: FooterSection = {
 export const resourcesSection: FooterSection = {
   title: 'Resources',
   links: [
-    { href: 'https://learning.devops-daily.com', label: 'DevOps Daily Pro', external: true },
+    { href: '/pro', label: 'DevOps Daily Pro' },
     { href: '/roadmap', label: 'Career Roadmap' },
     { href: '/roadmaps', label: 'Learning Roadmaps' },
+    { href: '/learning-paths', label: 'Learning Paths' },
     { href: '/toolbox', label: 'Toolbox' },
     { href: '/simulators', label: 'Simulators' },
     { href: '/games', label: 'Games' },

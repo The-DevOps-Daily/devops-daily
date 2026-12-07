@@ -1,7 +1,8 @@
 'use client';
 
-import { forwardRef, type ReactNode } from 'react';
+import { forwardRef, useEffect, type ReactNode } from 'react';
 import { X, type LucideIcon } from 'lucide-react';
+import { dispatchSimBit } from '@/lib/games/bit-mood';
 import { cn } from '@/lib/utils';
 import { SIM_TONE, type SimTone } from '@/components/games/sim/tones';
 
@@ -43,6 +44,11 @@ export const SimFeedback = forwardRef<HTMLDivElement, SimFeedbackProps>(function
 ) {
   const t = SIM_TONE[tone];
   const Icon = icon ?? t.icon;
+  // Bit in the focus bar reacts to a result; hints and notices leave him be.
+  useEffect(() => {
+    if (tone === 'success') dispatchSimBit({ type: 'pass', at: Date.now() });
+    else if (tone === 'danger') dispatchSimBit({ type: 'fail', at: Date.now() });
+  }, [tone]);
   return (
     <div
       ref={ref}

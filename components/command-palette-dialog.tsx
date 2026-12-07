@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { TYPE_COLORS, TYPE_LABELS, type SearchItem } from '@/lib/search-types';
+import { Bit } from '@/components/bit';
 
 const TYPE_ICONS = {
   post: FileText,
@@ -302,7 +303,7 @@ export function CommandPaletteDialog({
         ) : filteredResults.length === 0 ? (
           <CommandEmpty>
             <div className="py-6 text-center">
-              <Search className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+              <Bit state="lost" size={48} className="mx-auto mb-3" />
               <p className="text-sm font-medium">No results found</p>
               <p className="text-xs text-muted-foreground mt-1">
                 Try different keywords or browse categories

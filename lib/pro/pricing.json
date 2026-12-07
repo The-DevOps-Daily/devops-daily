@@ -1,0 +1,59 @@
+{
+  "currency": "USD",
+  "offer": {
+    "label": "50% off",
+    "note": "Launch offer",
+    "percentOff": 50,
+    "whileSubscribed": true
+  },
+  "plans": {
+    "free": {
+      "price": 0,
+      "features": [
+        "Guided simulators: Linux, Docker, Git, Kubernetes, Terraform, RBAC and PromQL",
+        "3 reviewed quizzes every week",
+        "1 mini mock interview: 3 questions, real AI grading, follow-ups on your gaps",
+        "1 mock exam preview: 10 questions, a score for each domain",
+        "1 session on a real Postgres database: the SQL terminal or a lab"
+      ]
+    },
+    "pro": {
+      "monthly": {
+        "full": 19,
+        "price": 9.5
+      },
+      "annual": {
+        "perMonth": {
+          "full": 15,
+          "price": 7.5
+        },
+        "perYear": {
+          "full": 180,
+          "price": 90
+        }
+      },
+      "annualNote": "2 months free",
+      "features": [
+        "Unlimited AI mock interviews (fair use)",
+        "Full timed mock exams and certificates",
+        "Spaced review of every question you miss",
+        "Custom AI topics beyond the reviewed ones",
+        "Every lab on a real, disposable Postgres",
+        "Full practice on all 10 certification paths"
+      ]
+    },
+    "team": {
+      "perSeatMonth": {
+        "full": 15,
+        "price": 7.5
+      },
+      "features": [
+        "Everything in Pro, per seat",
+        "Team dashboard: roster, weekly XP and exam readiness",
+        "Assign certification paths to the team",
+        "Invites by email, one bill for every seat",
+        "Priority support"
+      ]
+    }
+  }
+}

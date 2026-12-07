@@ -1,0 +1,188 @@
+{
+  "slug": "ci-cd",
+  "title": "CI/CD with GitHub Actions",
+  "shortTitle": "CI/CD",
+  "seoTitle": "Learn CI/CD Step by Step: A Free GitHub Actions Learning Path",
+  "description": "Build CI/CD pipelines in order: Git workflows, GitHub Actions, tests, caching, secrets, deploy strategies, GitOps and pipeline security. Free.",
+  "level": "beginner",
+  "category": "CI/CD",
+  "tags": ["ci-cd", "github actions"],
+  "order": 4,
+  "updatedAt": "2026-12-04",
+  "next": "aws",
+  "prerequisites": ["Basic Git: commit, branch and push. The Git path covers it.", "A GitHub account."],
+  "outcomes": [
+    "Explain continuous integration, delivery and deployment",
+    "Write GitHub Actions workflows that build, test and cache",
+    "Use OIDC and secrets instead of long-lived keys",
+    "Pick a blue-green, canary or rolling deploy for a change",
+    "Harden a pipeline against supply chain attacks"
+  ],
+  "stages": [
+    {
+      "title": "Git and pull requests",
+      "summary": "Every pipeline starts with a branch and a pull request.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["04-branching"],
+          "why": "Create, switch, stash and delete branches."
+        },
+        {
+          "type": "simulator",
+          "slug": "git-concepts-simulator",
+          "minutes": 15,
+          "why": "Watch commits, branches and merges move as you type."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["07-collaboration"],
+          "why": "Pull requests, GitHub Flow and Gitflow."
+        },
+        {
+          "type": "interview",
+          "slug": "git-branching-strategies",
+          "why": "Compare trunk-based development and Gitflow, and say which you would pick."
+        }
+      ]
+    },
+    {
+      "title": "Your first pipeline",
+      "summary": "Run your tests on every push with a GitHub Actions workflow.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["01-understanding-cicd-and-first-workflow"],
+          "why": "What CI/CD is, and a first workflow you can run today."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["02-workflow-anatomy-and-core-concepts"],
+          "why": "Triggers, jobs, steps and expressions."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["03-building-and-testing-applications"],
+          "why": "Build and test an app on every push and pull request."
+        },
+        {
+          "type": "interview",
+          "slug": "cicd-pipeline-stages",
+          "why": "Explain the stages of a pipeline and why each one exists."
+        }
+      ]
+    },
+    {
+      "title": "Fast, safe builds",
+      "summary": "Make builds quick, keep secrets out of logs and build a complete pipeline.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["04-working-with-artifacts-and-dependencies"],
+          "why": "Cache dependencies and pass artifacts between jobs."
+        },
+        {
+          "type": "post",
+          "slug": "docker-build-cache-backends-on-ephemeral-ci-runners",
+          "why": "Which Docker cache backend helps on fresh CI runners, measured."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["05-environment-variables-and-secrets"],
+          "why": "Environment variables, secrets and OIDC instead of stored cloud keys."
+        },
+        {
+          "type": "exercise",
+          "slug": "ci-cd-github-actions",
+          "why": "Build a complete pipeline for a real app."
+        },
+        {
+          "type": "checklist",
+          "slug": "cicd-pipeline-setup",
+          "why": "Check your pipeline against a setup list."
+        }
+      ]
+    },
+    {
+      "title": "Deploying",
+      "summary": "Ship to real environments and choose how users meet a new release.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["06-deployment-strategies-and-environments"],
+          "why": "Environments, approvals and rollbacks."
+        },
+        {
+          "type": "post",
+          "slug": "deployment-strategies-guide",
+          "why": "Blue-green, canary and rolling deploys side by side."
+        },
+        {
+          "type": "simulator",
+          "slug": "deployment-strategies",
+          "minutes": 15,
+          "why": "Run each strategy and watch what users see during the rollout."
+        },
+        {
+          "type": "interview",
+          "slug": "cicd-blue-green-deployment",
+          "why": "Explain blue-green deploys and their trade-offs."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["07-advanced-workflows-and-automation"],
+          "why": "Matrix builds, reusable workflows and merge queues."
+        }
+      ]
+    },
+    {
+      "title": "Faster, safer pipelines and GitOps",
+      "summary": "Debug and speed up workflows, lock them down, and let Git drive deploys.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["08-monitoring-debugging-and-optimization"],
+          "why": "Debug failing workflows and make slow ones faster."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-cicd",
+          "parts": ["09-security-best-practices-and-production-patterns"],
+          "why": "Lock down permissions, third-party actions and runners."
+        },
+        {
+          "type": "post",
+          "slug": "software-supply-chain-security",
+          "why": "SBOMs, signing and SLSA, applied to your own pipeline."
+        },
+        {
+          "type": "post",
+          "slug": "gitops-deploy-docker-containers-github-actions-argocd",
+          "why": "Deploy containers with GitHub Actions and Argo CD."
+        },
+        {
+          "type": "simulator",
+          "slug": "gitops-workflow",
+          "minutes": 15,
+          "why": "See how a Git commit turns into a change in the cluster."
+        },
+        {
+          "type": "quiz",
+          "slug": "cicd-pipelines-quiz",
+          "why": "Test what you learned across the whole path."
+        }
+      ]
+    }
+  ],
+  "pro": ["git-concepts", "git-merge-conflicts", "path-aws-devops-pro"]
+}

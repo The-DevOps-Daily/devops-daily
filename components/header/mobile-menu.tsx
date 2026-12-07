@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
 import { X, ExternalLink } from 'lucide-react';
 import { mainNavigation, dropdownNavigation } from './nav-items';
+import { MobileSignIn } from './account-button';
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -80,6 +81,8 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
           <X className="w-5 h-5" aria-hidden="true" />
         </Button>
       </div>
+
+      <MobileSignIn onNavigate={onClose} />
 
       {/* Mobile menu content */}
       <div className="flow-root">

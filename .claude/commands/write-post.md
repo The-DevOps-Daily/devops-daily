@@ -49,12 +49,14 @@ tags:
 ## Writing Style
 
 ### Opening Paragraph
+
 - Start with a strong, practical opening that frames the problem or opportunity
 - Explain WHY this topic matters in real-world DevOps scenarios
 - Mention what the reader will learn or be able to do after reading
 - No fluff — get to the point quickly
 
 ### Structure Pattern
+
 Posts follow this general structure:
 
 1. **Opening paragraph** — problem framing, why it matters
@@ -65,7 +67,8 @@ Posts follow this general structure:
 6. **Summary or best practices** — wrap-up section with key takeaways
 
 ### Technical Content Rules
-- Use fenced code blocks with language identifiers: ```dockerfile, ```yaml, ```bash, ```python, ```hcl, etc.
+
+- Use fenced code blocks with language identifiers: `dockerfile, `yaml, `bash, `python, ```hcl, etc.
 - For non-code blocks (ASCII diagrams, directory trees, plain text examples), use ```text as the language identifier
 - Include ASCII diagrams where architecture or flow visualization helps understanding
 - Show both "wrong" and "right" approaches when teaching best practices
@@ -74,6 +77,7 @@ Posts follow this general structure:
 - When showing commands, include expected output where helpful
 
 ### Tone
+
 - Practical and direct — write like you're explaining to a skilled colleague
 - Avoid buzzwords and marketing speak
 - Use "you" to address the reader directly
@@ -81,6 +85,7 @@ Posts follow this general structure:
 - Confident but not dogmatic — acknowledge tradeoffs
 
 ### Formatting Rules
+
 - ATX-style headers only (`#`, `##`, `###`)
 - One blank line between sections
 - Use bullet lists for prerequisites, requirements, and quick tips
@@ -272,6 +277,15 @@ npx tsx scripts/generate-content-og.ts --only=post/<slug>
 
 It writes `public/images/posts/<slug>.jpg` (1200x630 JPEG) from the post title, category and tags. The background illustration follows the rule documented at `selectCoverBackground` in `scripts/og-utils.ts`. Add `--force` to replace it. Never hand-make a cover, write a one-off generator, or add a PNG cover; CI fails on PNG covers.
 
+### Cover art: 3D or blueprint
+
+The default 3D illustration fits most posts, so leave `coverArt` out. Set the optional `coverArt` frontmatter field when another background tells the story better:
+
+- `coverArt: blueprint` uses the topic's blueprint line drawing. Use it when the post is about a mechanism, internals or how something is built.
+- `coverArt: <slug>` uses a unique blueprint made for this post (`scripts/assets/og-backgrounds/custom/<slug>.jpg`). Make one only for flagship posts. The steps and the prompt are in `scripts/og-art/README.md`.
+
+Unknown values fail the cover run. The cover still comes only from `generate-content-og.ts`. Regenerate only the new post with `--only=post/<slug> --force`, and never re-run `--force` on existing posts to switch them.
+
 ## Writing about Neon
 
 Neon publishes its own terminology reference at [neondatabase/website](https://github.com/neondatabase/website/blob/main/.claude/neon-terminology.md). That document is scoped to Neon's own docs and changelog, so do not apply it wholesale to our editorial. The rules below are the parts that transfer.
@@ -287,6 +301,7 @@ Neon publishes its own terminology reference at [neondatabase/website](https://g
 ## Validation Checklist
 
 Before finishing, verify:
+
 - [ ] Frontmatter has all required fields
 - [ ] Category slug matches an existing category in `content/categories/`
 - [ ] Code blocks have language identifiers

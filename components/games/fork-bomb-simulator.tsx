@@ -318,7 +318,8 @@ function TerminalLog({ logs, running }: { logs: LogEntry[]; running: number }) {
         ref={scrollRef}
         role="log"
         aria-label="Process log"
-        className="h-28 overflow-y-auto overscroll-contain px-3 py-2 text-xs leading-relaxed [scrollbar-width:thin]"
+        data-sim-scroll=""
+        className="h-28 overflow-y-auto px-3 py-2 text-xs leading-relaxed [scrollbar-width:thin]"
       >
         {logs.length === 0 && <span className="text-terminal-muted">$ waiting...</span>}
         {logs.map((log, i) => (

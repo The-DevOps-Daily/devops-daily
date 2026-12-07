@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import type { PostSummary } from '@/lib/posts';
+import { Bit } from '@/components/bit';
 
 interface PostsListProps {
   posts: PostSummary[];
@@ -62,6 +63,7 @@ export function PostsList({ posts, className, sponsorSlot, sponsorAfter = 6 }: P
 
       {filteredPosts.length === 0 ? (
         <div className="text-center py-10">
+          <Bit state="lost" size={48} className="mx-auto mb-3" />
           <p className="text-muted-foreground">No posts found matching "{searchQuery}"</p>
           <button onClick={() => setSearchQuery('')} className="mt-2 text-primary hover:underline">
             Clear search

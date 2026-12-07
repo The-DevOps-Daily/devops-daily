@@ -32,6 +32,7 @@ Shield,
 } from 'lucide-react';
 import { GraduationCap } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Bit } from '@/components/bit';
 
 // Icon mapping for dynamic rendering
 const iconMap = {
@@ -260,7 +261,7 @@ export function QuizManager({ quizzes, className }: QuizManagerProps) {
     return (
       <div className={cn('text-center py-12', className)}>
         <div className="max-w-md mx-auto">
-          <BookOpen className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+          <Bit state="asleep" size={64} className="mx-auto mb-4" />
           <h3 className="mb-2 text-lg font-semibold">No Quizzes Available</h3>
           <p className="text-sm text-muted-foreground">
             Check back later for new interactive quizzes and learning tools.
@@ -308,7 +309,7 @@ export function QuizManager({ quizzes, className }: QuizManagerProps) {
       {filteredAndSortedQuizzes.length === 0 && (
         <Card className="border-2 border-dashed bg-linear-to-br from-muted/50 to-muted/30 border-muted-foreground/20">
           <CardContent className="p-8 text-center">
-            <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+            <Bit state="lost" size={48} className="mx-auto mb-3" />
             <h3 className="mb-2 text-lg font-semibold">No Quizzes Found</h3>
             <p className="mb-4 text-sm text-muted-foreground">
               Try adjusting your filters to find more quizzes.

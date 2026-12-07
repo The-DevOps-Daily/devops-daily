@@ -1,0 +1,1 @@
+Object, "<SHORT NAME>": an exploded isometric view of <ONE CONCRETE OBJECT>: <2-4 parts lifted or separated along dashed lines, and what is visible inside>. <What it must not be, e.g. no logo, no animal, no text>. The <one part> traced green and the <one small part> filled solid green.

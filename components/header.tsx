@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { Menu, Search } from 'lucide-react';
 import { DesktopNavigation } from './header/desktop-navigation';
 import { MobileMenu } from './header/mobile-menu';
+import { AccountButton } from './header/account-button';
 import { useHeadroom } from '@/hooks/use-headroom';
 
 // Pages where the header slides away while reading down and comes back on the
@@ -113,6 +114,7 @@ export function Header() {
   return (
     <header
       ref={headerRef}
+      data-site-header=""
       className={cn(
         'bg-background/95 print:hidden',
         onSimulator ? 'relative' : 'sticky top-0',
@@ -138,7 +140,7 @@ export function Header() {
         </div>
 
         {/* Mobile menu button */}
-        <div className="flex lg:hidden">
+        <div className="flex items-center gap-1 lg:hidden">
           <Link
             href="/search"
             className="p-2 text-muted-foreground hover:text-foreground transition-colors"
@@ -146,6 +148,7 @@ export function Header() {
           >
             <Search className="w-5 h-5" />
           </Link>
+          <AccountButton compact />
           <Button
             ref={menuButtonRef}
             variant="ghost"

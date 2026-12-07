@@ -23,19 +23,28 @@ formatting checks.
 
 Every cover comes from `scripts/generate-content-og.ts`, which writes the light
 1200x630 JPEG card. This applies to posts, guides, exercises, news, advent days,
-quizzes, games and simulators, checklists, comparisons, flashcards, tools and
-challenges. Interview questions have no covers: they are sections on their
-topic page. Generate one cover with:
+quizzes, games and simulators, checklists, comparisons, flashcards, tools,
+challenges and learning paths. Interview questions have no covers: they are
+sections on their topic page. Generate one cover with:
 
 ```bash
 npx tsx scripts/generate-content-og.ts --only=<type>/<slug>
 ```
 
 `<type>` is singular: `post`, `guide`, `exercise`, `news`, `advent`, `quiz`,
-`game`, `checklist`, `comparison`, `flashcard`, `tool` or
-`challenge`. Add `--force` to replace an existing cover. Commit the new `.jpg`;
-if it replaced a PNG, also commit the PNG removal and the new `public/_redirects`
+`game`, `checklist`, `comparison`, `flashcard`, `tool`, `challenge` or `path`.
+Add `--force` to replace an existing cover. Commit the new `.jpg`; if it
+replaced a PNG, also commit the PNG removal and the new `public/_redirects`
 line.
+
+The background is the default 3D illustration for the item's topic. The
+optional `coverArt` frontmatter field selects another one: `blueprint` (the
+topic's blueprint line drawing, for posts about a mechanism, internals or how
+something is built) or the name of a background file, including a unique one
+for a flagship post in `scripts/assets/og-backgrounds/custom/`. To make a
+unique background, follow `scripts/og-art/README.md`. Custom art still goes
+through `generate-content-og.ts`; regenerate only that new item with
+`--force`.
 
 Never hand-make a cover, never write a one-off cover generator, and never add a
 PNG cover. The old dark PNG template was removed in Nov 2026.

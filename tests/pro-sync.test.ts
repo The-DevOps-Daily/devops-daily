@@ -214,9 +214,13 @@ function fakeLearnApp(
   opts: {
     pro?: boolean;
     enabled?: boolean;
+    /** Free sync on for this free account (PROGRESS_SYNC_FREE); undefined = an older app that never sends it. */
+    free?: boolean;
     signedIn?: boolean;
     /** Items the server refuses with 400 "Item N: ...", like an id it does not know. */
     refuse?: (item: SyncItem) => boolean;
+    /** The 400 text after "Item N: " (an older app says "unknown type or state, ..." for a new type). */
+    refuseError?: string;
     /** Extra rows a GET returns, junk included. */
     junk?: unknown[];
   } = {}
@@ -240,14 +244,18 @@ function fakeLearnApp(
         signedIn: true,
         pro: opts.pro ?? true,
         enabled: opts.enabled ?? true,
+        ...(opts.free === undefined ? {} : { free: opts.free }),
         account: 'acct1',
+        firstName: 'Alex',
+        initials: 'AM',
       });
     }
     if (init.method === 'PUT') {
       const { items } = JSON.parse(String(init.body)) as { items: SyncItem[] };
       puts.push(items);
       const bad = opts.refuse ? items.findIndex(opts.refuse) : -1;
-      if (bad >= 0) return json({ error: `Item ${bad}: unknown item id.` }, 400);
+      if (bad >= 0)
+        return json({ error: `Item ${bad}: ${opts.refuseError ?? 'unknown item id.'}` }, 400);
       for (const i of items) {
         const row = rows.get(key(i));
         if (!row || row.clientUpdatedAt < i.clientUpdatedAt)
@@ -314,7 +322,12 @@ describe('sync between two browsers', () => {
   });
 
   it('a free account or sync turned off makes one call and then waits a day', async () => {
-    for (const opts of [{ pro: false }, { enabled: false }]) {
+    for (const opts of [
+      { pro: false },
+      { pro: false, free: false },
+      { enabled: false },
+      { enabled: false, pro: false, free: true },
+    ]) {
       const app = fakeLearnApp(opts);
       const b = await startBrowser(app);
       expect(app.calls).toEqual(['GET /api/sync/me']);
@@ -327,11 +340,152 @@ describe('sync between two browsers', () => {
     }
   });
 
+  it('a free account with free sync on syncs like Pro', async () => {
+    const app = fakeLearnApp({ pro: false, free: true });
+    const b = await startBrowser(app);
+    expect(b.storage.getItem('pro-sync:skip-until')).toBeNull();
+    const store = b.local.syncedProgressStore(
+      localProgressStore(new Set(['fundamentals/linux'])),
+      'main'
+    );
+    store.load();
+    store.save({ topics: { 'fundamentals/linux': 'done' } });
+    b.doc.visibilityState = 'hidden';
+    b.doc.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() =>
+      expect(app.rows.get('roadmap main:fundamentals/linux')?.state).toBe('done')
+    );
+  });
+
   it('a signed-out session clears the stale hint and stops', async () => {
     const app = fakeLearnApp({ signedIn: false });
     const b = await startBrowser(app);
     expect(app.calls).toEqual(['GET /api/sync/me']);
     expect(b.doc.cookie).toMatch(/dd_s=; Max-Age=0/);
+  });
+});
+
+describe('account menu and sync status', () => {
+  it('the menu and sync share one /me call; the menu gets the name, initials and plan', async () => {
+    const app = fakeLearnApp();
+    vi.resetModules();
+    fakeBrowser('dd_s=1');
+    vi.stubGlobal('fetch', app.fetch);
+    const account = await import('@/lib/pro-sync/account');
+    expect(account.getAccount()).toEqual({ status: 'loading' });
+    await (await import('@/lib/pro-sync/run')).startProSync();
+    expect(app.calls.filter((call) => call === 'GET /api/sync/me')).toHaveLength(1);
+    expect(account.getAccount()).toEqual({
+      status: 'in',
+      account: { firstName: 'Alex', initials: 'AM', pro: true, sync: true },
+    });
+  });
+
+  it('the menu marks a free account with free sync as syncing, also from the saved answer', async () => {
+    const app = fakeLearnApp({ pro: false, free: true });
+    vi.resetModules();
+    const b = fakeBrowser('dd_s=1');
+    vi.stubGlobal('fetch', app.fetch);
+    let account = await import('@/lib/pro-sync/account');
+    account.getAccount();
+    await account.fetchMe();
+    expect(account.getAccount()).toMatchObject({
+      status: 'in',
+      account: { pro: false, sync: true },
+    });
+    vi.resetModules();
+    use(b);
+    account = await import('@/lib/pro-sync/account');
+    expect(account.getAccount()).toMatchObject({
+      status: 'in',
+      account: { pro: false, sync: true },
+    });
+    expect(account.cachedSync()).toBe(true);
+  });
+
+  it('toAccount: free counts only with sync on; an older app (no free) stays Pro only', async () => {
+    const { toAccount } = await import('@/lib/pro-sync/account');
+    const base = { signedIn: true, firstName: 'A', initials: 'A' };
+    expect(toAccount({ ...base, pro: true, enabled: true })?.sync).toBe(true);
+    expect(toAccount({ ...base, pro: false, enabled: true })?.sync).toBe(false);
+    expect(toAccount({ ...base, pro: false, enabled: true, free: true })?.sync).toBe(true);
+    expect(toAccount({ ...base, pro: false, enabled: false, free: true })?.sync).toBe(false);
+    expect(toAccount({ ...base, pro: false, enabled: true, free: 'yes' })?.sync).toBe(false);
+  });
+
+  it('no hint cookie: signed out, and no request at all', async () => {
+    const app = fakeLearnApp();
+    vi.resetModules();
+    fakeBrowser('');
+    vi.stubGlobal('fetch', app.fetch);
+    const account = await import('@/lib/pro-sync/account');
+    expect(account.getAccount()).toEqual({ status: 'out' });
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
+  it('a fresh saved answer shows the menu without asking again; a 401 signs out here', async () => {
+    const free = fakeLearnApp({ pro: false });
+    vi.resetModules();
+    const b = fakeBrowser('dd_s=1');
+    vi.stubGlobal('fetch', free.fetch);
+    let account = await import('@/lib/pro-sync/account');
+    account.getAccount();
+    await account.fetchMe();
+    expect(account.getAccount()).toMatchObject({ status: 'in', account: { pro: false } });
+
+    vi.resetModules();
+    use(b);
+    account = await import('@/lib/pro-sync/account');
+    free.calls.length = 0;
+    expect(account.getAccount()).toMatchObject({ status: 'in', account: { initials: 'AM' } });
+    expect(free.calls).toEqual([]);
+
+    const gone = fakeLearnApp({ signedIn: false });
+    vi.stubGlobal('fetch', gone.fetch);
+    b.storage.removeItem('dd-account');
+    vi.resetModules();
+    account = await import('@/lib/pro-sync/account');
+    account.getAccount();
+    await account.fetchMe();
+    expect(account.getAccount()).toEqual({ status: 'out' });
+    expect(b.doc.cookie).toMatch(/dd_s=; Max-Age=0/);
+  });
+
+  it('the first sync on a browser saves local progress, records the time and says so once', async () => {
+    const app = fakeLearnApp();
+    vi.resetModules();
+    const b = fakeBrowser('dd_s=1');
+    vi.stubGlobal('fetch', app.fetch);
+    b.storage.setItem('guide-g-completed', JSON.stringify(['01-intro']));
+    b.storage.setItem('checklist_progress_c', JSON.stringify({ a: true, b: true }));
+    const firsts: { count: number; types: string[] }[] = [];
+    const states: string[] = [];
+    b.win.addEventListener('pro-sync:first', (e) => firsts.push((e as CustomEvent).detail));
+    b.win.addEventListener('pro-sync:status', (e) => states.push((e as CustomEvent).detail));
+    await (await import('@/lib/pro-sync/run')).startProSync();
+    expect(firsts).toHaveLength(1);
+    expect(firsts[0]!.count).toBe(3);
+    expect([...firsts[0]!.types].sort()).toEqual(['checklist', 'guide']);
+    expect(states).toContain('saving');
+    expect(states.at(-1)).toBe('saved');
+    expect(Number(b.storage.getItem('pro-sync:last-ok'))).toBeGreaterThan(T);
+
+    vi.resetModules();
+    use(b);
+    firsts.length = 0;
+    await (await import('@/lib/pro-sync/run')).startProSync();
+    expect(firsts).toEqual([]);
+  });
+
+  it('a browser with nothing local gets no toast', async () => {
+    const app = fakeLearnApp();
+    vi.resetModules();
+    const b = fakeBrowser('dd_s=1');
+    vi.stubGlobal('fetch', app.fetch);
+    const firsts: unknown[] = [];
+    b.win.addEventListener('pro-sync:first', (e) => firsts.push((e as CustomEvent).detail));
+    await (await import('@/lib/pro-sync/run')).startProSync();
+    expect(firsts).toEqual([]);
   });
 });
 
@@ -358,6 +512,7 @@ describe('content adapters', () => {
       'ci-cd-github-actions'
     );
     expect(owner('interview', 'interview_progress_all')).toBe('all');
+    expect(owner('mark', 'learning-paths-done')).toBe('all');
     for (const key of [
       'guide--completed',
       'guide-A-completed',
@@ -369,10 +524,30 @@ describe('content adapters', () => {
       'roadmap-progress:v1',
       'pro-sync:outbox',
     ]) {
-      for (const type of ['guide', 'checklist', 'exercise', 'interview'] as const) {
+      for (const type of ['guide', 'checklist', 'exercise', 'interview', 'mark'] as const) {
         expect(owner(type, key), `${type} ${key}`).toBeNull();
       }
     }
+    // Marks: only the kinds the learning app takes.
+    expect(
+      ADAPTERS.mark.read('all', ['post/a', 'quiz/b', 'simulator/c', 'guide/d', 'post', 'Post/a', 3])
+    ).toEqual({ 'post/a': 'done', 'quiz/b': 'done', 'simulator/c': 'done' });
+    expect(
+      ADAPTERS.mark.write(
+        'all',
+        ['post/a', 'quiz/b'],
+        [
+          { itemType: 'mark', itemId: 'quiz/b', state: 'cleared', data: null, clientUpdatedAt: T },
+          {
+            itemType: 'mark',
+            itemId: 'challenge/c',
+            state: 'done',
+            data: null,
+            clientUpdatedAt: T,
+          },
+        ]
+      )
+    ).toEqual(['post/a', 'challenge/c']);
 
     expect(ADAPTERS.guide.read('g', ['01-intro', '02-setup', 'Bad Id', 3])).toEqual({
       'g/01-intro': 'done',
@@ -523,6 +698,7 @@ async function tickEverything(write: (key: string, value: unknown) => void) {
   write('interview_progress_all', {
     'argocd-app-of-apps-vs-applicationsets': { reviewed: true, confident: true },
   });
+  write('learning-paths-done', ['post/how-docker-works-under-the-hood']);
 }
 
 async function writer() {
@@ -541,6 +717,7 @@ describe('content sync between two browsers', () => {
     'checklist aws-security/enable-mfa',
     'exercise ci-cd-github-actions/project-setup',
     'interview argocd-app-of-apps-vs-applicationsets',
+    'mark post/how-docker-works-under-the-hood',
   ];
 
   it('each type ticked on one browser shows up on a fresh one, and unticks follow', async () => {
@@ -550,7 +727,13 @@ describe('content sync between two browsers', () => {
     await tickEverything(write);
     flushNow(one);
     await vi.waitFor(() =>
-      expect(ids.map((id) => app.rows.get(id)?.state)).toEqual(['done', 'done', 'done', 'done'])
+      expect(ids.map((id) => app.rows.get(id)?.state)).toEqual([
+        'done',
+        'done',
+        'done',
+        'done',
+        'done',
+      ])
     );
 
     const two = await startBrowser(app);
@@ -565,6 +748,7 @@ describe('content sync between two browsers', () => {
       reviewed: true,
       confident: true,
     });
+    expect(got('learning-paths-done')).toEqual(['post/how-docker-works-under-the-hood']);
     // B pushed nothing back: it only took the server's items.
     expect(app.calls.filter((c) => c.startsWith('PUT')).length).toBe(1);
 
@@ -579,9 +763,11 @@ describe('content sync between two browsers', () => {
       isStarted: true,
     });
     write('interview_progress_all', {});
+    write('learning-paths-done', []);
     flushNow(one);
     await vi.waitFor(() =>
       expect(ids.map((id) => app.rows.get(id)?.state)).toEqual([
+        'cleared',
         'cleared',
         'cleared',
         'cleared',
@@ -614,6 +800,7 @@ describe('content sync between two browsers', () => {
       'checklist',
       'exercise',
       'interview',
+      'mark',
     ]);
   });
 
@@ -711,6 +898,32 @@ describe('a bad item or row does not stop sync', () => {
     write('checklist_progress_c', { a: true, b: true });
     flushNow(b);
     await vi.waitFor(() => expect(app.rows.get('checklist c/b')?.state).toBe('done'));
+  });
+
+  it('an older learning app that does not know marks: no error, marks stay local, the rest lands', async () => {
+    const app = fakeLearnApp({
+      refuse: (i) => i.itemType === 'mark',
+      refuseError: 'unknown type or state, or a malformed field.',
+    });
+    const b = await startBrowser(app);
+    const statuses: string[] = [];
+    b.win.addEventListener('pro-sync:status', (e: Event) =>
+      statuses.push((e as CustomEvent<string>).detail)
+    );
+    const write = await writer();
+    const marks = Array.from({ length: 30 }, (_, i) => `post/p${i}`);
+    write('learning-paths-done', marks);
+    write('guide-g-completed', ['01-intro']);
+    flushNow(b);
+    await vi.waitFor(() => expect(app.rows.get('guide g/01-intro')?.state).toBe('done'));
+    // One refusal drops every mark, not one request per mark.
+    expect(app.puts.filter((batch) => batch.some((i) => i.itemType === 'mark')).length).toBe(1);
+    expect([...app.rows.keys()].some((k) => k.startsWith('mark '))).toBe(false);
+    expect(JSON.parse(b.storage.getItem('learning-paths-done')!)).toEqual(marks);
+    expect(JSON.parse(b.storage.getItem('pro-sync:outbox')!)).toEqual([]);
+    expect(statuses.at(-1)).toBe('saved');
+    // Offered again on a later page view, for when the learning app is updated.
+    expect(JSON.parse(b.storage.getItem('pro-sync:merged')!)).not.toContain('mark');
   });
 
   it('junk rows from the server are skipped and the good ones applied', async () => {

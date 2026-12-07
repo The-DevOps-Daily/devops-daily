@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { Resvg } from '@resvg/resvg-js';
 import sharp from 'sharp';
@@ -33,6 +34,7 @@ export const CONTENT_COVER_TYPES = [
   'flashcard',
   'tool',
   'challenge',
+  'path',
 ] as const;
 
 export type ContentCoverType = (typeof CONTENT_COVER_TYPES)[number];
@@ -46,35 +48,52 @@ export const COVER_BACKGROUND_DIR = path.join(process.cwd(), 'scripts', 'assets'
 
 export const COVER_BACKGROUNDS = [
   'ai',
+  'ai-blueprint',
   'automation',
   'ci-cd',
+  'ci-cd-blueprint',
   'cloud',
+  'cloud-blueprint',
   'cloud-finops',
   'comparison',
   'containers',
+  'containers-blueprint',
   'databases',
   'devops-loop',
   'general',
+  'general-blueprint',
   'git',
+  'git-blueprint',
   'git-alt',
   'incident-oncall',
   'infrastructure-as-code',
+  'infrastructure-as-code-blueprint',
   'kubernetes',
+  'kubernetes-blueprint',
   'kubernetes-alt',
   'linux-networking',
   'linux-terminal',
+  'linux-terminal-blueprint',
   'news',
   'observability',
+  'observability-blueprint',
   'postgres',
+  'postgres-blueprint',
   'postgres-alt',
   'programming',
   'quiz',
   'security',
+  'security-blueprint',
   'security-alt',
   'simulator',
 ] as const;
 
 export type CoverBackground = (typeof COVER_BACKGROUNDS)[number];
+
+/** A built-in background, or a one-off file in og-backgrounds/custom/. */
+export type CoverBackgroundName = CoverBackground | `custom/${string}`;
+
+export const CUSTOM_COVER_BACKGROUND_DIR = path.join(COVER_BACKGROUND_DIR, 'custom');
 
 const COVER_FONT_DIR = path.join(process.cwd(), 'public', 'fonts');
 export const COVER_FONT_FILES = [
@@ -105,6 +124,10 @@ const COVER_FONT_OPTIONS = {
  *
  * Kubernetes, Postgres, security and git covers alternate between two
  * illustrations by a hash of the slug, so the same item always gets the same one.
+ *
+ * The blueprint line drawings (<topic>-blueprint) and one-off custom
+ * backgrounds are never picked by default: an item asks for one with the
+ * coverArt frontmatter field. See resolveCoverBackground and scripts/og-art/.
  */
 const TYPE_BACKGROUNDS: Partial<Record<ContentCoverType, CoverBackground>> = {
   quiz: 'quiz',
@@ -198,6 +221,21 @@ function stableHash(value: string): number {
   return hash;
 }
 
+const BLUEPRINT_BACKGROUNDS: Partial<Record<CoverBackground, CoverBackground>> = {
+  ai: 'ai-blueprint',
+  'ci-cd': 'ci-cd-blueprint',
+  cloud: 'cloud-blueprint',
+  containers: 'containers-blueprint',
+  general: 'general-blueprint',
+  git: 'git-blueprint',
+  'infrastructure-as-code': 'infrastructure-as-code-blueprint',
+  kubernetes: 'kubernetes-blueprint',
+  'linux-terminal': 'linux-terminal-blueprint',
+  observability: 'observability-blueprint',
+  postgres: 'postgres-blueprint',
+  security: 'security-blueprint',
+};
+
 const ALTERNATE_BACKGROUNDS: Partial<Record<CoverBackground, CoverBackground>> = {
   kubernetes: 'kubernetes-alt',
   postgres: 'postgres-alt',
@@ -212,10 +250,7 @@ export interface CoverTopic {
   tags?: readonly unknown[];
 }
 
-export function selectCoverBackground(topic: CoverTopic): CoverBackground {
-  const byType = TYPE_BACKGROUNDS[topic.type];
-  if (byType) return byType;
-
+function selectTopicBackground(topic: CoverTopic): CoverBackground {
   const category = normalizeTopic(topic.category);
   const tags = (topic.tags ?? []).map(normalizeTopic).filter(Boolean);
   let background: CoverBackground;
@@ -228,12 +263,61 @@ export function selectCoverBackground(topic: CoverTopic): CoverBackground {
       matchFallback([category, ...tags]) ??
       'general';
   }
+  return background;
+}
+
+export function selectCoverBackground(topic: CoverTopic): CoverBackground {
+  const byType = TYPE_BACKGROUNDS[topic.type];
+  if (byType) return byType;
+
+  const background = selectTopicBackground(topic);
   const alternate = ALTERNATE_BACKGROUNDS[background];
   if (alternate && stableHash(topic.slug) % 2 === 1) return alternate;
   return background;
 }
 
-export function coverBackgroundPath(background: CoverBackground): string {
+const CUSTOM_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * The background for an item, honouring its optional coverArt field:
+ *
+ * - unset: selectCoverBackground (the 3D illustrations).
+ * - "blueprint": the blueprint drawing of the item's topic. Types with their
+ *   own background (quiz, game, comparison, news) and topics without a
+ *   blueprint keep the normal pick.
+ * - a built-in name such as "git-blueprint" or "kubernetes-alt".
+ * - the name of a one-off file, og-backgrounds/custom/<name>.jpg.
+ *
+ * Any other value throws, so a typo fails the cover run instead of quietly
+ * falling back.
+ */
+export function resolveCoverBackground(
+  topic: CoverTopic & { coverArt?: unknown }
+): CoverBackgroundName {
+  const coverArt = topic.coverArt;
+  if (coverArt === undefined || coverArt === null || coverArt === '') {
+    return selectCoverBackground(topic);
+  }
+  const value = typeof coverArt === 'string' ? coverArt.trim() : '';
+  if (value === 'blueprint') {
+    if (TYPE_BACKGROUNDS[topic.type]) return selectCoverBackground(topic);
+    return BLUEPRINT_BACKGROUNDS[selectTopicBackground(topic)] ?? selectCoverBackground(topic);
+  }
+  if ((COVER_BACKGROUNDS as readonly string[]).includes(value)) return value as CoverBackground;
+  if (
+    CUSTOM_NAME.test(value) &&
+    fs.existsSync(path.join(CUSTOM_COVER_BACKGROUND_DIR, `${value}.jpg`))
+  ) {
+    return `custom/${value}`;
+  }
+  throw new Error(
+    `Unknown coverArt ${JSON.stringify(coverArt)} for ${topic.type}/${topic.slug}. Use "blueprint", ` +
+      `a background in scripts/assets/og-backgrounds/ (e.g. "git-blueprint"), or the name of a file ` +
+      `in scripts/assets/og-backgrounds/custom/ without .jpg. See scripts/og-art/README.md.`
+  );
+}
+
+export function coverBackgroundPath(background: CoverBackgroundName): string {
   return path.join(COVER_BACKGROUND_DIR, `${background}.jpg`);
 }
 
@@ -251,6 +335,7 @@ const COVER_TYPE_LABELS: Record<ContentCoverType, string | null> = {
   flashcard: 'Flashcards',
   tool: 'Tool',
   challenge: 'Challenge',
+  path: 'Learning path',
 };
 
 export interface ContentCoverOptions {
@@ -531,9 +616,9 @@ export function renderCoverOverlay(svg: string) {
   return new Resvg(svg, { font: COVER_FONT_OPTIONS, background: 'rgba(0,0,0,0)' }).render();
 }
 
-const backgroundCache = new Map<CoverBackground, Promise<Buffer>>();
+const backgroundCache = new Map<CoverBackgroundName, Promise<Buffer>>();
 
-function loadBackground(background: CoverBackground): Promise<Buffer> {
+function loadBackground(background: CoverBackgroundName): Promise<Buffer> {
   let cached = backgroundCache.get(background);
   if (!cached) {
     cached = sharp(coverBackgroundPath(background))
@@ -546,7 +631,7 @@ function loadBackground(background: CoverBackground): Promise<Buffer> {
 }
 
 export async function renderContentCoverJpeg(
-  options: ContentCoverOptions & { background: CoverBackground }
+  options: ContentCoverOptions & { background: CoverBackgroundName }
 ): Promise<Buffer> {
   const overlay = renderCoverOverlay(buildContentCoverSvg(options));
   if (overlay.width !== COVER_WIDTH || overlay.height !== COVER_HEIGHT) {

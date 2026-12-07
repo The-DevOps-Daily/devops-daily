@@ -1,6 +1,6 @@
 'use client';
 
-import { Maximize2, Share2 } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmbedCodeModal } from '@/components/embed';
 import {
@@ -18,7 +18,8 @@ interface GameActionsProps {
 }
 
 /**
- * Action buttons for game pages: Embed, Share, Fullscreen
+ * Action buttons for game pages: Embed and Share. Full screen lives in the
+ * focus mode bar (sim-focus.tsx).
  */
 export function GameActions({ gameSlug, gameTitle }: GameActionsProps) {
   const [copied, setCopied] = useState(false);
@@ -57,15 +58,6 @@ export function GameActions({ gameSlug, gameTitle }: GameActionsProps) {
     }
   }, [shareUrl, gameTitle]);
 
-  const handleFullscreen = useCallback(() => {
-    const elem = document.documentElement;
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else {
-      elem.requestFullscreen();
-    }
-  }, []);
-
   return (
     <div className="flex items-center gap-2">
       {/* Embed Button */}
@@ -103,18 +95,6 @@ export function GameActions({ gameSlug, gameTitle }: GameActionsProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {/* Fullscreen Button */}
-      <Button
-        variant="outline"
-        size="sm"
-        className="gap-2"
-        onClick={handleFullscreen}
-        title="Toggle fullscreen"
-      >
-        <Maximize2 size={16} />
-        <span className="hidden sm:inline">Fullscreen</span>
-      </Button>
     </div>
   );
 }
