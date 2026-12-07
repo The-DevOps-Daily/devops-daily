@@ -23,16 +23,16 @@ tags:
 
 On GitHub's standard 2 vCPU runner, our CI job (npm ci, ESLint, a type check, a Vitest suite, a Docker image build and a smoke test of the image) took a median of 51.5 seconds and billed one minute: $0.006. The same job on a $24-a-month DigitalOcean droplet with 2 vCPUs took 73.5 seconds with a warm cache and 99 seconds cold. Only the $48 droplet with 4 vCPUs was as fast as the hosted runner. So a droplet does not win on speed. It wins on money once you run enough jobs: the $24 droplet costs the same as about 4,000 hosted runs a month, and more if your plan includes free minutes.
 
-This post shows the numbers from 102 timed runs, the break-even for each droplet size, the setup we used (one single-use runner per job, a token that never reaches the droplet, and a firewall we tested from outside), and the security problem that no setup fixes: a self-hosted runner runs whatever code the workflow gives it.
+This post shows the numbers from 102 timed runs (10 cold and 10 warm runs per target, minus one failure, plus 3 runs on a fresh droplet per job), the break-even for each droplet size, the setup we used (one single-use runner per job, a token that never reaches the droplet, and a firewall we tested from outside), and the security problem that no setup fixes: a self-hosted runner runs whatever code the workflow gives it.
 
 ## TLDR
 
-- **GitHub's hosted runner was faster than every 2 vCPU droplet.** A plain single-thread CPU loop ran 2.7 to 5.9 times faster on the hosted runners (AMD EPYC) than on the droplets we measured. The test stage showed the same kind of gap: 8 seconds hosted, 23.5 seconds on the 2 vCPU droplet.
-- **Billing granularity decides the hosted cost.** GitHub rounds each job up to a whole minute. Our hosted job took 39 to 58 seconds and billed 1 minute every time. Turning on the Actions cache for npm and Docker layers made it slower (72.5 seconds) and doubled the bill to 2 minutes.
+- **GitHub's hosted runner was faster than every 2 vCPU droplet.** A plain single-thread Python loop finished 2.8 to 5.9 times faster on the hosted runners than on the droplets we measured. The test stage showed the same kind of gap: 8 seconds hosted, 23.5 seconds on the 2 vCPU droplet.
+- **Billing granularity decides the hosted cost.** GitHub rounds each job up to a whole minute. In our 10 cold hosted runs, the job took 39 to 58 seconds and billed 1 minute each time. Turning on the Actions cache for npm and Docker layers made it slower (72.5 seconds) and doubled the bill to 2 minutes.
 - **Break-even, list prices:** a $24 droplet equals 4,000 hosted runs of this job a month, or 6,000 on a free organization that uses its $12 of included compute first. A $12 droplet breaks even at 2,000 runs but took 96 seconds warm and 140 cold.
-- **A droplet runs one job at a time.** Five jobs started at once were all done 76 seconds later on hosted runners. On one droplet the last one finished after about 6.5 minutes.
-- **A fresh droplet per job** gives real isolation for $0.003 a run with per-second billing, but each job waited over 3 minutes for the droplet to boot and install Docker and the runner.
-- **Do not attach a long-lived self-hosted runner to a public repository.** Any pull request could run code on the droplet, and Docker access there is root. Single-use (JIT) runners do not change this when the disk is reused.
+- **A droplet runs one job at a time.** Five jobs started together were all done 79 seconds after the first one was created on hosted runners. On one droplet the last one finished after 406 seconds, almost 7 minutes.
+- **A fresh droplet per job** removes the state that jobs share on a reused droplet, but each job waited over 3 minutes for the droplet to boot, and DigitalOcean's $0.01 minimum charge makes it $0.01 a run, more than the hosted $0.006.
+- **Do not attach a long-lived self-hosted runner to a public repository.** Any workflow that runs a pull request's code would run it on the droplet, and Docker access there is root. Single-use (JIT) runners do not change this when the disk is reused.
 
 ## Prerequisites
 
@@ -57,19 +57,21 @@ The workload is a small TypeScript API on Fastify with Zod validation, 206 npm p
 
 Every run was started with `workflow_dispatch`, one at a time per target, alternating cold and warm, 10 of each:
 
-| Target               | Machine                                                   | Price (7 Dec 2026)                                        |
-| -------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| `ubuntu-latest`      | GitHub-hosted, 2 vCPU, 8 GB (the private-repository size) | $0.006 a minute, each job rounded up to a whole minute    |
-| `ddbench-1c2g`       | Droplet `s-1vcpu-2gb`, Basic, regular CPU                 | $12 a month ($0.01786 an hour)                            |
-| `ddbench-2c4g`       | Droplet `s-2vcpu-4gb`, Basic, regular CPU                 | $24 a month ($0.03571 an hour)                            |
-| `ddbench-2c4g-intel` | Droplet `s-2vcpu-4gb-intel`, Basic, Premium Intel         | $28 a month ($0.04167 an hour, from the DigitalOcean API) |
-| `ddbench-4c8g`       | Droplet `s-4vcpu-8gb`, Basic, regular CPU                 | $48 a month ($0.07143 an hour)                            |
+| Target                     | Machine                                                   | Price (7 Dec 2026)                                     |
+| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------ |
+| `ubuntu-latest`            | GitHub-hosted, 2 vCPU, 8 GB (the private-repository size) | $0.006 a minute, each job rounded up to a whole minute |
+| `ddbench-1c2g`             | Droplet                                                   | Per month                                              | Break-even, runs of this job | On GitHub Free ($12 included) | On Team ($18 included) | Most runs a month, warm job plus turnaround, one at a time |
+| ---                        | ---                                                       | ---                                                    | ---                          | ---                           | ---                    |
+| 1 vCPU ($12)               | $12                                                       | 2,000                                                  | 4,000                        | 5,000                         | 25,041                 |
+| 2 vCPU ($24)               | $24                                                       | 4,000                                                  | 6,000                        | 7,000                         | 31,695                 |
+| 2 vCPU Premium Intel ($28) | $28                                                       | 4,667                                                  | 6,667                        | 7,667                         | 23,111                 |
+| 4 vCPU ($48)               | $48                                                       | 8,000                                                  | 10,000                       | 11,000                        | 45,167                 |
 
-GitHub prices are from the [Actions runner pricing reference](https://docs.github.com/en/billing/reference/actions-runner-pricing) and DigitalOcean prices from [Droplet pricing](https://www.digitalocean.com/pricing/droplets), both checked on 7 December 2026. Since 1 January 2026, DigitalOcean bills Droplets per second, with a minimum of 60 seconds or $0.01, and caps each month at the monthly price. Self-hosted runners are free on GitHub and do not use your included compute ([billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). GitHub had announced a $0.002 per minute platform charge for self-hosted runners from March 2026 and then [postponed it](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/); the current pricing page lists no such charge, and our organization's December usage report shows no line for self-hosted minutes. If that charge returns, add $0.002 per self-hosted minute to the droplet side.
+GitHub prices are from the [Actions runner pricing reference](https://docs.github.com/en/billing/reference/actions-runner-pricing) and DigitalOcean prices from [Droplet pricing](https://www.digitalocean.com/pricing/droplets), both checked on 7 December 2026. Since 1 January 2026, DigitalOcean bills Droplets per second, with a minimum of 60 seconds or $0.01, and caps each month at the monthly price. Self-hosted runners are free on GitHub and do not use your included compute ([billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). GitHub had announced a $0.002 per minute platform charge for self-hosted runners from March 2026 and then [postponed it](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/); the current pricing page lists no such charge. If that charge returns, add $0.002 per self-hosted minute to the droplet side.
 
 The droplets were in `nyc3`. Premium AMD was not offered there, so we used Premium Intel to keep the region the same.
 
-**Cold and warm mean different things on each side.** A hosted runner always starts empty, so cold is simply a run with no cache steps. Warm restores `~/.npm` with `actions/cache` and builds the image with Buildx and the GitHub Actions cache backend (`type=gha,mode=max`), which is what you would add to get a warm build there. A droplet keeps its disk between jobs, so warm needs no cache steps at all: `~/.npm`, the Docker layer cache and the Node.js tool cache are still there from the last job. A cold droplet run first deletes all three, and we subtract that delete step from the job time.
+**Cold and warm mean different things on each side, so read them as two working setups, not identical cache states.** A hosted runner starts from GitHub's image, which already has Node.js and other tools installed but none of our project's caches, so cold is simply a run with no cache steps. Warm restores `~/.npm` with `actions/cache` and builds the image with Buildx and the GitHub Actions cache backend (`type=gha,mode=max`), which is what you would add to get a warm build there. A droplet keeps its disk between jobs, so warm needs no cache steps at all: `~/.npm`, the Docker layer cache and the Node.js tool cache are still there from the last job. A cold droplet run first deletes all three, including Node.js itself, which the hosted image never has to download. We subtract that delete step from the job time; with it, the droplet cold medians are 1.5 to 3 seconds higher.
 
 ```diagram
 {
@@ -195,7 +197,7 @@ Setup covers starting the job, checkout and Node.js (plus Buildx on hosted warm)
 
 Four things stand out.
 
-**The hosted runner's CPU is several times faster per thread.** The test stage, which is pure CPU work in parallel workers, took 8 seconds on the hosted 2 vCPU runner and 23.5 seconds on the 2 vCPU droplet. To check that it is the CPU and not our workload, we ran a fixed pure-Python loop on idle machines (best of 3, lower is faster):
+**The hosted runner's CPU is several times faster per thread.** The test stage, which is pure CPU work in parallel workers, took 8 seconds on the hosted 2 vCPU runner and 23.5 seconds on the 2 vCPU droplet. To see whether the CPU explains it, we ran a fixed pure-Python loop on idle machines, using the OS image's Python on both sides (best of 3, lower is faster; we did not record the exact Python build):
 
 | Machine                                                             | CPU model reported               | Loop time              |
 | ------------------------------------------------------------------- | -------------------------------- | ---------------------- |
@@ -206,28 +208,28 @@ Four things stand out.
 | Droplet `s-2vcpu-4gb-intel` (Premium Intel), the one we benchmarked | `DO-Premium-Intel`               | 5.08 s                 |
 | A second `s-2vcpu-4gb-intel` droplet, 2 runs                        | `DO-Premium-Intel`               | 3.96 s, 3.85 s         |
 
-The hosted runners reported AMD EPYC CPUs and exposed SHA extensions; the droplets reported only `DO-Regular` or `DO-Premium-Intel` and did not. Basic droplets share their physical cores with other customers, and DigitalOcean does not name the CPU. On this loop, two droplets of the same plan were also 22 to 24% apart. More vCPUs help only with parallel work: the 4 vCPU droplet ran the tests in 10 seconds, but the mostly single-threaded lint and type check still took 18.
+In the CPU check, the hosted runners reported AMD EPYC CPUs and exposed SHA extensions; the droplets reported only `DO-Regular` or `DO-Premium-Intel` and did not. Basic droplets share their physical cores with other customers, and DigitalOcean does not name the CPU. On this loop, the second Premium Intel droplet needed 22 to 24% less time than the first. More vCPUs help only with parallel work: the 4 vCPU droplet ran the tests in 10 seconds, but the mostly single-threaded lint and type check still took 18.
 
-**On hosted runners, the cache made the job slower and twice as expensive.** Warm hosted runs took 72.5 seconds against 51.5 cold. Setting up Buildx took about 10 seconds, and importing and exporting layers through the GitHub Actions cache took longer than building the image from scratch. Every warm run went over 60 seconds and billed 2 minutes. For a small image and a fast npm registry, the cache costs more than it saves. We saw the same export cost in [our Docker build cache comparison on ephemeral runners](/posts/docker-build-cache-backends-on-ephemeral-ci-runners).
+**On hosted runners, our cache setup made the job slower and twice as expensive.** Warm hosted runs, with the npm cache and Buildx plus the GitHub Actions cache backend, took 72.5 seconds against 51.5 cold. Setting up Buildx took a median of 10 seconds, the image stage took 25 seconds against 18.5 with a plain `docker build`, and the cleanup steps at the end took 5 seconds against 0.5. We did not time cache import and export apart from the rest of the Buildx build. Every warm run went over 60 seconds and billed 2 minutes. For a small image and a fast npm registry, this cache setup cost more than it saved. We saw the same export cost in [our Docker build cache comparison on ephemeral runners](/posts/docker-build-cache-backends-on-ephemeral-ci-runners).
 
 **On a droplet, the warm cache is free and it is the whole advantage.** The 2 vCPU droplet went from 99 seconds cold to 73.5 warm, and most of the gain was the image build (28 to 9.5 seconds), because the Docker layer cache was still on the disk. A droplet does not have to upload or download a cache. It just keeps it.
 
-**The Premium Intel droplet was slower than the Regular one, for $4 more.** Our job took 103 seconds warm on it against 73.5, and the lint and type check took 37 seconds against 25. On the plain loop the two were close (5.08 against 5.26 and 5.50 seconds), so the loop does not explain it. A second Premium Intel droplet ran the loop in 3.85 to 3.96 seconds, so the one we benchmarked may have been on a busy or slower host. With one droplet per plan, we cannot say whether Premium Intel is slower for this job or whether we drew a bad host. What the data does say: the plan name does not tell you the speed, so time your own job on the droplet you get. One of its 10 warm runs also failed: BuildKit reported `failed to prepare extraction snapshot` on the run after a cold run had pruned the cache. A re-run would have passed; we left the failure out of the timings and kept it in the results file.
+**The Premium Intel droplet was slower than the Regular one, for $4 more.** Our job took 103 seconds warm on it against 73.5, and the lint and type check took 37 seconds against 25. On the plain loop the two were close (5.08 against 5.26 and 5.50 seconds), so the loop does not explain it. A second Premium Intel droplet ran the loop in 3.85 to 3.96 seconds, so the one we benchmarked may have been on a busy or slower host. With one droplet per plan, we cannot say whether Premium Intel is slower for this job or whether we drew a bad host. What the data does say: the plan name does not tell you the speed, so time your own job on the droplet you get. One of its 10 warm runs also failed: the Docker build stopped with `failed to prepare extraction snapshot ... parent snapshot ... does not exist`. It was the run right after a cold run had pruned the cache, but every warm run in our protocol follows a cold one, so we cannot say pruning caused it. We did not re-run it. The failure is left out of the timings and its log is in the results.
 
-One warm run on the $24 droplet took 147 seconds. Its steps took 71 seconds; the other 78 seconds passed between the last step and the runner reporting the job complete. The droplet was busy for all of it, so the run stays in the data. The median ignores it.
+One warm run on the $24 droplet took 147 seconds. Its steps ended 69 seconds after the job started; the other 78 seconds passed between the last step and the runner reporting the job complete. The droplet was busy for all of it, so the run stays in the data. The median is barely affected by it.
 
 ## Queue time, bursts and a fresh droplet per job
 
-With a runner already listening, a job on a droplet started 1 to 2 seconds after it was created. Hosted jobs started after 2 to 3 seconds. Neither number matters until jobs arrive together. Queue time is the part of CI wait that most dashboards leave out; we look at it more closely in [what one merge actually costs in CI](/posts/what-does-one-merge-cost-in-ci).
+With a runner already listening, the median wait before a droplet job started was 1 to 2 seconds (6 at most). Hosted jobs waited a median of 2 to 3 seconds. Neither number matters until jobs arrive together. Queue time is the part of CI wait that most dashboards leave out; we look at it more closely in [what one merge actually costs in CI](/posts/what-does-one-merge-cost-in-ci).
 
-A droplet runs one job at a time. We dispatched 5 jobs at once to each side:
+A droplet runs one job at a time. We dispatched 5 jobs in quick succession to each side, 5 parallel hosted machines against one droplet runner:
 
 ```chart
 {
   "type": "bar",
   "title": "5 jobs dispatched at once: seconds each job waited to start",
   "unit": "s",
-  "caption": "Queue time = job created to job started, from the GitHub API, sorted. Last job finished 76 s after dispatch on hosted runners and 394 s on the droplet. One burst each, 7 Dec 2026.",
+  "caption": "Queue time = job created to job started, from the GitHub API, sorted. From the first job created to the last job done: 79 s on hosted runners, 406 s on the droplet. One burst each, 7 Dec 2026; hosted jobs ran cold, droplet jobs warm.",
   "rows": [
     {
       "label": "job 1",
@@ -293,21 +295,21 @@ A droplet runs one job at a time. We dispatched 5 jobs at once to each side:
 }
 ```
 
-The 5 hosted jobs each got their own machine and were all done 76 seconds after dispatch. On the droplet they ran in a line: the fifth job waited 323 seconds before it started, and the last one finished after 394 seconds, about 6.5 minutes. If your team pushes in bursts, one droplet turns a 1-minute CI run into a 6-minute wait for whoever pushed last. You can run several runners on a bigger droplet, but then the jobs share its CPUs.
+The 5 hosted jobs each got their own machine and were all done 79 seconds after the first one was created. On the droplet they ran in a line: the fifth job waited 323 seconds before it started, and the last one finished 406 seconds after the first was created, almost 7 minutes. If your team pushes in bursts, one droplet turns a 1-minute CI run into a 6-minute wait for whoever pushed last. You can run several runners on a bigger droplet, but then the jobs share its CPUs.
 
-The other extreme is one new droplet per job, which is the only setup here with no shared state between jobs. Our [`fresh-vm.sh`](https://github.com/The-DevOps-Daily/actions-runner-droplet-bench/blob/main/scripts/fresh-vm.sh) dispatches the job, creates a `s-2vcpu-4gb` droplet whose user data starts a JIT runner, waits for the job and deletes the droplet:
+The other extreme is one new droplet per job, the only setup here where no job runs on a machine an earlier job has used. Our [`fresh-vm.sh`](https://github.com/The-DevOps-Daily/actions-runner-droplet-bench/blob/main/scripts/fresh-vm.sh) dispatches the job, creates a `s-2vcpu-4gb` droplet whose user data starts a JIT runner, waits for the job and deletes the droplet:
 
-| Run | Create to active | Create to job start | Job  | Droplet lifetime | Droplet cost |
-| --- | ---------------- | ------------------- | ---- | ---------------- | ------------ |
-| 1   | 26.7 s           | 192.9 s             | 96 s | 301.1 s          | $0.0030      |
-| 2   | 25.2 s           | 188.9 s             | 98 s | 298.9 s          | $0.0030      |
-| 3   | 25.7 s           | 207.9 s             | 95 s | 311.5 s          | $0.0031      |
+| Run | Create to active | Create to job start | Job  | Droplet lifetime | Billed (60 s or $0.01 minimum) |
+| --- | ---------------- | ------------------- | ---- | ---------------- | ------------------------------ |
+| 1   | 26.7 s           | 192.9 s             | 96 s | 301.1 s          | $0.01                          |
+| 2   | 25.2 s           | 188.9 s             | 98 s | 298.9 s          | $0.01                          |
+| 3   | 25.7 s           | 207.9 s             | 95 s | 311.5 s          | $0.01                          |
 
-The droplet was active after about 26 seconds. The rest of the wait was cloud-init installing Docker, downloading the runner and its dependencies. Per-second billing makes this cheap: about $0.003 a run, half the hosted price for this job, with full isolation. The cost is time: every job waits over 3 minutes before it starts, and every job is a cold run.
+The droplet was active after about 26 seconds. The rest of the wait was cloud-init installing Docker, downloading the runner and its dependencies. Each droplet lived about 5 minutes, which is $0.003 at the per-second rate, but DigitalOcean charges at least $0.01 per droplet, so each run cost $0.01: more than the hosted $0.006 for this job. It also costs time: every job waits over 3 minutes before it starts, and every job is a cold run. A job long enough to cost more than $0.01 at the hourly rate (over 16 minutes on this size) would get past the minimum.
 
 ## The money
 
-GitHub bills this job 1 minute, $0.006, on a 2 vCPU hosted runner in a private repository. A droplet costs the same every month whether it runs one job or thirty thousand. So the question is how many runs a month you need before the droplet is cheaper:
+GitHub bills this job 1 minute, $0.006, on a 2 vCPU hosted runner in a private repository. A droplet costs the same every month whether it runs one job or thirty thousand. So the question is how many runs a month you need before the droplet is cheaper. The last column is a ceiling, not a plan: it assumes jobs arrive one after another with no gaps, failures or maintenance, and it leaves out the controller machine:
 
 | Droplet                    | Per month | Break-even, runs of this job | On GitHub Free ($12 included) | On Team ($18 included) | Most runs it can do, warm, one at a time |
 | -------------------------- | --------- | ---------------------------- | ----------------------------- | ---------------------- | ---------------------------------------- |
@@ -404,7 +406,7 @@ Put in minutes, the rule is simpler: a droplet that costs D dollars a month pays
 }
 ```
 
-At 4,000 runs a month, the $24 droplet is busy for about 82 hours, 11% of the month. It has room for far more jobs than that, but only if they arrive spread out. That is the real limit on a single droplet: not its monthly capacity, but how many jobs your team starts in the same five minutes.
+At 4,000 runs a month, the $24 droplet spends about 82 hours running jobs, 11% of a 30-day month, or about 91 hours (13%) with the 8-second turnaround between jobs. It has room for far more jobs than that, but only if they arrive spread out. That is the real limit on a single droplet: not its monthly capacity, but how many jobs your team starts in the same five minutes.
 
 Some numbers that change the answer:
 
@@ -460,7 +462,7 @@ doctl compute firewall add-droplets "$FIREWALL_ID" --droplet-ids "$id"
 }
 ```
 
-**4. Do not trust ufw for Docker ports.** ufw was active with "deny incoming" on every droplet. A container started with `docker run -p 9998:8080` still published port 9998 on all interfaces, because Docker writes its own iptables rules ahead of ufw's. To show it without exposing anything, we opened 9998 in the cloud firewall for the admin address only. Again the commands are the script's steps, shortened, and the output is recorded (image pull lines removed):
+**4. Do not trust ufw for Docker ports.** ufw was active with "deny incoming" on every droplet. A container started with `docker run -p 9998:8080` still published port 9998 on all interfaces. Docker rewrites the traffic for a published port in the NAT table and forwards it to the container, so it never meets the INPUT rules that ufw manages. To show it without exposing anything, we opened 9998 in the cloud firewall for the admin address only. Again the commands are the script's steps, shortened, and the output is recorded (image pull lines removed):
 
 ```terminal
 {
@@ -540,12 +542,12 @@ That last sentence describes our setup. A JIT runner is single-use, but the drop
 
 What follows from that:
 
-| Situation                                                     | What to do                                                                                                                                  |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public repository                                             | GitHub-hosted runners. If you must self-host, one fresh VM per job and destroy it afterwards (our `fresh-vm.sh`).                           |
-| Private repository, everyone who can push is trusted          | A long-lived droplet with JIT runners, as measured here. Keep fork pull request workflows off: in a private repository that is the default. |
-| Private repository with outside contributors or forks enabled | Require approval for fork workflows, or keep those workflows on hosted runners.                                                             |
-| Jobs that handle deploy credentials                           | A separate runner group, or hosted runners, so build jobs cannot poison a deploy machine.                                                   |
+| Situation                                                     | What to do                                                                                                                                                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public repository                                             | GitHub-hosted runners. If you must self-host, one fresh VM per job and destroy it afterwards (our `fresh-vm.sh`).                                                 |
+| Private repository, everyone who can push is trusted          | A long-lived droplet with JIT runners, as measured here. Keep fork pull request workflows off: in a private repository that is the default.                       |
+| Private repository with outside contributors or forks enabled | Run fork workflows on hosted runners or a fresh VM per job. Approval only decides whether code runs, so approve only after reading the exact change.              |
+| Jobs that handle deploy credentials                           | Separate machines in a separate runner group, or hosted runners. A runner group limits which repositories can use a runner; it does not give you a separate host. |
 
 For private repositories, the fork settings are visible with `gh api repos/OWNER/REPO/actions/permissions/fork-pr-workflows-private-repos`. On our private demo repository it returned `"run_workflows_from_fork_pull_requests":false`. For public repositories, set approval for every outside contributor:
 
@@ -554,7 +556,7 @@ gh api -X PUT repos/OWNER/REPO/actions/permissions/fork-pr-contributor-approval 
   -f approval_policy=all_external_contributors
 ```
 
-On a private repository, this call failed with "Fork PR approval is not allowed for private repositories", so set it when the repository becomes public. Our demo repository's only workflow runs on `workflow_dispatch`, and its runners and droplets were deleted before we made it public.
+On a private repository, this call failed with "Fork PR approval is not allowed for private repositories", so set it when the repository becomes public. Both workflows in our demo repository run only on `workflow_dispatch`, and its runners and droplets were deleted before we made it public. The responses above are saved in the repository's `results/lab/fork-settings.txt`.
 
 ## If you do not want to run machines
 
@@ -568,41 +570,53 @@ So if your expensive minutes are iOS builds, a managed Mac runner is likely to s
 
 - **The runner version window.** GitHub now refuses runners that are too old. Our bootstrap pins runner 2.338.2 and its checksum, so it needs a bump on every runner release. See [what happens when a self-hosted runner falls out of the version window](/posts/github-self-hosted-runner-version-window).
 - **`libicu` on a fresh Ubuntu.** The runner's `installdependencies.sh` tried `libicu80` down to `libicu75` and failed on each before it found `libicu74` on Ubuntu 24.04. It worked, but the log looks like a failure.
-- **A warm droplet fills its disk.** Nothing evicts the Docker layer cache or `~/.npm`. Add a scheduled `docker builder prune --filter until=168h` and a disk alert. GitHub's cache evicts entries after 7 days for you; your droplet does not.
-- **Setting up Buildx removes its own cache.** `docker/setup-buildx-action` creates a new builder per job and removes it at the end, cache included. On a long-lived runner, use the default Docker builder, which keeps its layer cache, as our workflow does.
+- **A warm droplet fills its disk.** Nothing evicts the Docker layer cache or `~/.npm`. Add a scheduled `docker builder prune --filter until=168h` and a disk alert. GitHub's cache evicts entries that nobody has used for 7 days; your droplet does not.
+- **Setting up Buildx removes its own cache by default.** With its default settings, `docker/setup-buildx-action` creates a new builder per job and removes it at the end, cache included. On a long-lived runner, use the default Docker builder, which keeps its layer cache, as our workflow does.
 - **You patch the machine.** GitHub's docs are clear that the OS and everything on it is your job on a self-hosted runner. Count an hour or two a month of someone's time when you compare against $24.
 - **One runner, one job.** If your team pushes in bursts, size for the burst, run several runners, or keep latency-sensitive workflows on hosted runners.
-- **A pruned BuildKit cache can break the next build.** One warm build in ten on the Premium Intel droplet failed with `failed to prepare extraction snapshot` right after a cold run had pruned the cache. If you prune on a schedule, expect an occasional retry.
+- **A long-lived Docker cache can fail a build.** One warm build in ten on the Premium Intel droplet failed with `parent snapshot ... does not exist`. We do not know the cause; we only know a fresh VM would not have kept the state that broke.
 
 ## What we could not conclude
 
 - **One droplet of each plan.** Two droplets of the same plan can land on different hosts. A second Premium Intel droplet ran our CPU loop in 3.85 to 3.96 seconds against 5.08 on the one we benchmarked, so each droplet result may say more about one host than about the plan. The hosted results, by contrast, came from 20 different machines.
-- **One region, one afternoon.** All droplet runs were in `nyc3` on 7 December 2026, between 16:35 and 17:45 UTC. Hosted runner hardware varies too: our hosted jobs and CPU checks landed on AMD EPYC 7763, 9V45 and 9V74 and on an Intel Xeon 6973P-C.
-- **We did not try GitHub's larger runners** (4 vCPU at $0.012 a minute on Team and Enterprise plans), arm64 runners ($0.005 for 2 cores), or DigitalOcean's CPU-Optimized droplets ($42 a month for 2 dedicated vCPUs).
+- **One region, one afternoon.** All droplet runs were in `nyc3` on 7 December 2026, between 16:35 and 17:45 UTC. Hosted runner hardware varies too: our 26 hosted bench and burst jobs landed on seven different CPU models, three AMD EPYC and four Intel Xeon (listed in `results/lab/hosted-machines.txt`).
+- **We did not try GitHub's larger runners** (4 vCPU at $0.012 a minute on Team and Enterprise plans), arm64 runners ($0.005 for 2 cores), or DigitalOcean's CPU-Optimized droplets ($42 a month for 2 dedicated vCPUs on the pricing page).
 - **We did not pre-bake an image.** A custom snapshot with Docker and the runner installed would cut the fresh droplet's 3-minute wait. We did not measure by how much.
 - **We did not count the operator's time.** It is real and it is the most likely reason a team stays on hosted runners.
 - **Our job is short.** At about 1 hosted minute, the per-job rounding matters a lot. For a job that takes 20 minutes, rounding is noise, and the droplet's slower CPU would cost more wall time. Rescale with the stage table above.
 
 ## Run it yourself
 
+The comparison only makes sense in a private repository: in a public one, hosted runners have 4 vCPUs and cost nothing. So create a private copy first, then run both sides:
+
 ```bash
-git clone https://github.com/The-DevOps-Daily/actions-runner-droplet-bench
-cd actions-runner-droplet-bench
-ADMIN_CIDR=203.0.113.7/32 SSH_KEY_ID=<id> scripts/lab-up.sh ddbench-2c4g:s-2vcpu-4gb
-scripts/prove-closed.sh <droplet-ip> <other-ip>
-scripts/jit-loop.sh <owner/repo> <droplet-ip> ddbench-2c4g &
-scripts/bench.sh <owner/repo> ddbench-2c4g 10
-node scripts/collect.mjs <owner/repo> && node scripts/analyze.mjs
+gh repo create my-org/runner-bench --private --clone
+cd runner-bench
+git pull https://github.com/The-DevOps-Daily/actions-runner-droplet-bench main
+git push -u origin main
+
+# droplets, firewall by ID, and the proof (the second droplet is the outside probe)
+ADMIN_CIDR=203.0.113.7/32 SSH_KEY_ID=<id> scripts/lab-up.sh ddbench-2c4g:s-2vcpu-4gb ddbench-1c2g:s-1vcpu-2gb
+scripts/prove-closed.sh <ddbench-2c4g-ip> <ddbench-1c2g-ip>
+
+# controller loop in the background, then both sides of the benchmark
+scripts/jit-loop.sh my-org/runner-bench <ddbench-2c4g-ip> ddbench-2c4g & LOOP=$!
+scripts/bench.sh my-org/runner-bench hosted 10 prime
+scripts/bench.sh my-org/runner-bench ddbench-2c4g 10
+node scripts/collect.mjs my-org/runner-bench && node scripts/analyze.mjs
+
+# stop the controller before deleting anything, then tear down
+kill $LOOP
 scripts/lab-down.sh
 ```
 
-Run it in a private repository: in a public one, hosted runners have 4 vCPUs and cost nothing, so there is nothing to compare. All of our lab droplets together ran for 4.7 droplet-hours and cost $0.19 at list prices. The 45 hosted minutes fit in the free organization's included compute.
+All of our lab droplets together ran for 4.7 droplet-hours and cost $0.21 at list prices, counting the $0.01 minimum on each short-lived droplet. The 48 hosted minutes (bench, burst, test and CPU-check jobs) fit in the free organization's included compute.
 
 ## Summary
 
-- On a 2 vCPU droplet, our job was slower than on GitHub's 2 vCPU hosted runner: 73.5 seconds warm and 99 cold, against 51.5. Hosted runners were 2.7 to 5.9 times faster per thread in our CPU check. Only the $48, 4 vCPU droplet matched the hosted runner, and only with a warm cache.
+- On a 2 vCPU droplet, our job was slower than on GitHub's 2 vCPU hosted runner: 73.5 seconds warm and 99 cold, against 51.5. Hosted runners finished our single-thread Python loop 2.8 to 5.9 times faster. Only the $48, 4 vCPU droplet matched the hosted runner, and only with a warm cache.
 - A droplet is cheaper once you would pay for more hosted minutes than its monthly price divided by $0.006: 4,000 billed minutes for a $24 droplet, after your plan's included compute. Count billed minutes; GitHub rounds every job up.
 - Check whether caching pays on hosted runners. Ours made each job 21 seconds slower and doubled its billed minutes.
-- One droplet runs one job at a time. Five jobs at once took 76 seconds on hosted runners and about 6.5 minutes on one droplet.
+- One droplet runs one job at a time. Five jobs started together were done in 79 seconds on hosted runners and in almost 7 minutes on one droplet.
 - Use JIT runners from a controller that holds the token, a unique label, a cloud firewall attached by droplet ID and tested from outside, and loopback-only ports in your jobs. ufw does not stop `docker run -p`.
-- None of that makes a reused droplet safe for untrusted code. Keep self-hosted runners on private repositories with trusted contributors, or use a fresh droplet per job and accept a 3-minute start.
+- None of that makes a reused droplet safe for untrusted code. Keep self-hosted runners on private repositories with trusted contributors, or use a fresh droplet per job and accept a 3-minute start and the $0.01 minimum charge per droplet.
