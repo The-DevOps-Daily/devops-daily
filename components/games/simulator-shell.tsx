@@ -21,6 +21,7 @@ import {
 import { isSantaSeason } from '@/lib/bit';
 import { simPreviewImage } from '@/lib/games/sim-preview';
 import { cn } from '@/lib/utils';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 interface SimulatorShellProps {
   /** Game id that matches the games registry (lib/games.ts) */
@@ -139,6 +140,8 @@ export async function SimulatorShell({
           <Breadcrumb items={breadcrumbItems} />
           <GameActions gameSlug={slug} gameTitle={title} />
         </div>
+
+        <PathBanner type="simulator" slug={slug} simChrome wrapClassName="mx-auto mb-5 max-w-7xl" />
 
         <div data-sim-shell-inner="" className="flex flex-col mx-auto max-w-7xl">
           {/* The landing page's hero. */}

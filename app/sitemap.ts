@@ -17,6 +17,7 @@ import { getAllNewsletters } from '@/lib/newsletters';
 import { getAllHacktoberfestDays } from '@/lib/hacktoberfest';
 import { TOOLS } from '@/lib/tools';
 import { getAllExperts } from '@/lib/experts';
+import { getAllLearningPaths } from '@/lib/learning-paths';
 
 export const dynamic = 'force-static';
 
@@ -231,6 +232,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
+  // Learning paths
+  const learningPathRoutes = (await getAllLearningPaths()).map((learningPath) => ({
+    url: `${baseUrl}/learning-paths/${learningPath.slug}`,
+    ...withLastModified(learningPath.updatedAt),
+    changeFrequency: 'monthly' as const,
+    priority: 0.8,
+  }));
+
   // Interview topic pages hold every question of the topic in full
   const interviewTopicRoutes = getAllTopics().map((t) => ({
     url: `${baseUrl}/interview-questions/topic/${t.slug}`,
@@ -289,6 +298,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/sponsorship',
     '/experts',
     '/roadmaps',
+    '/learning-paths',
     '/roadmap/junior',
     '/roadmap/devsecops',
     '/books',
@@ -347,6 +357,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...flashcardRoutes,
     ...checklistRoutes,
     ...challengeRoutes,
+    ...learningPathRoutes,
     ...interviewTopicRoutes,
     ...adventRoutes,
     ...postgresAdventRoutes,
