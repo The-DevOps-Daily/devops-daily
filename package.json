@@ -123,27 +123,27 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.65.1",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "0.5.20",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/sanitize-html": "^2.16.2",
-    "@vitest/ui": "^5.1.1",
+    "@vitest/ui": "^5.1.2",
     "eslint": "^9.39.2",
     "eslint-config-next": "16.4.6",
     "fast-glob": "^3.3.3",
-    "postcss": "^8.5.33",
-    "prettier": "^3.10.1",
-    "sharp": "^0.35.5",
+    "postcss": "^8.5.34",
+    "prettier": "^3.10.2",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "8.4.1",
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "overrides": {
