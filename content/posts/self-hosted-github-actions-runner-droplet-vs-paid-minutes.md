@@ -30,9 +30,9 @@ This post shows the numbers from 102 timed runs, the break-even for each droplet
 - **GitHub's hosted runner was faster than every 2 vCPU droplet.** A plain single-thread CPU loop ran 2.7 to 5.9 times faster on the hosted runners (AMD EPYC) than on the droplets we measured. The test stage showed the same kind of gap: 8 seconds hosted, 23.5 seconds on the 2 vCPU droplet.
 - **Billing granularity decides the hosted cost.** GitHub rounds each job up to a whole minute. Our hosted job took 39 to 58 seconds and billed 1 minute every time. Turning on the Actions cache for npm and Docker layers made it slower (72.5 seconds) and doubled the bill to 2 minutes.
 - **Break-even, list prices:** a $24 droplet equals 4,000 hosted runs of this job a month, or 6,000 on a free organization that uses its $12 of included compute first. A $12 droplet breaks even at 2,000 runs but took 96 seconds warm and 140 cold.
-- **A droplet runs one job at a time.** Five jobs pushed at once finished in about 1 minute on hosted runners and took about 7 minutes on one droplet.
+- **A droplet runs one job at a time.** Five jobs started at once were all done 76 seconds later on hosted runners. On one droplet the last one finished after about 6.5 minutes.
 - **A fresh droplet per job** gives real isolation for $0.003 a run with per-second billing, but each job waited over 3 minutes for the droplet to boot and install Docker and the runner.
-- **Never attach self-hosted runners to a public repository.** Any pull request could run code on the droplet, and Docker access there is root. Single-use (JIT) runners do not change this when the disk is reused.
+- **Do not attach a long-lived self-hosted runner to a public repository.** Any pull request could run code on the droplet, and Docker access there is root. Single-use (JIT) runners do not change this when the disk is reused.
 
 ## Prerequisites
 
