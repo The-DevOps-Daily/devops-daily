@@ -7,6 +7,9 @@ summary: "Enterprise Live Migrations is now generally available and Private vuln
 ## 📌 This week in short
 
 <!-- editor-intro: 2-4 plain lines from the editor go between these markers. Empty renders nothing. -->
+re:Invent week was mostly agents: AWS DevOps Agent is now Ops Agent, and its code change risk analysis is out of preview.
+GitHub now blocks `pull_request_target` by default on public repos, so check any workflow that should still run on fork PRs.
+Also worth a look: Azure DevOps live migrations to GitHub went GA, and DigitalOcean shipped a Secrets Manager.
 <!-- /editor-intro -->
 
 **[Enterprise Live Migrations is now generally available](https://devblogs.microsoft.com/devops/elm/)**
