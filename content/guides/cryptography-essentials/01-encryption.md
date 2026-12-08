@@ -443,7 +443,7 @@ Try a post-quantum age key. The public key is long, so the command prints its le
 }
 ```
 
-The header grows from 168 to 1,627 bytes and the public key from 62 to 1,959 characters, and that is the whole cost. age refuses to mix post-quantum and classic recipients in one file ("can't mix post-quantum and classic recipients"), because the file would only be as strong as its weakest stanza. Ubuntu 26.04 still packages age 1.2.1, which has no `-pq` flag; get 1.3 or later from the [age releases page](https://github.com/FiloSottile/age/releases).
+The header grows from 168 to 1,627 bytes and the public key from 62 to 1,959 characters, and that is the whole cost. age refuses to mix post-quantum and classic recipients in one file ("can't mix post-quantum and classic recipients"), because the file would only be as strong as its weakest stanza. Ubuntu 26.04 still packages age 1.2.1, which has no `-pq` flag; get 1.3 or later from the [age releases page](https://github.com/FiloSottile/age/releases). Since age 1.4.0 (December 2026), `age-keygen` creates post-quantum keys by default and `age` warns on X25519 and SSH keys. For moving an existing SOPS repository over, including why `sops updatekeys` alone is not enough, see [age 1.4 went post-quantum: moving SOPS secrets to ML-KEM keys](/posts/age-1-4-post-quantum-sops-secrets).
 
 ## Keeping Secrets in Git with SOPS
 

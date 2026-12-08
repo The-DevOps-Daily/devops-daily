@@ -15,6 +15,7 @@ import { detailPageMetadata } from '@/lib/metadata-utils';
 import { truncateMetaDescription } from '@/lib/meta-description';
 import { getSocialImagePath } from '@/lib/image-utils';
 import { InlineSponsors } from '@/components/inline-sponsors';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 export const dynamicParams = false;
 
@@ -117,6 +118,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ slug
       />
 
       <div className="container mx-auto max-w-4xl px-4 py-10">
+        <PathBanner type="challenge" slug={challenge.slug} className="mb-6" />
         <div className="mb-10 flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
           <StartChallenge challengeId={challenge.id} />
           <PassedBy challengeId={challenge.id} className="text-sm text-muted-foreground" />

@@ -105,3 +105,5 @@ The honest framing is that Neon is making a bet: that the database, not the comp
 For now, the thing to internalize is that "Neon" no longer means "a Postgres host." It means a database with compute, storage, and model access growing out of it, all sharing the one trick Neon was already good at. If you have only ever evaluated it as a place to put a connection string, it is worth a second look on those terms.
 
 We benchmark the database side in depth in our [Neon vs Supabase series](https://devops-daily.com/posts/neon-vs-supabase-free-tier-benchmarks), and keep a running [Neon vs Supabase comparison](https://devops-daily.com/comparisons/neon-vs-supabase) covering architecture and pricing side by side. These features left preview in September 2026, and we are putting them through the same treatment: real projects, real numbers, and the harness published so you can argue with our data instead of someone's vibes.
+
+For how the whole set of services compares with Supabase, Firebase, Convex and the other backends, with a full backend branched end to end, see [backend-as-a-service options in 2027](/posts/backend-as-a-service-options-2027).

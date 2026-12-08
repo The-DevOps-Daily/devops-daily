@@ -16,6 +16,7 @@ import { RelatedPosts } from '@/components/related-posts';
 import { RelatedAcrossTypes } from '@/components/related-across-types';
 import { getRelatedAcrossTypes } from '@/lib/related-cross-type';
 import { CarbonAds } from '@/components/carbon-ads';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 export const dynamicParams = false;
 
@@ -96,6 +97,7 @@ export default async function QuizPage({ params }: { params: Promise<{ slug: str
         <Breadcrumb items={breadcrumbItems} />
 
         <div className="max-w-6xl mx-auto">
+          <PathBanner type="quiz" slug={slug} className="mb-6" />
           <GenericQuiz quizConfig={quizConfig} detailsOnPage />
 
           {/* Quiz Description Section */}

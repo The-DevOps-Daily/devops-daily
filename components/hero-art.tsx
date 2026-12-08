@@ -11,6 +11,7 @@ export const HERO_ART = [
   'games',
   'simulators',
   'roadmaps',
+  'learning-paths',
   'interview-questions',
   'exercises',
   'checklists',

@@ -1,11 +1,13 @@
 // Pro progress sync for the content pages: guide chapters, checklist items,
-// exercise steps and interview questions. Each has one adapter for the
-// localStorage key the page already uses. The useLocalStorage hook calls
+// exercise steps and interview questions, plus the learning path "done" marks
+// for pages that keep no progress of their own (mark). Each has one adapter
+// for the localStorage key the page already uses. The useLocalStorage hook calls
 // recordStorageWrite on every write, which notes when each item changed and
 // queues it in the outbox (no request: run.ts sends it, and only for signed-in
 // Pro members). run.ts uses the rest of this file to read items and to write
 // items from other devices back into the same keys.
 
+import { MANUAL_KEY } from '../learning-path-progress';
 import {
   CHANGE_EVENT,
   readJson,
@@ -15,8 +17,8 @@ import {
   writeOutbox,
 } from './storage';
 
-export type ContentType = 'guide' | 'checklist' | 'exercise' | 'interview';
-export const CONTENT_TYPES: ContentType[] = ['guide', 'checklist', 'exercise', 'interview'];
+export type ContentType = 'guide' | 'checklist' | 'exercise' | 'interview' | 'mark';
+export const CONTENT_TYPES: ContentType[] = ['guide', 'checklist', 'exercise', 'interview', 'mark'];
 
 export type ContentState = 'done' | 'progress' | 'cleared';
 
@@ -61,6 +63,13 @@ function pairOwner(itemId: string): string | null {
 }
 
 const part = (itemId: string) => itemId.slice(itemId.indexOf('/') + 1);
+
+/** The pages a learning path step can be marked done for; the learning app checks the same list. */
+const MARK_KINDS = ['post', 'quiz', 'flashcards', 'simulator', 'challenge'];
+const isMark = (itemId: unknown): itemId is string =>
+  typeof itemId === 'string' &&
+  pairOwner(itemId) !== null &&
+  MARK_KINDS.includes(itemId.slice(0, itemId.indexOf('/')));
 
 /** The item id for one part of an owner, or null when the server would refuse it. */
 function pairId(owner: string, id: unknown): string | null {
@@ -178,6 +187,29 @@ export const ADAPTERS: Record<ContentType, Adapter> = {
             confident: item.state === 'done',
             reviewedAt: new Date(item.clientUpdatedAt).toISOString(),
           };
+      }
+      return next;
+    },
+  },
+  // learning-paths-done: ["post/<slug>", "quiz/<slug>"] (lib/learning-path-progress.ts)
+  mark: {
+    owner: (key) => (key === MANUAL_KEY ? 'all' : null),
+    key: () => MANUAL_KEY,
+    ownerOf: (itemId) => (isMark(itemId) ? 'all' : null),
+    read(_owner, value) {
+      const states = emptyStates();
+      if (Array.isArray(value)) for (const id of value) if (isMark(id)) states[id] = 'done';
+      return states;
+    },
+    write(_owner, value, items) {
+      const next = Array.isArray(value) ? [...value] : [];
+      for (const item of items) {
+        const at = next.indexOf(item.itemId);
+        if (item.state === 'cleared') {
+          if (at >= 0) next.splice(at, 1);
+        } else if (at < 0) {
+          next.push(item.itemId);
+        }
       }
       return next;
     },
