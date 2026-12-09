@@ -6,7 +6,7 @@ category:
   slug: 'linux'
 date: '2026-12-09'
 publishedAt: '2026-12-09T07:07:00Z'
-updatedAt: '2026-12-09T07:07:00Z'
+updatedAt: '2026-12-09T08:00:00Z'
 readingTime: '20 min read'
 author:
   name: 'DevOps Daily Team'
@@ -28,6 +28,8 @@ Most "deploy your app to a VPS" guides stop when the page loads over HTTPS. That
 The short version: five reboots on each droplet came back by themselves in about half a minute, `kill -9` on any service healed in 2 to 8 seconds, a big job that the OOM killer stopped without swap finished with it, and a brand-new droplet was restored from the backup and verified in about six minutes. The two failures we found came from packaged defaults, not from our code: **neither Postgres nor Caddy restarts by itself after a crash** on Ubuntu 26.04. A three-line systemd drop-in fixes each.
 
 This post gives you the setup as one script, explains each piece, and shows the numbers from every test, including the ones that went badly.
+
+_Not sponsored: DigitalOcean did not pay for or review this post. The DigitalOcean sign-up links in it are referral links, explained under Prerequisites._
 
 ## TLDR
 
@@ -188,6 +190,24 @@ ufw --force enable
 ```
 
 The more important rule is what does not listen. Postgres has `listen_addresses = ''`, so it uses only its Unix socket. The app binds to `127.0.0.1:3000`. Only Caddy faces the internet.
+
+### Optional: close port 22, or every port
+
+If your IP changes often, or you do not want SSH on the internet at all, two free tools remove the open ports. We did not test them on the droplets in this post.
+
+**Tailscale for SSH.** [Tailscale](https://tailscale.com/kb/1031/install-linux) puts the server and your laptop on a private network. It connects out, so the server needs no open inbound port. Keep OpenSSH and allow it only on the Tailscale interface:
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+# In a second terminal, check this works first: ssh deploy@<the server's 100.x address>
+sudo ufw allow in on tailscale0 to any port 22 proto tcp
+sudo ufw delete allow OpenSSH
+```
+
+Then remove the SSH rule from the Cloud Firewall. Two things prevent a lockout: [turn off key expiry](https://tailscale.com/kb/1028/key-expiry) for the server in the Tailscale admin console (node keys expire after 180 days by default), and add Tailscale's package repository to the `unattended-upgrades` origins, like any third-party repo.
+
+**Cloudflare Tunnel for the website.** [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) runs `cloudflared` on the server, which connects out to Cloudflare and sends your site's traffic down that connection. With it, you can close 80 and 443 too, and the server has no public ports at all. The costs: your domain's DNS must be on Cloudflare, Cloudflare ends TLS and sees the traffic, and your site is reachable only through Cloudflare. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) can also put a login in front of admin pages.
 
 ### Automatic security updates, with a reboot window
 
@@ -738,7 +758,7 @@ When should you move off one box? When you need any of these: failover without y
 
 The repo has a full [CHECKLIST.md](https://github.com/The-DevOps-Daily/one-server-done-right/blob/main/CHECKLIST.md) with a command for each line. The short version:
 
-- [ ] Cloud Firewall: SSH from your IP, 80 and 443 from anywhere
+- [ ] Cloud Firewall: SSH from your IP, 80 and 443 from anywhere (or SSH only over Tailscale)
 - [ ] A `deploy` user with your key; root login and passwords off (`sudo sshd -T`)
 - [ ] `ufw` active; only Caddy and SSH listen on public interfaces (`sudo ss -tln`)
 - [ ] `unattended-upgrades` covers your third-party repos and reboots in a window
