@@ -286,6 +286,8 @@ Branching a backend matters when you want a preview environment per pull request
 - **Appwrite, Nhost and PocketBase** document no backend branching either. You create another project or run another instance.
 - **AWS Amplify** gives each developer a cloud sandbox and can deploy a backend per Git branch, as separate stacks of AWS resources.
 
+For database-only branching (Xata, PlanetScale and Turso next to Neon and Supabase), with expiry and what 20 to 100 branches cost, see [the best branching databases in 2027](/posts/best-branching-databases-2027).
+
 ## What you pay after the free plan
 
 The free plans are in [our Supabase alternatives comparison](/posts/supabase-alternatives-2027). This is the step after it: the first paid plan, as each vendor lists it.
