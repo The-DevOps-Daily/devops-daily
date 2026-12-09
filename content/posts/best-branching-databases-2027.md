@@ -155,7 +155,7 @@ The 5 GB branches were not slower than the 40 MB ones. That is what copy-on-writ
 
 An earlier test in our [RDS alternatives post](/posts/rds-alternatives-postgres-measured), from a different client with 1 CU computes, found the same pattern: 2.70 seconds at 0.16 GB and 2.72 seconds at 1.58 GB.
 
-With the Neon CLI, a branch with an expiry is `neon branches create --name preview-pr-123 --expires-at 2026-12-16T07:00:00Z`. The GitHub Actions file in the cost section below does the same on every pull request.
+With the Neon CLI, a branch with an expiry is `neon branches create --name preview-pr-123 --expires-at 2026-12-16T07:00:00Z`. The cost section below links a workflow that does the same on every pull request.
 
 ### Expiry: branches that delete themselves
 
@@ -289,107 +289,7 @@ The model is in the repo (`npm run costs`), with every price and its source, so 
 - **Supabase and PlanetScale bill each preview for all 48 hours it exists,** used or not: $33 to $65.
 - **On free plans,** only Neon (10 branches per project, with data) and Turso (branches count against 100 databases) let you branch at all. This pattern nearly fits Neon Free: the branches fit, but 108 CU-hours is just over the Free plan's 100 per project.
 
-This workflow gives every pull request its own Neon branch with a 48-hour expiry, runs your migrations and tests on it, comments the branch name (never the password), and deletes the branch when the pull request closes:
-
-```yaml
-# .github/workflows/preview-db.yml
-name: preview-db
-
-on:
-  pull_request:
-    types: [opened, reopened, synchronize, closed]
-
-concurrency:
-  group: preview-db-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
-permissions:
-  contents: read
-  pull-requests: write
-
-env:
-  BRANCH: preview/pr-${{ github.event.pull_request.number }}
-
-jobs:
-  preview:
-    # Fork and Dependabot pull requests get no Actions secrets; closed ones go to cleanup.
-    if: >-
-      github.event.action != 'closed' && github.actor != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Expiry, 48 hours from now
-        run: echo "EXPIRES_AT=$(date -u -d '+48 hours' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-
-      # Creates the branch on the first push and returns the same branch on later pushes.
-      - name: Create the Neon branch
-        id: branch
-        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6 (6.3.1)
-        with:
-          project_id: ${{ vars.NEON_PROJECT_ID }}
-          api_key: ${{ secrets.NEON_API_KEY }}
-          branch_name: ${{ env.BRANCH }}
-          parent_branch: main
-          expires_at: ${{ env.EXPIRES_AT }}
-
-      - name: Comment the branch, not the password
-        if: steps.branch.outputs.created == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          DB_HOST: ${{ steps.branch.outputs.db_host }}
-        run: |
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Preview database: Neon branch \`$BRANCH\` on \`$DB_HOST\`, deleted when this PR closes or at $EXPIRES_AT. Get the connection string with \`neon connection-string $BRANCH\`."
-
-      # The action's outputs are not secrets, and a step's env is printed in its log header.
-      # So fetch the connection string here and mask it before anything can print it.
-      - name: Connection string, masked
-        env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-          BRANCH_ID: ${{ steps.branch.outputs.branch_id }}
-        run: |
-          uri=$(printf 'Authorization: Bearer %s\n' "$NEON_API_KEY" | curl -sf -H @- \
-            "https://console.neon.tech/api/v2/projects/$PROJECT_ID/connection_uri?branch_id=$BRANCH_ID&database_name=neondb&role_name=neondb_owner&pooled=false" |
-            jq -r .uri)
-          case "$uri" in postgresql://*) ;; *) echo "no connection string"; exit 1 ;; esac
-          rest=${uri#*://}; pw=${rest#*:}; pw=${pw%%@*}
-          echo "::add-mask::$pw"
-          echo "::add-mask::$uri"
-          echo "DATABASE_URL=$uri" >> "$GITHUB_ENV"
-
-      - name: Migrate and test
-        run: |
-          npm ci
-          npm run migrate # your migration command, using DATABASE_URL
-          npm test
-
-  cleanup:
-    if: >-
-      github.event.action == 'closed' && github.actor != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Delete the Neon branch
-        # Fails if the 48-hour expiry got there first, which is fine.
-        continue-on-error: true
-        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
-        with:
-          project_id: ${{ vars.NEON_PROJECT_ID }}
-          api_key: ${{ secrets.NEON_API_KEY }}
-          branch: ${{ env.BRANCH }}
-```
-
-- **The expiry is the backstop.** The action sets `expires_at` only when it creates the branch, so the 48 hours count from the first push. If the close event never runs, Neon deletes the branch anyway; a push after that creates a new one.
-- **No password in logs or comments.** The action's outputs, including `password` and `db_url`, are not registered as secrets (we checked its v6 source), and GitHub prints a step's `env:` values in its log. So the workflow never passes `db_url` to a step: it fetches the connection string from the Neon API, masks it, and only then puts it in the job's environment. The comment has the branch and host; anyone with access to the Neon project gets the connection string from the CLI or the Console.
-- **Forks and Dependabot are skipped,** because their runs get no Actions secrets. Do not switch to `pull_request_target` to get them: it runs with your secrets on untrusted code.
-- **Not executed for this post.** We checked the file with `actionlint` but did not run this exact file. Our post on [a Postgres database for every pull request](/posts/postgres-database-per-pull-request-preview) ran a longer version end to end, with schema diffs, a cleanup sweep and what to do when a migration changes.
+To run this on every pull request, use Neon's official `create-branch-action` with `expires_at` set to 48 hours and `delete-branch-action` when the pull request closes. Our post on [a Postgres database for every pull request](/posts/postgres-database-per-pull-request-preview) has the full workflow, run end to end. Two things to copy from it: skip fork and Dependabot runs, which get no secrets, and never pass the action's `db_url` output to a step's `env:`, because GitHub prints those values in the log.
 
 ### Branches kept open all month
 
