@@ -124,7 +124,7 @@ Here are the two timers on a fresh `ubuntu-24-04-x64` droplet:
 ```chart
 {
   "type": "bar",
-  "title": "When apt-daily-upgrade.timer fires: 500 samples, 10-minute buckets",
+  "title": "When apt-daily-upgrade.timer is scheduled: 500 samples, 10-minute buckets",
   "caption": "An identical copy of the stock timer, restarted 500 times on Ubuntu 24.04 (UTC). results/timers/timer-samples-apt-daily-upgrade.txt",
   "rows": [
     { "label": "06:00-06:09", "value": 84 },
@@ -155,7 +155,7 @@ In summer, Europe's clocks move forward an hour and the window becomes 09:00 to 
 
 ## What a Redis client sees during the restart
 
-We used the smallest DigitalOcean droplet (`s-1vcpu-512mb-10gb`: 1 vCPU, 512 MB of RAM, no swap) with Ubuntu 24.04 and kernel 6.8.0-155. First we closed it: a DigitalOcean firewall attached by droplet ID and `ufw`, both allowing SSH from one address, checked from outside before we installed anything. Then we installed every pending update and put `redis-server` back to the version from the `noble` release pocket, `5:7.0.15-1build2`, so that `noble-security` had exactly one thing to install: the same `5:7.0.15-1ubuntu0.24.04.6` that restarted our production Redis.
+We used the smallest DigitalOcean droplet (`s-1vcpu-512mb-10gb`: 1 vCPU, 512 MB of RAM, no swap) with Ubuntu 24.04 and kernel 6.8.0-155. First we closed it: a DigitalOcean firewall attached by droplet ID and `ufw`, both allowing SSH from one address, checked from outside before we installed anything. Then we installed every pending update and put `redis-server` and `redis-tools` back to the version from the `noble` release pocket, `5:7.0.15-1build2`, so that `noble-security` had exactly one update to install: the same `5:7.0.15-1ubuntu0.24.04.6` that restarted our production Redis.
 
 Each run started `apt-daily-upgrade.service` with `systemctl start`, the unit the timer starts, and recorded what two clients on the same host saw:
 
@@ -223,7 +223,7 @@ What the numbers say:
 - **No persistence restarted in 0.18 s and lost every key**, in 10 of 10 runs. That is fine for a cache (see [Redis vs Memcached](/comparisons/redis-vs-memcached) if a cache is all you need), and not for a queue.
 - **With 10,000 keys, all four setups we tested at that size were under 0.35 s.** At that size the restart is a blip.
 
-These are numbers for one small droplet with a local SSD. A bigger dataset, a slower disk or a busy host makes the save and the load longer, so measure yours: after every start, Redis logs `DB loaded from disk: N seconds` (RDB) or `DB loaded from append only file: N seconds` (AOF).
+These are numbers for one small droplet with a local SSD. A bigger dataset, a slower disk or a busy host makes the save and the load longer, so measure yours: when it loads an existing persistence file at startup, Redis logs `DB loaded from disk: N seconds` (RDB) or `DB loaded from append only file: N seconds` (AOF).
 
 ### What ioredis did
 
@@ -254,7 +254,7 @@ $ ldd /usr/bin/redis-server | grep ssl
 	libssl.so.3 => /lib/x86_64-linux-gnu/libssl.so.3 (0x00007f10a9556000)
 ```
 
-When `unattended-upgrade` installs a new `libssl3t64`, the running Redis still uses the old, deleted library until it restarts. needrestart finds processes like that after every dpkg run. What it does next depends on its mode, and Ubuntu sets a different default for the apt hook. The comment in `/etc/needrestart/needrestart.conf` on 24.04 (`needrestart 3.6-7ubuntu4.6`) says so:
+When `unattended-upgrade` installs a new `libssl3t64`, the running Redis still uses the old, deleted library until it restarts. needrestart finds processes like that after every package operation that apt runs. What it does next depends on its mode, and Ubuntu sets a different default for the apt hook. The comment in `/etc/needrestart/needrestart.conf` on 24.04 (`needrestart 3.6-7ubuntu4.6`) says so:
 
 ```perl
 # UBUNTU: the default restart mode when running as part of the APT hook is 'a',
@@ -285,7 +285,7 @@ Service restarts being deferred:
  systemctl restart systemd-logind.service
 ```
 
-So on Ubuntu 24.04, a security update to a shared library makes needrestart restart the affected services it selects (some, like logind, are deferred) right after the install, which with the default timer means 06:00 to 07:00. needrestart also has a check for [processes still running replaced files](/posts/php2shell-check-every-php-is-patched), the same check we used for PHP workers: `needrestart -b -r l` lists them without restarting anything.
+So on Ubuntu 24.04, a security update to a shared library makes needrestart restart the affected services it selects (some, like logind, are deferred) right after the install, in the same upgrade job that the default timer schedules for 06:00 to 07:00. needrestart also has a check for [processes still running replaced files](/posts/php2shell-check-every-php-is-patched), the same check we used for PHP workers: `needrestart -b -r l` lists them without restarting anything.
 
 We hit a side effect while building the test. The systemd re-exec closes the D-Bus connection that `systemctl start apt-daily-upgrade.service` waits on, so that command failed with `Failed to wait for response: Connection reset by peer` while the job kept running. Our first script stopped there under `set -e`. If you run the upgrade job by hand from a script, wait for the unit to become inactive instead of trusting `systemctl start`'s exit code.
 
@@ -312,7 +312,7 @@ This keeps every security update and only changes when it lands. Pick a time whe
 }
 ```
 
-`systemctl edit apt-daily-upgrade.timer` creates the same file. With the override in place we restarted the timer 300 times, and every fire time fell between 00:30 and 00:44 UTC.
+`systemctl edit apt-daily-upgrade.timer` creates the same file. With the override in place we restarted the timer 300 times, and every scheduled time fell between 00:30:13 and 00:44:58 UTC.
 
 What we learned doing this on our own server:
 
