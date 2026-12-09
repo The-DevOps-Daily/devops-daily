@@ -10,6 +10,7 @@ import { clearSyncHint } from './hint';
 import {
   cachedSync,
   fetchMe,
+  syncsFor,
   FIRST_SYNC_EVENT,
   LAST_SYNC_KEY,
   LEARN_URL,
@@ -62,7 +63,7 @@ const PULL_GAP_MS = 60_000;
 /** Stays under the server's 200 items and 32 KB per write (about 230 bytes an item at most). */
 const BATCH = 100;
 const MAX_PAGES = 20;
-/** Items the server refuses (it does not know the id) are dropped, at most this many per flush. */
+/** Refusals (the server does not know an id or a type) handled per flush; refused items are dropped. */
 const MAX_REFUSED = 20;
 
 let started = false;
@@ -209,6 +210,14 @@ const rows = (body: Record<string, unknown>): SyncItem[] =>
     ? body.items.filter((item): item is SyncItem => isSyncItem(item, KNOWN_TYPES))
     : [];
 
+/**
+ * A learning app older than the site does not know a new item type ("Item 3:
+ * unknown type or state, ..."), or a free account may not sync it ("... sync
+ * on Pro only."). Then every item of that type is dropped, not one per request.
+ */
+const typeRefused = (answer: Answer) =>
+  /unknown type|on Pro only/.test(String(answer.body?.error ?? ''));
+
 /** The batch index of the item a 400 names ("Item 3: unknown item id."), if any. */
 function refusedAt(answer: Answer, size: number): number | null {
   const error = answer.status === 400 ? answer.body?.error : null;
@@ -223,6 +232,7 @@ async function send(keepalive: boolean): Promise<boolean> {
   if (items.length) status('saving');
   const server = new Map<string, SyncItem>();
   const refused = new Set<string>();
+  let refusals = 0;
   for (let at = 0; at < items.length;) {
     const batch = items.slice(at, at + BATCH);
     const answer = await call('/api/sync/progress', {
@@ -237,9 +247,14 @@ async function send(keepalive: boolean): Promise<boolean> {
     }
     // One item the server does not take must not hold back the rest: drop it and resend.
     const bad = refusedAt(answer, batch.length);
-    if (bad !== null && refused.size < MAX_REFUSED) {
-      refused.add(queueId(batch[bad]!));
-      items = items.filter((item) => item !== batch[bad]);
+    if (bad !== null && refusals < MAX_REFUSED) {
+      refusals += 1;
+      const type = batch[bad]!.itemType;
+      const gone = typeRefused(answer)
+        ? items.filter((item) => item.itemType === type)
+        : [batch[bad]!];
+      for (const item of gone) refused.add(queueId(item));
+      items = items.filter((item) => !gone.includes(item));
       continue;
     }
     if (answer.status !== 200 || !answer.body) {
@@ -329,12 +344,12 @@ function mergedTypes(): ItemType[] {
 export async function startProSync(): Promise<void> {
   if (started) return;
   started = true;
-  // Free accounts are not asked again for a day, unless the menu has seen sync on since.
+  // Accounts that do not sync are not asked again for a day, unless the menu has seen sync on since.
   if (Number(get(SKIP_KEY)) > Date.now() && !cachedSync()) return;
   const me = await fetchMe();
   if (!me) return;
   if (me.status !== 200 || !me.body) return stop(me.status);
-  if (!me.body.pro || !me.body.enabled || typeof me.body.account !== 'string') {
+  if (!syncsFor(me.body) || typeof me.body.account !== 'string') {
     set(SKIP_KEY, String(Date.now() + DAY_MS));
     return;
   }

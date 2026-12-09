@@ -23,6 +23,7 @@ import { detailPageMetadata } from '@/lib/metadata-utils';
 
 import type { Metadata } from 'next';
 import { showsAffiliateDisclosure } from '@/lib/affiliate-links';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 // Disable dynamic params for static export
 export const dynamicParams = false;
@@ -162,6 +163,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                       : 'default'
                 }
               />
+
+              <PathBanner type="post" slug={post.slug} className="mt-10" />
 
               <NewsletterNudge
                 location="post_end"

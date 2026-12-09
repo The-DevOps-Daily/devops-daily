@@ -1,0 +1,177 @@
+{
+  "slug": "observability",
+  "title": "Observability and Monitoring",
+  "shortTitle": "Observability",
+  "seoTitle": "Learn Observability Step by Step: Metrics, Logs, Traces and SLOs",
+  "description": "A free observability path: golden signals, Prometheus and PromQL, alerts, logs, OpenTelemetry tracing and SLOs, with simulators and hands-on labs.",
+  "level": "intermediate",
+  "category": "Observability",
+  "tags": ["observability", "monitoring", "opentelemetry"],
+  "order": 8,
+  "updatedAt": "2026-12-04",
+  "next": "security",
+  "prerequisites": [
+    "Comfortable on a Linux server.",
+    "Docker basics help for the hands-on exercises."
+  ],
+  "outcomes": [
+    "Pick the metrics that show whether a service is healthy",
+    "Query Prometheus with PromQL and build Grafana dashboards",
+    "Write alerts that page for user pain, not noise",
+    "Instrument a service with OpenTelemetry and follow a request through a trace",
+    "Set SLOs and error budgets, and alert on burn rate"
+  ],
+  "stages": [
+    {
+      "title": "What to watch",
+      "summary": "The few signals that tell you whether users are having a good time.",
+      "steps": [
+        {
+          "type": "interview",
+          "slug": "monitoring-golden-signals",
+          "why": "Latency, traffic, errors and saturation, and why these four."
+        },
+        {
+          "type": "simulator",
+          "slug": "latency-percentiles-simulator",
+          "minutes": 15,
+          "why": "See why an average hides slow requests and p99 does not."
+        },
+        {
+          "type": "flashcards",
+          "slug": "monitoring-observability",
+          "why": "Learn the words: metrics, logs, traces, SLIs and cardinality."
+        },
+        {
+          "type": "quiz",
+          "slug": "monitoring-basics-quiz",
+          "why": "Check the basics before you build anything."
+        }
+      ]
+    },
+    {
+      "title": "Metrics and dashboards",
+      "summary": "Collect metrics, query them and turn them into dashboards people read.",
+      "steps": [
+        {
+          "type": "exercise",
+          "slug": "server-monitoring-maintenance",
+          "why": "Watch CPU, memory, disk and logs on a single Linux server first."
+        },
+        {
+          "type": "exercise",
+          "slug": "prometheus-grafana-monitoring",
+          "why": "Run Prometheus and Grafana and build a dashboard for real services."
+        },
+        {
+          "type": "simulator",
+          "slug": "promql-playground",
+          "minutes": 20,
+          "why": "Build PromQL queries and see the result change as you edit."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-kubernetes",
+          "parts": ["09-monitoring-and-logging-in-kubernetes"],
+          "why": "How metrics and logs work once your apps run on Kubernetes."
+        }
+      ]
+    },
+    {
+      "title": "Alerts that matter",
+      "summary": "Page people for problems users feel, and nothing else.",
+      "steps": [
+        {
+          "type": "interview",
+          "slug": "monitoring-alerting-strategy",
+          "why": "How to design alerts that people trust and act on."
+        },
+        {
+          "type": "challenge",
+          "slug": "write-the-alerts",
+          "why": "Write Prometheus alert rules. CI grades your pull request."
+        },
+        {
+          "type": "interview",
+          "slug": "reducing-on-call-alert-fatigue",
+          "why": "What to do when the pager goes off so often that people stop looking."
+        },
+        {
+          "type": "checklist",
+          "slug": "monitoring-observability",
+          "why": "Review a monitoring setup against a checklist."
+        }
+      ]
+    },
+    {
+      "title": "Logs and traces",
+      "summary": "Follow one request through many services, and keep log costs under control.",
+      "steps": [
+        {
+          "type": "interview",
+          "slug": "log-aggregation-strategies",
+          "why": "Ways to collect logs from many machines, and what each costs."
+        },
+        {
+          "type": "simulator",
+          "slug": "log-aggregation-pipeline-simulator",
+          "minutes": 15,
+          "why": "Push logs through a collection pipeline and see where they drop."
+        },
+        {
+          "type": "post",
+          "slug": "your-logs-cost-more-than-the-service",
+          "why": "Why log volume gets expensive, and what to cut first."
+        },
+        {
+          "type": "post",
+          "slug": "distributed-tracing-opentelemetry-instrumentation-visualization",
+          "why": "Instrument services with OpenTelemetry and read the trace."
+        },
+        {
+          "type": "interview",
+          "slug": "otel-traces-spans-basics",
+          "why": "Explain traces, spans and context in plain words."
+        },
+        {
+          "type": "exercise",
+          "slug": "microservices-observability-opentelemetry",
+          "why": "Trace requests across a set of microservices, hands on."
+        }
+      ]
+    },
+    {
+      "title": "SLOs and incidents",
+      "summary": "Agree on how reliable a service must be, and respond well when it is not.",
+      "steps": [
+        {
+          "type": "post",
+          "slug": "slos-slis-error-budgets-practical-guide",
+          "why": "Set SLIs, SLOs and error budgets for a real service."
+        },
+        {
+          "type": "interview",
+          "slug": "sre-burn-rate-alerting",
+          "why": "Alert on how fast the error budget burns, not on single spikes."
+        },
+        {
+          "type": "checklist",
+          "slug": "slos-slis-error-budgets",
+          "why": "Check your SLO setup against a review list."
+        },
+        {
+          "type": "simulator",
+          "slug": "incident-commander-simulator",
+          "minutes": 20,
+          "why": "Run an incident from the first page to the postmortem."
+        },
+        {
+          "type": "quiz",
+          "slug": "monitoring-observability-quiz",
+          "why": "Test what you learned across the whole path."
+        }
+      ]
+    }
+  ],
+  "pro": ["promql-playground", "promql-real", "break-fix"]
+}
