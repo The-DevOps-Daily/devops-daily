@@ -28,10 +28,10 @@ Nothing was broken. Ubuntu installs security updates every morning by default, a
 
 ## TLDR
 
-- **The install job starts between 06:00 and 07:00 server time.** `apt-daily-upgrade.timer` uses `OnCalendar=*-*-* 6:00` with `RandomizedDelaySec=60m`, and cloud images run in UTC. 500 sampled fire times all fell between 06:00:03 and 06:59:57 UTC.
+- **The install job is scheduled between 06:00 and 07:00 server time.** `apt-daily-upgrade.timer` uses `OnCalendar=*-*-* 6:00` with `RandomizedDelaySec=60m`, and cloud images run in UTC. 500 sampled schedule times all fell between 06:00:03 and 06:59:57 UTC.
 - **Two things restart services.** The package's own `postinst` restarts Redis when Redis is updated. `needrestart`, which on Ubuntu 24.04 restarts services automatically after unattended upgrades, restarts Redis when a library it uses (OpenSSL) is updated. In our test an OpenSSL update restarted Redis and 7 other services, SSH among them.
-- **With 400,000 keys (72 MB), a client without retries lost Redis for 2.95 seconds** (median of 5) with Ubuntu's default snapshot config. 1.86 s of that was Redis saving its final snapshot on shutdown. AOF with snapshots turned off cut it to 0.99 s. With 10,000 keys every setup was under 0.35 s.
-- **ioredis with default options failed 0 commands in 50 runs.** It only saw latency. But in 2 of 5 runs with a large AOF file, one command waited 12.3 seconds, because ioredis trusts Redis's loading time estimate, which read 17 seconds at 5% loaded.
+- **With 400,000 keys (72 MiB), a client without retries lost Redis for 2.95 seconds** (median of 5) with Ubuntu's default snapshot config. Most of that was Redis saving its final snapshot on shutdown (1.83 s in its log). AOF with snapshots turned off cut it to 0.99 s. With 10,000 keys every setup we tested was under 0.35 s.
+- **ioredis with default options failed 0 commands in 50 runs.** It only saw latency. But in 2 of 5 runs with a large AOF file, one command waited 12.3 seconds. That matches how ioredis waits on Redis's loading time estimate, which in a separate test read 17 seconds at 5% loaded.
 - **Moving the timer is the control that keeps the security fixes.** The drop-in needs an empty `OnCalendar=` line, or systemd keeps the 06:00 run as well. needrestart's `override_rc` stops library-update restarts of Redis. `policy-rc.d` plus `override_rc` leaves Redis running the deleted old binary. `Package-Blacklist` skipped an update that fixes 8 CVEs.
 - **`Automatic-Reboot-Time` only schedules reboots.** It does not move installs or service restarts.
 
@@ -99,9 +99,9 @@ if [ -d /run/systemd/system ]; then
 fi
 ```
 
-The `prerm` script stops Redis only when the package is removed. So during an upgrade the old Redis keeps running while dpkg unpacks the new files, and it is restarted once, at the end. 38 installed packages on the droplet had the same block in their `postinst`, from `cron` and `rsyslog` to `udisks2` and `snapd`. You can list yours with `grep -l 'deb-systemd-invoke $_dh_action' /var/lib/dpkg/info/*.postinst`.
+The `prerm` script stops Redis only when the package is removed. So during an upgrade the old Redis keeps running while dpkg unpacks the new files, and it is restarted once, at the end. 34 installed packages on the droplet had the same block in their `postinst`, from `cron` and `rsyslog` to `udisks2` and `snapd`. You can list yours with `grep -l 'deb-systemd-invoke $_dh_action' /var/lib/dpkg/info/*.postinst`.
 
-5. **needrestart runs after dpkg. This is the second restart.** `/etc/apt/apt.conf.d/99needrestart` adds a `DPkg::Post-Invoke` hook that runs `needrestart -m u` after every dpkg run, unattended ones included. It finds processes that still use deleted files, such as an old `libssl.so.3`, and restarts their services. We cover it in its own section below.
+5. **needrestart runs after dpkg. This is the second restart.** `/etc/apt/apt.conf.d/99needrestart` adds a `DPkg::Post-Invoke` hook that runs `needrestart -m u` after every dpkg run that apt starts, unattended ones included (running `dpkg -i` by hand skips it). It finds processes that still use deleted files, such as an old `libssl.so.3`, and restarts their services. We cover it in its own section below.
 
 ## Why it lands at 9 AM in Eastern Europe
 
@@ -119,7 +119,7 @@ Here are the two timers on a fresh `ubuntu-24-04-x64` droplet:
 }
 ```
 
-`OnCalendar` uses the server's time zone, and cloud images ship with UTC. `RandomizedDelaySec=60m` adds a random delay of up to an hour, picked again each time the timer is scheduled (`FixedRandomDelay=no`). We started an identical copy of the timer 500 times and recorded when it would fire next. Every sample fell between 06:00:03 and 06:59:57 UTC, spread evenly over the hour:
+`OnCalendar` uses the server's time zone, and cloud images ship with UTC. `RandomizedDelaySec=60m` adds a random delay of up to an hour, picked again each time the timer is scheduled (`FixedRandomDelay=no`). We started an identical copy of the timer 500 times and recorded when it was scheduled to fire next. Every sample fell between 06:00:03 and 06:59:57 UTC, spread evenly over the hour. These are scheduled times; `AccuracySec=1min` and the service's own start-up can add a little:
 
 ```chart
 {
@@ -137,7 +137,7 @@ Here are the two timers on a fresh `ubuntu-24-04-x64` droplet:
 }
 ```
 
-Redis restarts a little after the job starts, once `unattended-upgrade` has worked out what to install and dpkg has unpacked it. In our 50 measured runs, where Redis was the only update, Redis got its `SIGTERM` 10 to 19 seconds after the job started. With more updates in the queue it takes longer: in our trial run the job first removed an old kernel, and Redis restarted after 68 seconds. Here is the window in a few time zones in December:
+Redis restarts a little after the job starts, once `unattended-upgrade` has worked out what to install and dpkg has unpacked it. In our 50 measured runs, where only `redis-server` and `redis-tools` were upgraded, Redis got its `SIGTERM` 10 to 19 seconds after the job started. With more updates in the queue it takes longer: in our trial run the job first removed an old kernel, and Redis restarted after 68 seconds. Here is the window in a few time zones in December:
 
 | Time zone (winter)          | 06:00 to 07:00 UTC is |
 | --------------------------- | --------------------- |
@@ -151,7 +151,7 @@ Redis restarts a little after the job starts, once `unattended-upgrade` has work
 
 In summer, Europe's clocks move forward an hour and the window becomes 09:00 to 10:00 in Sofia. For a team in the Americas the default is the middle of the night. For Europe it is the morning, and for Asia and Australia it is the working day.
 
-`Persistent=true` adds one more case: according to `systemd.timer(5)`, if the server was off when the timer should have fired, the job runs as soon as the timer starts again at boot. A server that was stopped over the morning can install and restart right after it comes back.
+`Persistent=true` adds one more case: according to `systemd.timer(5)`, if the server was off when the timer should have fired, the job is triggered when the timer starts again at boot, still subject to `RandomizedDelaySec`. A server that was stopped over the morning can install and restart within an hour of coming back, whatever the time.
 
 ## What a Redis client sees during the restart
 
@@ -162,7 +162,7 @@ Each run started `apt-daily-upgrade.service` with `systemctl start`, the unit th
 - **A raw client** with no retry logic: one connection, a `GET` every 5 ms, each state change written down with a timestamp. This shows the outage itself, before a library hides any of it.
 - **ioredis 5.4.1 with default options**, a `GET` every 10 ms, recording each command's latency and every connection event. BullMQ is built on ioredis.
 
-We tested four persistence setups at 10,000 and 400,000 keys (100 random characters per value; 400,000 keys used 72 MB of memory and made a 45.6 MB RDB file), 5 runs each. We added a fifth setup after we saw where the time went:
+We tested four persistence setups at 10,000 and 400,000 keys (plus the probe key; 100 random characters per value; 400,000 keys used 72 MiB of memory and made a 45.6 MB RDB file), 5 runs each: 40 runs. After we saw where the time went, we added 5 runs of a fifth setup at 400,000 keys, and 5 runs with a second ioredis client that we describe below, for 50 in total:
 
 | Setup                     | Config                                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -184,7 +184,7 @@ The upgrade restarted Redis in all 50 runs. Here is one 400,000-key snapshot run
 }
 ```
 
-The outage has three parts:
+The outage has three parts, as the client sees them:
 
 1. **Blocked.** On `SIGTERM`, a Redis with snapshot points configured saves a final RDB snapshot before it exits, in the foreground. A command sent in that time gets no answer until the connection closes: the `GET` at 02:32:20.413 waited 1.85 seconds.
 2. **Refused.** The old process is gone and the new one is not listening yet, so connections get `ECONNREFUSED` (42 attempts here).
@@ -206,24 +206,24 @@ The outage has three parts:
 }
 ```
 
-| Setup, 400,000 keys        | Unavailable | Blocked in shutdown | ECONNREFUSED | LOADING |
-| -------------------------- | ----------- | ------------------- | ------------ | ------- |
-| Snapshots (Ubuntu default) | 2.95 s      | 1.86 s              | 0.24 s       | 0.73 s  |
-| AOF, just rewritten        | 2.67 s      | 1.73 s              | 0.15 s       | 0.83 s  |
-| AOF, big incremental file  | 3.72 s      | 1.76 s              | 0.17 s       | 1.79 s  |
-| AOF only, no snapshots     | 0.99 s      | 0.03 s              | 0.15 s       | 0.81 s  |
-| No persistence             | 0.18 s      | 0.04 s              | 0.16 s       | 0       |
+| Setup, 400,000 keys (client view, medians) | Unavailable | Blocked in shutdown | ECONNREFUSED | LOADING |
+| ------------------------------------------ | ----------- | ------------------- | ------------ | ------- |
+| Snapshots (Ubuntu default)                 | 2.95 s      | 1.86 s              | 0.24 s       | 0.73 s  |
+| AOF, just rewritten                        | 2.67 s      | 1.73 s              | 0.15 s       | 0.83 s  |
+| AOF, big incremental file                  | 3.72 s      | 1.76 s              | 0.17 s       | 1.79 s  |
+| AOF only, no snapshots                     | 0.99 s      | 0.03 s              | 0.15 s       | 0.81 s  |
+| No persistence                             | 0.18 s      | 0.04 s              | 0.16 s       | 0       |
 
 What the numbers say:
 
-- **The final snapshot was the biggest part of the outage.** With the default config, Redis spent 1.86 s saving before it exited and 0.73 s loading after it started.
+- **The final snapshot was the biggest part of the outage.** With the default config, Redis's own log shows 1.83 s from the shutdown request to exit (median), almost all of it the final save, and 0.75 s from start to ready. The phase columns are medians of each phase, so they do not add up exactly to the total.
 - **An AOF that was just rewritten restarted about as fast as snapshots, 2.67 s.** Its base file is an RDB, so loading took about as long (0.83 s). And because the snapshot points were still on, Redis saved a final snapshot at shutdown as well.
 - **A big incremental AOF file made loading 2.4 times longer**, 1.79 s instead of 0.73 s. Replaying commands is slower than reading an RDB.
 - **AOF with snapshots turned off cut the outage to 0.99 s**, because at shutdown Redis only flushes the AOF. The blocked time fell from 1.73 s to 0.03 s. This was the only change that made the restart shorter and kept the data.
 - **No persistence restarted in 0.18 s and lost every key**, in 10 of 10 runs. That is fine for a cache (see [Redis vs Memcached](/comparisons/redis-vs-memcached) if a cache is all you need), and not for a queue.
-- **With 10,000 keys, every setup was under 0.35 s.** At that size the restart is a blip, whatever you choose.
+- **With 10,000 keys, all four setups we tested at that size were under 0.35 s.** At that size the restart is a blip.
 
-These are numbers for one small droplet with a local SSD. A bigger dataset, a slower disk or a busy host makes the save and the load longer, so measure yours: the log line `DB loaded from disk: N seconds` records the load time after every start.
+These are numbers for one small droplet with a local SSD. A bigger dataset, a slower disk or a busy host makes the save and the load longer, so measure yours: after every start, Redis logs `DB loaded from disk: N seconds` (RDB) or `DB loaded from append only file: N seconds` (AOF).
 
 ### What ioredis did
 
@@ -241,7 +241,7 @@ const retryTime =
 // maxLoadingRetryTime defaults to 10000 (built/redis/RedisOptions.js)
 ```
 
-Redis computes `loading_eta_seconds` from the load rate so far, and right at the start of a load that estimate can be far off. We restarted Redis three times and polled `INFO persistence` every 10 ms. Twice the estimate stayed at 1 or 0. Once it read 17 seconds at 5% loaded, for a load that finished 2 seconds later. ioredis caps that at 10 seconds, so its clients waited 8.5 to 8.7 seconds after Redis was ready.
+Redis computes `loading_eta_seconds` from the load rate so far, and right at the start of a load that estimate can be far off. We restarted Redis three times and polled `INFO persistence` every 10 ms. Twice the estimate stayed at 1 or 0. Once it read 17 seconds at 5% loaded, for a load that finished 2 seconds later. ioredis caps the wait at 10 seconds. In the two slow upgrade runs, ioredis became ready 8.5 and 8.7 seconds after Redis was, which fits a capped 10-second wait that started early in the load.
 
 Setting `maxLoadingRetryTime: 1000` caps the wait at a second. We ran 5 more upgrade runs with a second client configured that way, but the long wait did not happen to either client in those runs, so we have no measurement of the fix. The cap follows from the code above.
 
@@ -285,7 +285,7 @@ Service restarts being deferred:
  systemctl restart systemd-logind.service
 ```
 
-So on Ubuntu 24.04 a security update to a shared library restarts every daemon that uses it, at the same 06:00 to 07:00 time. needrestart also has a check for [processes still running replaced files](/posts/php2shell-check-every-php-is-patched), the same check we used for PHP workers: `needrestart -b -r l` lists them without restarting anything.
+So on Ubuntu 24.04, a security update to a shared library makes needrestart restart the affected services it selects (some, like logind, are deferred) right after the install, which with the default timer means 06:00 to 07:00. needrestart also has a check for [processes still running replaced files](/posts/php2shell-check-every-php-is-patched), the same check we used for PHP workers: `needrestart -b -r l` lists them without restarting anything.
 
 We hit a side effect while building the test. The systemd re-exec closes the D-Bus connection that `systemctl start apt-daily-upgrade.service` waits on, so that command failed with `Failed to wait for response: Connection reset by peer` while the job kept running. Our first script stopped there under `set -e`. If you run the upgrade job by hand from a script, wait for the unit to become inactive instead of trusting `systemctl start`'s exit code.
 
@@ -301,17 +301,18 @@ This keeps every security update and only changes when it lands. Pick a time whe
   "autoplay": false,
   "steps": [
     { "comment": "wrong: no empty OnCalendar= line" },
-    { "cmd": "printf '[Timer]\\nOnCalendar=*-*-* 00:30\\nRandomizedDelaySec=15m\\n' > override.conf && systemctl daemon-reload && systemctl restart apt-daily-upgrade.timer", "output": "" },
+    { "cmd": "mkdir -p /etc/systemd/system/apt-daily-upgrade.timer.d", "output": "" },
+    { "cmd": "printf '[Timer]\\nOnCalendar=*-*-* 00:30\\nRandomizedDelaySec=15m\\n' > /etc/systemd/system/apt-daily-upgrade.timer.d/override.conf && systemctl daemon-reload && systemctl restart apt-daily-upgrade.timer", "output": "" },
     { "cmd": "systemctl show apt-daily-upgrade.timer -p TimersCalendar -p RandomizedDelayUSec", "output": "TimersCalendar={ OnCalendar=*-*-* 00:30:00 ; next_elapse=Thu 2026-12-10 00:30:00 UTC }\nTimersCalendar={ OnCalendar=*-*-* 06:00:00 ; next_elapse=Wed 2026-12-09 06:00:00 UTC }\nRandomizedDelayUSec=15min" },
     { "comment": "right: reset the list first" },
-    { "cmd": "printf '[Timer]\\nOnCalendar=\\nOnCalendar=*-*-* 00:30\\nRandomizedDelaySec=15m\\n' > override.conf && systemctl daemon-reload && systemctl restart apt-daily-upgrade.timer", "output": "" },
+    { "cmd": "printf '[Timer]\\nOnCalendar=\\nOnCalendar=*-*-* 00:30\\nRandomizedDelaySec=15m\\n' > /etc/systemd/system/apt-daily-upgrade.timer.d/override.conf && systemctl daemon-reload && systemctl restart apt-daily-upgrade.timer", "output": "" },
     { "cmd": "systemctl show apt-daily-upgrade.timer -p TimersCalendar -p RandomizedDelayUSec", "output": "TimersCalendar={ OnCalendar=*-*-* 00:30:00 ; next_elapse=Thu 2026-12-10 00:30:00 UTC }\nRandomizedDelayUSec=15min" },
-    { "cmd": "systemctl list-timers apt-daily-upgrade.timer", "output": "NEXT                        LEFT LAST                        PASSED UNIT                    ACTIVATES\nThu 2026-12-10 00:43:36 UTC  21h Wed 2026-12-09 01:59:35 UTC      - apt-daily-upgrade.timer apt-daily-upgrade.service" }
+    { "cmd": "systemctl list-timers apt-daily-upgrade.timer | head -2", "output": "NEXT                        LEFT LAST                        PASSED UNIT                    ACTIVATES\nThu 2026-12-10 00:43:36 UTC  21h Wed 2026-12-09 01:59:35 UTC      - apt-daily-upgrade.timer apt-daily-upgrade.service" }
   ]
 }
 ```
 
-The `override.conf` here is `/etc/systemd/system/apt-daily-upgrade.timer.d/override.conf`, which `systemctl edit apt-daily-upgrade.timer` also creates. With the override in place we restarted the timer 300 times, and every fire time fell between 00:30 and 00:44 UTC.
+`systemctl edit apt-daily-upgrade.timer` creates the same file. With the override in place we restarted the timer 300 times, and every fire time fell between 00:30 and 00:44 UTC.
 
 What we learned doing this on our own server:
 
@@ -403,11 +404,11 @@ It does not delay installs, and it does not delay the service restarts above. Ub
 
 ## Make the workers ride it out
 
-Moving the timer chooses when the restart happens. Restarts still happen: a reboot, a crash or a manual upgrade causes the same few seconds. The clients should treat it as normal:
+Moving the timer chooses when the upgrade restart happens. Redis still restarts for other reasons: a reboot, a crash, a manual upgrade. The clients should treat it as normal:
 
 - **With ioredis, keep the defaults that helped here.** `enableOfflineQueue: true` holds commands while the connection is down, and `enableReadyCheck: true` waits until Redis has loaded, so no command saw `LOADING`. The default `retryStrategy` reconnects after `min(times * 50, 2000)` ms.
 - **Set `maxLoadingRetryTime` lower than 10 seconds**, for example 1000, so a bad loading estimate cannot hold your clients for 10 seconds after Redis is ready.
-- **BullMQ workers already use `maxRetriesPerRequest: null`.** BullMQ sets it by default for `Worker` connections and warns if you override it, so a worker waits through a reconnect instead of failing a command. BullMQ's production guide suggests the opposite for `Queue` instances (for example in an API that adds jobs): `enableOfflineQueue: false`, so a call fails fast and your code decides what to do.
+- **Keep `maxRetriesPerRequest: null` on BullMQ workers.** BullMQ's production guide says workers using ioredis need it, and a `Worker` sets it by default when BullMQ creates the connection; if you pass your own ioredis instance, set it yourself. For `Queue` instances (for example in an API that adds jobs) the same guide suggests `enableOfflineQueue: false`, so a call fails fast and your code decides what to do. Our lab used plain `GET` clients, not BullMQ workers.
 - **A client without a ready check needs its own retry.** Retry `LOADING` and connection errors with a short backoff (50 to 100 ms, capped at a second or two). Keep jobs idempotent: a command that was in flight when Redis stopped may or may not have run.
 - **Alert on the length of the outage, not on single errors.** A burst of `ECONNREFUSED` during a planned restart is expected. A connection that stays down longer than your longest measured restart, with margin, is not.
 
@@ -415,8 +416,8 @@ If Redis matters enough that even a planned restart is a problem, a replica and 
 
 ## What we could not conclude
 
-- **One host, one size.** All numbers come from a 1 vCPU, 512 MB droplet with a local SSD, Redis 7.0.15 and two dataset sizes. The order of the setups should hold elsewhere. The seconds will not.
-- **The ioredis fix is not measured.** We measured the 12-second wait twice and its cause, but not the `maxLoadingRetryTime` cap preventing it.
+- **One host, one size.** All numbers come from a 1 vCPU, 512 MB droplet with a local SSD, Redis 7.0.15 and two dataset sizes, with the runs for each setup done one after another, not interleaved. We did not test whether the same order holds on other hosts or workloads.
+- **The ioredis fix is not measured.** We measured the 12-second wait twice, and a loading estimate of 17 seconds in a separate test; the link between them comes from the ioredis code. We did not measure the `maxLoadingRetryTime` cap preventing it.
 - **The clients ran on the same host as Redis.** Over a network, reconnects add round trips.
 - **Our production numbers stay private.** The lab rebuilt the same package upgrade with our own test data. We did not time the production restart from its logs beyond "a few seconds".
 - **We did not test** replicas, Sentinel, Valkey, Redis from Redis's own apt repository, or Debian.
