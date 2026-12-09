@@ -33,13 +33,13 @@ Neon is not the cheapest everywhere. At list prices, **Xata** costs less for man
 
 **Scorecard** (from the comparison table below, verified on 2026-12-09):
 
-| Service         | Data in the branch         | Copy-on-write     | Expires on its own  | Compute scales to zero   | Free plan with branching |
-| --------------- | -------------------------- | ----------------- | ------------------- | ------------------------ | ------------------------ |
-| **Neon**        | ● Yes                      | ● Yes             | ● Yes, `expires_at` | ● Yes, after 5 min       | ● Yes, 10 per project    |
-| **Xata**        | ● Yes                      | ● Yes             | ◐ On PR close only  | ● Yes, hibernates        | ○ No, free trial         |
-| **Supabase**    | ◐ Only with "Include data" | ○ No, new project | ◐ On PR close only  | ○ No                     | ○ No, Pro plan           |
-| **PlanetScale** | ◐ Only from a backup       | ○ No, new cluster | ○ No                | ○ No                     | ○ No, card required      |
-| **Turso**       | ● Yes                      | ● Yes             | ○ No                | ● Yes, no compute charge | ● Yes, 100 databases     |
+| Service         | Data in the branch         | Copy-on-write     | Expires on its own  | No compute bill when idle | Free plan with branching |
+| --------------- | -------------------------- | ----------------- | ------------------- | ------------------------- | ------------------------ |
+| **Neon**        | ● Yes                      | ● Yes             | ● Yes, `expires_at` | ● Yes, after 5 min        | ● Yes, 10 per project    |
+| **Xata**        | ● Yes                      | ● Yes             | ◐ On PR close only  | ● Yes, hibernates         | ○ No, free trial         |
+| **Supabase**    | ◐ Only with "Include data" | ○ No, new project | ◐ On PR close only  | ○ No                      | ○ No, Pro plan           |
+| **PlanetScale** | ◐ Only from a backup       | ○ No, new cluster | ○ No                | ○ No                      | ○ No, card required      |
+| **Turso**       | ● Yes                      | ● Yes             | ○ No                | ● Yes, no compute charge  | ● Yes, 100 databases     |
 
 ● yes, ◐ partly, ○ no. "On PR close only" means the GitHub integration deletes a preview branch when its pull request closes; that is cleanup on an event, not a time limit. "Include data" on Supabase needs the point-in-time recovery add-on. Turso is SQLite-compatible, not Postgres.
 
@@ -49,8 +49,8 @@ Neon is not the cheapest everywhere. At list prices, **Xata** costs less for man
 - **How it is made.** Copy-on-write on Neon, Xata and Turso, so size does not change the time to create. A new project or cluster on Supabase and PlanetScale, with data only through a backup restore.
 - **Expiry.** Neon branches take an `expires_at` time up to 30 days ahead, then Neon deletes them; in the Neon Console, a new branch deletes itself after 1 day unless you untick it. Supabase and Xata delete preview branches when their pull request closes. PlanetScale and Turso document no expiry.
 - **Idle compute.** Neon suspends a branch compute after 5 minutes by default and charges no compute while it is suspended. Xata hibernates after 30 minutes by default. Supabase and PlanetScale bill a branch for every hour it runs. Turso has no compute charge.
-- **Reset and past data.** On Neon, a reset to the parent's latest data took 3.05 seconds at 5 GB, and a branch from a past timestamp 2.42 seconds. On Supabase and PlanetScale, past data in a branch means a backup restore.
-- **100 short-lived preview branches a month** (the common case), each deleted after 48 hours and no more than 9 alive at once: Neon $11.60 (expiry does the cleanup), Xata $7.29, PlanetScale $33 to $46, Supabase $64.51, Turso $0 to $6.74.
+- **Reset and past data.** On Neon, a reset to the parent's latest data took 3.05 seconds at 5 GB, and a branch from a past timestamp 2.42 seconds. On Supabase and PlanetScale, data from an earlier time means restoring a backup into a new project or branch.
+- **100 short-lived preview branches a month** (the usual use of branching), each deleted after 48 hours and no more than 9 alive at once: Neon $11.60 (expiry does the cleanup), Xata $7.29, PlanetScale $33 to $46, Supabase $64.51, Turso $0 to $6.74.
 - **20 to 100 branches kept open all month** (less common, branch costs only): Neon Launch $39 to $249, Xata $12 to $61, PlanetScale Postgres $100 to $500, PlanetScale Vitess $180 to $980, Supabase $196 to $981, Turso $0 to $68. On Neon, a few branches that you reset cost less than many that stay open.
 
 ## Prerequisites
@@ -127,7 +127,7 @@ Prisma Postgres is not in the table: its [preview deployments](https://www.prism
 
 ## Neon: branches measured
 
-[Neon](https://neon.com/docs/introduction/branching), part of Databricks, describes a branch as "a copy-on-write clone of your data", created "from a current or past state". The database is Lakebase Postgres, and a branch also copies sequences and identity columns, so inserts on the branch continue where the parent left off. Since September 2026 the rest of the Neon backend branches with it (Managed Better Auth users, object storage, functions and the AI Gateway endpoint); we tested that in our [backend-as-a-service comparison](/posts/backend-as-a-service-options-2027). This post looks at the database branch only.
+[Neon](https://neon.com/docs/introduction/branching), part of Databricks, describes a branch as "a copy-on-write clone of your data", created "from a current or past state". The database is Lakebase Postgres; a branch also copies sequences and identity columns, so inserts continue where the parent left off. Auth users, object storage, functions and the AI Gateway endpoint branch with it, which we tested in our [backend-as-a-service comparison](/posts/backend-as-a-service-options-2027); this post covers the database branch.
 
 ### Time to create, at 40 MB and at 5 GB
 
@@ -174,7 +174,7 @@ We gave two branches of the 5 GB parent a three-minute expiry, one at creation a
 }
 ```
 
-Both were gone within 40 seconds of the deadline (we polled every 5 seconds), and so were their computes. The API returned `ttl_interval_seconds` of 179 and 180, so you can read back how long a branch was meant to live. Two branches is a small sample; the point is that cleanup happened without a delete call. That matters for cost: a forgotten branch on Neon keeps its storage and, beyond the included count, $1.50 a month, so a TTL on every preview branch keeps you under the limit.
+Both were gone within 40 seconds of the deadline (we polled every 5 seconds), and so were their computes. The API returned `ttl_interval_seconds` of 179 and 180, so you can read back how long a branch was meant to live. Two branches is a small sample; the point is that cleanup happened without a delete call. That matters for cost: a forgotten branch on Neon keeps its storage and, beyond the included count, $1.50 a month, so a TTL on every preview branch stops them from piling up. Staying under the included count also depends on how many are alive at once.
 
 ### Idle: the compute shuts down
 
@@ -198,7 +198,7 @@ We kept one child of the 5 GB parent and ran seven rounds: insert 100 rows on th
 
 In all seven, the child then had the parent's 1,000 new rows and last row ID, its own 100 rows were gone, and its compute host was the same. The first connection after the request waited for the compute to restart and then succeeded.
 
-This is the Neon answer to the long-lived case in the cost section: rather than 100 branches that stay open, keep a few, one per developer or environment, and reset them from `main` when you need fresh data. Within the included branch count there is no branch fee, and a 5 GB reset takes about three seconds.
+This is the Neon answer to the long-lived case in the cost section, if your team can share a few branches: rather than many branches that stay open, keep up to nine, per developer or environment, and reset them from `main` when you need fresh data. Within the included branch count there is no branch fee, and a 5 GB reset takes about three seconds. It does not replace 100 environments that must exist at the same time.
 
 ### A branch from a past time: restore in seconds
 
@@ -212,9 +212,9 @@ We read the 5 GB parent's clock, waited 3 seconds, inserted 1,000 rows, then cre
 | Operations finished                         | 2.19 s     | 1.70 to 2.42 s |
 | First query on the branch                   | **2.42 s** | 1.91 to 2.60 s |
 
-Every branch had the parent's rows up to that moment (the same last row ID as before the insert) and none of the 1,000 rows inserted after it. In the same session, five branches from the parent's current state took a median of 2.05 seconds, so a past point added a few tenths of a second. (That session was slower overall than the morning runs above.) Our points were seconds back; we did not test points days back in the window.
+Every branch had the parent's rows up to that moment (the same last row ID as before the insert) and none of the 1,000 rows inserted after it. In the same session, five branches from the parent's current state took a median of 2.05 seconds, so a past point added a few tenths of a second. (That session was slower overall than the morning runs above.) Five more branches from a point 13 minutes back took a median of 2.05 seconds (1.82 to 2.93 s) and had none of the 7,000 rows inserted after it. We did not test points days back in the window.
 
-So restoring a 5 GB database to a chosen moment took about two and a half seconds, next to production rather than over it. Neon can also restore a branch in place; our [Neon vs Supabase benchmarks](/posts/neon-vs-supabase-operational-benchmarks) timed that at 5.6 to 6.9 seconds. On Supabase, past data in a branch needs the $100-a-month PITR add-on plus "Include data"; on PlanetScale, it means restoring a backup into a new branch, on its own cluster. Turso documents a `--timestamp` option for point-in-time branches (not measured).
+So restoring a 5 GB database to a chosen moment took about two and a half seconds, next to production rather than over it. Neon can also restore a branch in place; our [Neon vs Supabase benchmarks](/posts/neon-vs-supabase-operational-benchmarks) timed that at 5.6 to 6.9 seconds. On Supabase, "Include data" copies current data into a branch; data from an earlier time means [restoring to a new project](https://supabase.com/docs/guides/platform/clone-project), with a time picker only with the $100-a-month PITR add-on, and a restore time that "can vary depending largely on the volume of data". On PlanetScale, it means restoring a backup into a new branch, on its own cluster. Turso documents a `--timestamp` option for point-in-time branches (not measured).
 
 ### What a Neon branch does not do for you
 
@@ -260,7 +260,7 @@ Neither engine documents branch expiry or idle suspension. PlanetScale's branche
 
 A branch that keeps a compute running bills all month, used or not. A branch that scales to zero bills only while used. We priced two patterns, branch costs only (on top of production), at list prices verified on 2026-12-09 (US dollars, 730-hour month, default regions):
 
-- **Short-lived previews, the common pattern:** 100 preview branches a month, one per pull request, each alive 48 hours (then deleted or expired) and used 4 hours in 4 sessions. They are spread over the month, so no more than 9 are alive at once.
+- **Short-lived previews, the usual use of branching:** 100 preview branches a month, one per pull request, each alive 48 hours (then deleted or expired) and used 4 hours in 4 sessions. They are spread over the month, so no more than 9 are alive at once.
 - **Long-lived branches, less common:** 20 or 100 development branches alive all month, each used about 40 hours in about 20 sessions.
 
 Every branch runs on the smallest compute and changes about 50 MB. No egress and no charges beyond these:
@@ -312,8 +312,10 @@ env:
 
 jobs:
   preview:
-    # Pull requests from forks get no secrets; closed ones go to cleanup.
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    # Fork and Dependabot pull requests get no Actions secrets; closed ones go to cleanup.
+    if: >-
+      github.event.action != 'closed' && github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -335,16 +337,6 @@ jobs:
           parent_branch: main
           expires_at: ${{ env.EXPIRES_AT }}
 
-      - name: Migrate and test
-        env:
-          DATABASE_URL: ${{ steps.branch.outputs.db_url }}
-        run: |
-          # The action does not mark the password as a secret: mask it before any tool prints it.
-          echo "::add-mask::$(node -e 'console.log(decodeURIComponent(new URL(process.env.DATABASE_URL).password))')"
-          npm ci
-          npm run migrate # your migration command
-          npm test
-
       - name: Comment the branch, not the password
         if: steps.branch.outputs.created == 'true'
         env:
@@ -354,8 +346,33 @@ jobs:
         run: |
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Preview database: Neon branch \`$BRANCH\` on \`$DB_HOST\`, deleted when this PR closes or at $EXPIRES_AT. Get the connection string with \`neon connection-string $BRANCH\`."
 
+      # The action's outputs are not secrets, and a step's env is printed in its log header.
+      # So fetch the connection string here and mask it before anything can print it.
+      - name: Connection string, masked
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_ID: ${{ steps.branch.outputs.branch_id }}
+        run: |
+          uri=$(printf 'Authorization: Bearer %s\n' "$NEON_API_KEY" | curl -sf -H @- \
+            "https://console.neon.tech/api/v2/projects/$PROJECT_ID/connection_uri?branch_id=$BRANCH_ID&database_name=neondb&role_name=neondb_owner&pooled=false" |
+            jq -r .uri)
+          case "$uri" in postgresql://*) ;; *) echo "no connection string"; exit 1 ;; esac
+          rest=${uri#*://}; pw=${rest#*:}; pw=${pw%%@*}
+          echo "::add-mask::$pw"
+          echo "::add-mask::$uri"
+          echo "DATABASE_URL=$uri" >> "$GITHUB_ENV"
+
+      - name: Migrate and test
+        run: |
+          npm ci
+          npm run migrate # your migration command, using DATABASE_URL
+          npm test
+
   cleanup:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.action == 'closed' && github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -370,12 +387,13 @@ jobs:
 ```
 
 - **The expiry is the backstop.** The action sets `expires_at` only when it creates the branch, so the 48 hours count from the first push. If the close event never runs, Neon deletes the branch anyway; a push after that creates a new one.
-- **No password in logs or comments.** The action's outputs, including `password` and `db_url`, are not registered as secrets (we checked its v6 source), so the first command masks the password. The comment has the branch and host; anyone with access to the Neon project gets the connection string from the CLI or the Console.
+- **No password in logs or comments.** The action's outputs, including `password` and `db_url`, are not registered as secrets (we checked its v6 source), and GitHub prints a step's `env:` values in its log. So the workflow never passes `db_url` to a step: it fetches the connection string from the Neon API, masks it, and only then puts it in the job's environment. The comment has the branch and host; anyone with access to the Neon project gets the connection string from the CLI or the Console.
+- **Forks and Dependabot are skipped,** because their runs get no Actions secrets. Do not switch to `pull_request_target` to get them: it runs with your secrets on untrusted code.
 - **Not executed for this post.** We checked the file with `actionlint` but did not run this exact file. Our post on [a Postgres database for every pull request](/posts/postgres-database-per-pull-request-preview) ran a longer version end to end, with schema diffs, a cleanup sweep and what to do when a migration changes.
 
 ### Branches kept open all month
 
-Some teams keep a branch per developer or per environment open all month. It is the less common pattern, and the one where idle compute and per-branch fees show:
+Some teams keep a branch per developer or per environment open all month. It is a less common use of branching than previews, and the one where idle compute and per-branch fees show:
 
 ```chart
 {
@@ -404,7 +422,7 @@ Some teams keep a branch per developer or per environment open all month. It is 
 
 - **Idle compute is the big line.** Supabase and PlanetScale bill each branch for all 730 hours, so 100 branches cost $500 to $981 a month. On Neon and Xata, compute bills only for the hours used. Supabase's support article says persistent branches cannot be paused, so the way to stop the charge is to delete the branch.
 - **Xata wins this case at list price.** Neon's cost at 100 branches is mostly the branch fee: 91 extra branches at $1.50 is $136.50 of the $248.67, with compute at $110.42 and storage $1.75. Xata has no per-branch fee and a lower hourly rate: $61.40.
-- **On Neon, reset instead of keeping more branches open.** Up to 9 long-lived branches plus the root fit the 10 included on Launch, so there is no branch fee, and [a reset from the parent](#h3-reset-from-parent-a-long-lived-branch-with-todays-data) brings one up to date in about three seconds at 5 GB.
+- **On Neon, reset instead of keeping more branches open, if 9 are enough.** Up to 9 long-lived branches plus the root fit the 10 included on Launch, so there is no branch fee, and [a reset from the parent](#h3-reset-from-parent-a-long-lived-branch-with-todays-data) brings one up to date in about three seconds at 5 GB. If you need 100 separate environments at once, the numbers above stand.
 - **Turso is cheap because it is a different kind of database.** A SQLite-compatible database has no server process of its own to keep running, so nothing bills while idle. If your app is on Postgres, it is not a drop-in option.
 
 ## Which one should you pick?
@@ -423,26 +441,6 @@ For the Postgres backends side by side, see our [Neon vs Supabase comparison](/c
 https://github.com/The-DevOps-Daily/neon-branching-measured
 ```
 
-The repo has one script per measurement, the raw results from 9 December 2026, and the cost model. You need a Neon API key in `NEON_API_KEY` and an organization ID in `NEON_ORG_ID`; the scripts create one project with the two parents, run the tests, and `npm run cleanup` deletes it. The core of the timing loop:
+The repo has one script per measurement, the raw results from 9 December 2026, and the cost model. You need a Neon API key in `NEON_API_KEY` and an organization ID in `NEON_ORG_ID`; the scripts create one project with the two parents, run the tests, and `npm run cleanup` deletes it. Each timing script starts the clock at the API request, then polls Neon's operations and queries the branch in parallel, and counts a run only if the branch returns the rows it should. The reset and past-time scripts use `POST .../branches/{id}/restore` and `parent_timestamp`.
 
-```javascript
-const t0 = performance.now();
-const res = await api('POST', `/projects/${projectId}/branches`, {
-  branch: { name: `bench-${size}-${Date.now()}`, parent_id: parent.branchId },
-  endpoints: [{ type: 'read_write', autoscaling_limit_min_cu: 0.25, autoscaling_limit_max_cu: 1 }],
-});
-const apiMs = performance.now() - t0;
-// Poll the create operations and, at the same time, query the new branch until it answers.
-const [opsMs, q] = await Promise.all([
-  waitOps(projectId, res.operations).then(() => performance.now() - t0),
-  firstQuery(
-    connString(state, res.endpoints[0].host),
-    'select max(id)::bigint as max_id from items'
-  ),
-]);
-// Pass only if the branch returns the parent's last row: the data came with it.
-```
-
-The reset and past-time tests use the same loop with `POST .../branches/{id}/restore` and `parent_timestamp`.
-
-What we did not measure: branches on Xata, Supabase, PlanetScale and Turso (their rows come from docs), databases larger than 5 GB, concurrent branch creation, past-time branches more than seconds back, and regions other than Frankfurt. Our client was outside AWS, so a client in the same region would see lower numbers. Prices are list prices; discounts, credits and committed-use deals change them.
+What we did not measure: branches on Xata, Supabase, PlanetScale and Turso (their rows come from docs), databases larger than 5 GB, concurrent branch creation, past-time branches more than 14 minutes back, and regions other than Frankfurt. Our client was outside AWS, so a client in the same region would see lower numbers. Prices are list prices; discounts, credits and committed-use deals change them.
