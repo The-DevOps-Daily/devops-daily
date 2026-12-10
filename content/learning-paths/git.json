@@ -1,0 +1,195 @@
+{
+  "slug": "git",
+  "title": "Git",
+  "shortTitle": "Git",
+  "seoTitle": "Learn Git Step by Step: Commits, Branches, Merges and Teamwork",
+  "description": "A free, ordered Git path: commits, history, branches, merge conflicts, remotes and pull requests, then fixing mistakes, with simulators and quizzes.",
+  "level": "beginner",
+  "category": "Git",
+  "tags": ["git", "github", "version control"],
+  "order": 2,
+  "updatedAt": "2026-12-04",
+  "next": "docker",
+  "prerequisites": ["Comfortable in a terminal. The Linux Basics to First Deploy path covers it."],
+  "outcomes": [
+    "Explain how commits, branches and the staging area fit together",
+    "Read history and find the commit that changed a line",
+    "Merge and rebase, and resolve conflicts without panic",
+    "Work with remotes and pull requests in a team",
+    "Undo mistakes safely, before and after you push"
+  ],
+  "stages": [
+    {
+      "title": "How Git works",
+      "summary": "The model behind every Git command, and your first repository.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["01-fundamentals"],
+          "why": "How Git stores snapshots, and the setup you do once."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["02-repositories"],
+          "why": "Create a repository, write a .gitignore and clone one."
+        },
+        {
+          "type": "simulator",
+          "slug": "git-concepts-simulator",
+          "minutes": 15,
+          "why": "Watch the working tree, staging area and commits move as you type."
+        },
+        {
+          "type": "interview",
+          "slug": "git-basics",
+          "why": "Explain the basics the way an interviewer expects."
+        }
+      ]
+    },
+    {
+      "title": "Commits and history",
+      "summary": "Record changes with intent, and find out who changed what and why.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["03-tracking-changes"],
+          "why": "git add, commit and diff, and how to undo each one."
+        },
+        {
+          "type": "post",
+          "slug": "remove-file-from-git-keep-local",
+          "why": "Stop tracking a file without deleting it, or take back a git add."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["08-history"],
+          "why": "log, blame, bisect, revert and reflog."
+        },
+        {
+          "type": "post",
+          "slug": "view-file-change-history-git",
+          "why": "Follow every change made to one file."
+        },
+        {
+          "type": "post",
+          "slug": "find-restore-deleted-file-git",
+          "why": "Find the commit that deleted a file and bring it back."
+        }
+      ]
+    },
+    {
+      "title": "Branches and merging",
+      "summary": "Work on many things at once and bring them back together.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["04-branching"],
+          "why": "Create, switch, stash and delete branches."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["05-merging"],
+          "why": "Merge and rebase, and resolve merge conflicts."
+        },
+        {
+          "type": "simulator",
+          "slug": "git-merge-conflict-simulator",
+          "minutes": 20,
+          "why": "Resolve real conflict markers step by step in the browser."
+        },
+        {
+          "type": "interview",
+          "slug": "git-rebase-vs-merge",
+          "why": "Say when you would rebase and when you would merge."
+        },
+        {
+          "type": "post",
+          "slug": "undo-git-merge-not-pushed",
+          "why": "Abort or undo a merge that went wrong."
+        }
+      ]
+    },
+    {
+      "title": "Remotes and teamwork",
+      "summary": "Share work through a remote and review it in pull requests.",
+      "steps": [
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["06-remote-repositories"],
+          "why": "push, fetch, pull and tracking branches."
+        },
+        {
+          "type": "post",
+          "slug": "how-to-push-new-local-branch-to-remote-and-track",
+          "why": "Push a new branch and set it to track the remote."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["07-collaboration"],
+          "why": "Pull requests, GitHub Flow and Gitflow."
+        },
+        {
+          "type": "exercise",
+          "slug": "git-workflow-collaboration",
+          "why": "Practice a full team workflow with branches and pull requests."
+        },
+        {
+          "type": "interview",
+          "slug": "git-workflow-strategies",
+          "why": "Compare team workflows and their trade-offs."
+        }
+      ]
+    },
+    {
+      "title": "Fixing mistakes and good habits",
+      "summary": "Undo what went wrong, keep history clean and avoid the traps.",
+      "steps": [
+        {
+          "type": "post",
+          "slug": "delete-commit-from-branch",
+          "why": "Remove a commit with reset, rebase or revert, and know which is safe after a push."
+        },
+        {
+          "type": "post",
+          "slug": "undo-git-rebase",
+          "why": "Recover from a rebase with ORIG_HEAD or the reflog."
+        },
+        {
+          "type": "post",
+          "slug": "how-do-i-squash-my-last-n-commits-together",
+          "why": "Squash commits before you open a pull request."
+        },
+        {
+          "type": "guide",
+          "slug": "introduction-to-git",
+          "parts": ["09-best-practices"],
+          "why": "Commit messages, hooks and signed commits."
+        },
+        {
+          "type": "post",
+          "slug": "poisoned-git-config-git-status-runs-code",
+          "why": "Why a cloned repository's config can run code, and how to stay safe."
+        },
+        {
+          "type": "quiz",
+          "slug": "git-quiz",
+          "why": "Test what you learned across the whole path."
+        },
+        {
+          "type": "flashcards",
+          "slug": "git-fundamentals",
+          "why": "Review the commands and ideas with quick recall."
+        }
+      ]
+    }
+  ],
+  "pro": ["git-concepts", "git-real", "git-merge-conflicts"]
+}

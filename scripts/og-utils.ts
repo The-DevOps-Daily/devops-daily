@@ -34,6 +34,7 @@ export const CONTENT_COVER_TYPES = [
   'flashcard',
   'tool',
   'challenge',
+  'path',
 ] as const;
 
 export type ContentCoverType = (typeof CONTENT_COVER_TYPES)[number];
@@ -334,6 +335,7 @@ const COVER_TYPE_LABELS: Record<ContentCoverType, string | null> = {
   flashcard: 'Flashcards',
   tool: 'Tool',
   challenge: 'Challenge',
+  path: 'Learning path',
 };
 
 export interface ContentCoverOptions {

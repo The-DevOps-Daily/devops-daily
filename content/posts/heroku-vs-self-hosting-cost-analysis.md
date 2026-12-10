@@ -461,7 +461,7 @@ Let's apply the framework to specific situations:
 
 ## Migration Path (If You Decide to Self-Host)
 
-Don't migrate everything at once. Use this staged approach:
+Don't migrate everything at once. Use this staged approach. If you want to see what "self-hosted, done properly" looks like on a single small server, with reboot, crash and restore tests, see [your app on one $6 droplet, done properly](/posts/one-server-done-right-2027).
 
 ### Phase 1: Proof of Concept (1 week)
 

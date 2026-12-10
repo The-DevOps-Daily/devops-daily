@@ -405,6 +405,8 @@ Start with the rules that held in every setup, because no scheduler did them for
 - [ ] **One bad record does not fail the day.** Quarantine it and load the rest.
 - [ ] **Something alerts on silence, not only on failure**, from outside the box that runs the job.
 
+For the smaller failures this lab did not cover (daylight saving, the same crontab on two hosts, systemd timers with `Persistent=` and retries with `Restart=on-failure`), see [Six Ways a Cron Job Fails Quietly, and the Smallest Fix for Each](/posts/cron-failure-modes-smallest-fix).
+
 Cron, with the hardening, is enough when all of these are true:
 
 - [ ] The job is one step, or rerunning it from the start costs little.

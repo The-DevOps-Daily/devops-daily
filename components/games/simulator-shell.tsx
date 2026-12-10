@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Facebook, Linkedin, Twitter } from '@/components/icons/social-icons';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { BreadcrumbSchema, FAQSchema, SoftwareApplicationSchema } from '@/components/schema-markup';
 import { GameActions } from '@/components/games/game-actions';
@@ -12,9 +12,16 @@ import { CarbonAds } from '@/components/carbon-ads';
 import { getGameById, getActiveGames } from '@/lib/games';
 import { pickRelatedGames, simGameInfo } from '@/lib/games/sim-game-info';
 import { SimGameProvider } from '@/components/games/sim/sim-game';
-import { SimFocusBar, SimFocusButton } from '@/components/games/sim-focus';
+import {
+  SimFocusBar,
+  SimPlayArea,
+  SimPreviewFrame,
+  SimStartButton,
+} from '@/components/games/sim-focus';
 import { isSantaSeason } from '@/lib/bit';
+import { simPreviewImage } from '@/lib/games/sim-preview';
 import { cn } from '@/lib/utils';
+import { PathBanner } from '@/components/learning-paths/path-banner';
 
 interface SimulatorShellProps {
   /** Game id that matches the games registry (lib/games.ts) */
@@ -46,9 +53,13 @@ interface SimulatorShellProps {
  * - Educational content wrapper (styled consistently)
  * - CarbonAds
  * - Share footer + "Back to simulators" link
- * - Focus mode (sim-focus.tsx), which hides the parts marked data-sim-chrome
+ * - The landing page and play mode (sim-focus.tsx): the page shows the hero
+ *   (title, preview, what you practice, Start) and the indexable content;
+ *   Start, or a /games/<slug>#play link, hides everything marked
+ *   data-sim-chrome and shows the game full screen
  *
- * Game components are passed as `children` and rendered untouched.
+ * Game components are passed as `children` and rendered untouched, from the
+ * first Start on.
  */
 export async function SimulatorShell({
   slug,
@@ -69,6 +80,8 @@ export async function SimulatorShell({
   const href = game?.href ?? `/games/${slug}`;
   const category = game?.category ?? 'DevOps Simulator';
   const tags = game?.tags;
+  const preview = simPreviewImage(slug);
+  const practice = (explainer?.teaches ?? seoLearningPoints ?? []).slice(0, 4);
 
   // Pick up to 3 related games. Same category first, then fall back to any
   // active game so even niche categories have a "try next" list. Excludes
@@ -128,32 +141,92 @@ export async function SimulatorShell({
           <GameActions gameSlug={slug} gameTitle={title} />
         </div>
 
+        <PathBanner type="simulator" slug={slug} simChrome wrapClassName="mx-auto mb-5 max-w-7xl" />
+
         <div data-sim-shell-inner="" className="flex flex-col mx-auto max-w-7xl">
-          {/* `contents` keeps these in the column's flex layout. */}
-          <div data-sim-chrome="" className="contents">
-            {/* Monospace label matches the homepage section chrome */}
-            <p className="text-xs font-mono text-muted-foreground mb-1">// simulator</p>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-1">{title}</h1>
-            {description && (
-              <p className="text-sm text-muted-foreground max-w-3xl mb-4 line-clamp-2 sm:line-clamp-none">
-                {description}
-              </p>
+          {/* The landing page's hero. */}
+          <section
+            data-sim-chrome=""
+            aria-labelledby="sim-title"
+            className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-10"
+          >
+            {/* On phones Start comes right after the description, above the fold. */}
+            <div className="flex min-w-0 flex-col">
+              <p className="text-xs font-mono text-muted-foreground mb-1">// simulator</p>
+              <h1 id="sim-title" className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
+                {title}
+              </h1>
+              {description && (
+                <p className="text-base text-muted-foreground max-w-xl mb-5">{description}</p>
+              )}
+              {practice.length > 0 && (
+                <div className="order-last mt-6 lg:order-none lg:mt-0 lg:mb-6">
+                  <h2 className="text-sm font-semibold mb-2">What you&apos;ll practice</h2>
+                  <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
+                    {practice.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <SimStartButton />
+                <p className="text-xs text-muted-foreground">
+                  {explainer?.level ? `${explainer.level} · ` : ''}Opens full screen
+                  <span className="hidden sm:inline">
+                    {' '}
+                    ·{' '}
+                    <kbd className="rounded border bg-muted px-1 font-mono text-[11px] text-foreground">
+                      Esc
+                    </kbd>{' '}
+                    comes back here
+                  </span>
+                </p>
+              </div>
+            </div>
+            {preview && (
+              <SimPreviewFrame>
+                {/* eslint-disable @next/next/no-img-element */}
+                <img
+                  src={preview.light}
+                  alt={`${title}: the simulator`}
+                  width={preview.width}
+                  height={preview.height}
+                  fetchPriority="high"
+                  className={cn('block h-auto w-full', preview.dark && 'dark:hidden')}
+                />
+                {preview.dark && (
+                  <img
+                    src={preview.dark}
+                    alt={`${title}: the simulator`}
+                    width={preview.width}
+                    height={preview.height}
+                    className="hidden h-auto w-full dark:block"
+                  />
+                )}
+                {/* eslint-enable @next/next/no-img-element */}
+              </SimPreviewFrame>
             )}
+          </section>
 
-            <GameSponsors className="mb-2" />
+          <div data-sim-chrome="" className="contents">
+            <GameSponsors className="mt-6" />
           </div>
 
-          <div data-sim-focus-open="" className="flex justify-end mb-2">
-            <SimFocusButton />
-          </div>
-
-          {/* Simulator itself. The provider gives the game its level, topics
-              and the first "Try next" game for its completion card. */}
-          <div className="w-full">
+          {/* The simulator, shown full screen after Start. The provider gives
+              the game its level, topics and the first "Try next" game for its
+              completion card. */}
+          <SimPlayArea title={title}>
             <SimGameProvider info={simGameInfo(slug, game, relatedGames)}>
               {children}
             </SimGameProvider>
-          </div>
+          </SimPlayArea>
 
           <div data-sim-chrome="" className="contents">
             {/* Educational content */}

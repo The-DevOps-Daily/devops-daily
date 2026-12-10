@@ -98,7 +98,7 @@ describe('SimTerminal with an inline prompt', () => {
     expect(log.contains(input())).toBe(false);
     const box = log.parentElement!;
     expect(box.className).toContain('overflow-auto');
-    expect(box.className).toContain('overscroll-contain');
+    expect(box.hasAttribute('data-sim-scroll')).toBe(true);
     expect(box.lastElementChild?.contains(input())).toBe(true);
     expect(log.textContent).toContain('user@host:~$ cd docs');
     expect(log.textContent).toContain('user@host:~/docs$ ls');
@@ -117,26 +117,16 @@ describe('SimTerminal with an inline prompt', () => {
     expect(document.activeElement).toBe(input());
   });
 
-  it('on lg, keeps the wheel off the page once the terminal is in view', async () => {
+  it('never keeps the wheel from the page', async () => {
+    // The page scrolls on past the log at its ends (focus mode contains it in CSS).
     lg = true;
     await render(createElement(Terminal, { lines }));
     const box = container.querySelector('[role="log"]')!.parentElement!;
     // jsdom has no layout: the box is at its top and its end at once, and in view.
     const down = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
     box.dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(true);
-    // Below the fold, the wheel scrolls the page to it.
-    const rect = vi
-      .spyOn(box, 'getBoundingClientRect')
-      .mockReturnValue({ top: 300, bottom: 1000 } as DOMRect);
-    const below = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
-    box.dispatchEvent(below);
-    expect(below.defaultPrevented).toBe(false);
-    rect.mockRestore();
-    lg = false;
-    const phone = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
-    box.dispatchEvent(phone);
-    expect(phone.defaultPrevented).toBe(false);
+    expect(down.defaultPrevented).toBe(false);
+    expect(box.className).not.toContain('overscroll');
   });
 
   it('keeps the fixed prompt when inline is off', async () => {

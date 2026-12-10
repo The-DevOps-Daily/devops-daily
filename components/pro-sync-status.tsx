@@ -7,7 +7,7 @@ import { lastSyncAt, STATUS_EVENT, type SyncStatus as State } from '@/lib/pro-sy
 import { useAccount } from '@/hooks/use-account';
 
 /**
- * Whether this page's progress is saved to a DevOps Daily Pro account, and how
+ * Whether this page's progress is saved to a DevOps Daily account, and how
  * the last sync went. Inactive for everyone else, so they see nothing new.
  */
 export function useProSync(): { active: boolean; state: State } {
@@ -32,8 +32,8 @@ const LINES: Record<State, { text: string; icon: React.ComponentType<{ className
 };
 
 /**
- * "✓ Saved to your account" next to a progress bar, for Pro readers whose
- * progress on this page type syncs (roadmaps, guides, checklists, exercises,
+ * "✓ Saved to your account" next to a progress bar, for signed-in readers
+ * whose progress syncs (Pro, or free with free sync on) on this page type (roadmaps, guides, checklists, exercises,
  * interview questions). Never use it on a type that does not sync.
  */
 export function SyncStatus({ className }: { className?: string }) {

@@ -314,6 +314,8 @@ curl -s https://hub.docker.com/v2/repositories/library/node/tags/24.22.3-slim |
 
 For a full audit of every place Node hides on a host (cron jobs, helper scripts, child processes, systemd units with old paths), see our [October 2026 post on finding every Node you run](/posts/node-october-2026-security-release-find-every-node).
 
+The next release came four weeks later. Six of its CVEs close gaps in the November fixes, and our [December 2026 post](/posts/node-december-2026-security-release-who-is-exposed) shows how to check which apps its four high-severity bugs can reach.
+
 ## Checklist for the next Node.js security release
 
 **When the pre-alert lands**
