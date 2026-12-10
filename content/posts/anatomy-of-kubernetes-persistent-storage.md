@@ -122,6 +122,8 @@ There are two ways supply appears, and knowing which one you are using tells you
 }
 ```
 
+Static PVs like this one often point at a plain Linux NFS server that every node can mount. If you run one, check it against the kernel NFS server bug from November 2026: [is your NFS server exposed to NFS2ROOT](/posts/nfs2root-cve-2026-99362-nfs-server-exposure-patch-lag) shows who can reach it and which mitigations work.
+
 Dynamic provisioning is what every managed cluster gives you by default. It is also why so many people have never looked at a PV object: one is quietly created and destroyed on their behalf, carrying policies they did not set.
 
 ## Binding is one-to-one, and it is sticky
