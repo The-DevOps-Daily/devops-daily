@@ -490,7 +490,7 @@ dropdb restore_test
 echo "restore test passed for $LATEST"
 ```
 
-Record how long the restore took. That number is your real RTO, and it grows with the database.
+Record how long the restore took. That number is your real RTO, and it grows with the database. The database is rarely the only thing to bring back: for a full drill that also rebuilds the host and restores the app's files, with every phase timed, see [Restore Drill: We Deleted the App Server and Timed the Way Back](/posts/plakar-restore-drill-lost-host).
 
 ## Monitoring Replication
 
