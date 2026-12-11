@@ -25,6 +25,7 @@ import {
   Database,
   Swords,
   FlaskConical,
+  Route,
 } from 'lucide-react';
 import { proNavBadge } from '@/lib/pro/pricing';
 
@@ -162,6 +163,13 @@ export const dropdownNavigation: Record<string, NavSection[]> = {
       color: 'green',
       items: [
         {
+          label: 'Learning Paths',
+          href: '/learning-paths',
+          description: 'Step-by-step paths with saved progress',
+          icon: Route,
+          badge: 'New',
+        },
+        {
           label: 'Practical Exercises',
           href: '/exercises',
           description: 'Hands-on DevOps exercises',
@@ -184,7 +192,7 @@ export const dropdownNavigation: Record<string, NavSection[]> = {
         {
           label: 'All Roadmaps',
           href: '/roadmaps',
-          description: 'Browse all learning paths',
+          description: 'The DevOps, junior and DevSecOps roadmaps',
           icon: Map,
         },
         {

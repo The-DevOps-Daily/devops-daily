@@ -53,6 +53,8 @@ export function contentPathToUrl(filePath: string, options: MapOptions = {}): st
   if ((m = p.match(/^content\/flashcards\/([^/]+)\.json$/))) return `/flashcards/${m[1]}`;
   if ((m = p.match(/^content\/checklists\/([^/]+)\.json$/))) return `/checklists/${m[1]}`;
   if ((m = p.match(/^content\/challenges\/([^/]+)\.json$/))) return `/challenges/${m[1]}`;
+  if ((m = p.match(/^content\/learning-paths\/([^/]+)\.json$/)))
+    return `/learning-paths/${m[1]}`;
 
   // Interview questions render on their topic page; the topic is only known
   // from the category in the file body.
