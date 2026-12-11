@@ -60,7 +60,7 @@ Neon is not the cheapest everywhere. At list prices, **Xata** costs less for man
 
 ## How we compared
 
-**Prices and limits** come from each vendor's live pricing page or docs, read on 9 December 2026 (verified on 2026-12-09) and linked in each section. They change often: Neon's plans page changed the day before we read it, and Xata and Turso are both changing owners. Check the linked page before you commit.
+**Prices and limits** come from each vendor's live pricing page or docs, read on 9 December 2026 (verified on 2026-12-09; PlanetScale re-checked on 11 December 2026) and linked in each section. They change often: Neon's plans page changed the day before we read it, and Xata and Turso are both changing owners. Check the linked page before you commit.
 
 **Measurements.** We measured Neon only. Supabase branching needs Pro, PlanetScale needs a card, and Xata Cloud is a free trial. Turso has a free plan with branching, but we had no account and did not open one. Rows for those four come from their docs.
 
@@ -242,13 +242,13 @@ A branch [is billed](https://supabase.com/docs/guides/platform/manage-your-usage
 
 ### PlanetScale: empty or schema-only branches, data from backups
 
-PlanetScale has [no free plan](https://planetscale.com/docs/planetscale-plans), and "A payment card is required before the first database."
+PlanetScale has [no free plan](https://planetscale.com/docs/planetscale-plans): "PlanetScale does not offer a free plan, previously known as the 'Developer' or 'Hobby' plan." A payment card is required before the first database.
 
-On [PlanetScale Postgres](https://planetscale.com/docs/postgres/branching), a branch from the Branches page "does not include schema or data"; a branch from a backup "includes both the schema and the data for the selected backup". Each branch runs on its own cluster: a single-node development cluster from $5 a month (prorated, by region), or, for a branch from a backup, "The cluster size, and therefore cost, is inherited from your main parent branch." A database allows 100 development branches by default, adjustable from 1 to 5,000.
+On [PlanetScale Postgres](https://planetscale.com/docs/postgres/branching), a branch from the Branches page "does not include schema or data"; a branch from a backup "includes both the schema and the data for the selected backup". Each branch runs on its own cluster: a single-node development cluster from $5 a month (prorated, by region), or, for a branch from a backup, "The cluster size, and therefore cost, is inherited from your main parent branch" (the restore form also lets you choose another size). A database allows 100 development branches by default, adjustable from 1 to 5,000.
 
-On [PlanetScale Vitess](https://planetscale.com/docs/vitess/schema-changes/branching), "only the schema is copied. A new development branch will not have any data stored in it unless you restore from a backup." [Data Branching](https://planetscale.com/docs/vitess/schema-changes/data-branching) creates a branch "with both the schema and data from the latest backup", treated as a production branch. Each database includes twice the hours in the month of development branch time (1,460 hours in an average month), then about $0.014 an hour.
+On [PlanetScale Vitess](https://planetscale.com/docs/vitess/schema-changes/branching), "only the schema is copied. A new development branch will not have any data stored in it unless you restore from a backup." [Data Branching](https://planetscale.com/docs/vitess/schema-changes/data-branching) creates a branch "with both the schema and data from the latest backup"; a branch seeded from production is treated as a production branch. Each database includes twice the hours in the month of development branch time (1,440 hours in a 30-day month), then about $0.014 an hour ($10 divided by the hours in the month).
 
-Neither engine documents branch expiry or idle suspension. PlanetScale's branches are built around its schema change workflow (deploy requests), a strong reason to use them on Vitess.
+Development branches are billed only for the time they run, but neither engine documents branch expiry or idle suspension, so nothing stops or deletes a branch for you. PlanetScale's branches are built around its schema change workflow (deploy requests), a strong reason to use them on Vitess.
 
 ### Turso: copy-on-write SQLite databases
 
