@@ -163,7 +163,7 @@ sudo ls -l /proc/[0-9]*/exe 2>/dev/null | grep -E '(php|frankenphp).*\(deleted\)
 sudo grep -l 'libphp.*(deleted)' /proc/[0-9]*/maps 2>/dev/null
 ```
 
-Restart the service (`systemctl restart php8.3-fpm`, `systemctl restart apache2`), run both commands again until they print nothing, and then check the version or package of the binary the service runs. An empty result only says no replaced file is still mapped; it does not say the file on disk is the fixed one. `needrestart` on Debian and Ubuntu and `dnf needs-restarting` on RHEL also list processes that need a restart after an upgrade. PHP's own advice for the interim settings is to "restart every worker" as well, because a setting changed in php.ini does not reach a worker that is already running.
+Restart the service (`systemctl restart php8.3-fpm`, `systemctl restart apache2`), run both commands again until they print nothing, and then check the version or package of the binary the service runs. An empty result only says no replaced file is still mapped; it does not say the file on disk is the fixed one. `needrestart` on Debian and Ubuntu and `dnf needs-restarting` on RHEL also list processes that need a restart after an upgrade. On Ubuntu 24.04, needrestart also restarts them on its own after unattended upgrades; [we measured which services it restarts and how to control the timing](/posts/unattended-upgrades-restarted-redis-control-service-restarts). PHP's own advice for the interim settings is to "restart every worker" as well, because a setting changed in php.ini does not reach a worker that is already running.
 
 ## Containers: rebuild, redeploy, then check what is running
 
