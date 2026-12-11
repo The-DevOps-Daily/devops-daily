@@ -86,7 +86,7 @@ Neon applies an autoscaling-limit change in 2.4 seconds, and across forty resize
 
 The second finding is subtler and bit us during the benchmark itself: **Supabase refuses back-to-back compute changes**. Issue two resizes in quick succession and the API returns "We are still processing addon changes, please try again in 3 minutes", and the project reports an unhealthy state between changes. For a production runbook this means a Supabase resize is a planned, serialized event with a maintenance-window mindset. On Neon it is closer to a config tweak.
 
-If your workload's compute needs change often (and on serverless-adjacent platforms, that is the promise), this section is the comparison.
+If your workload's compute needs change often (and on serverless-adjacent platforms, that is the promise), this section is the comparison. For what happens when the autoscaler makes the change on its own under a load spike (how many seconds it takes, what p99 does meanwhile, and what the spike costs), see [the Neon autoscaler, measured](/posts/neon-autoscaler-measured).
 
 ## Branching: same story, sharper edges
 

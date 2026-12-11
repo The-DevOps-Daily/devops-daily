@@ -247,7 +247,7 @@ For a health check, an extra second does not matter. For the first user request 
 
 ## What it costs
 
-Neon bills compute in CU-hours: compute size times the hours it runs. A compute kept awake by a light pattern like these sits at its minimum size, so the cost is the minimum CU times the hours awake (real load can scale it up, which costs more). With list prices from [Neon's pricing page](https://neon.com/pricing) ($0.106 per CU-hour on Launch, $0.222 on Scale) and the Free plan's 100 CU-hours per project per month, for one 0.25 CU compute over 30 days with nothing else using it:
+Neon bills compute in CU-hours: compute size times the hours it runs. A compute kept awake by a light pattern like these sits at its minimum size, so the cost is the minimum CU times the hours awake (real load can scale it up, which costs more; we [measured what one load spike costs on an autoscaling compute](/posts/neon-autoscaler-measured)). With list prices from [Neon's pricing page](https://neon.com/pricing) ($0.106 per CU-hour on Launch, $0.222 on Scale) and the Free plan's 100 CU-hours per project per month, for one 0.25 CU compute over 30 days with nothing else using it:
 
 | What keeps it awake                             | Awake               | CU-hours per 30 days at 0.25 CU | Launch       | Scale        | Free plan                                       |
 | ----------------------------------------------- | ------------------- | ------------------------------- | ------------ | ------------ | ----------------------------------------------- |
