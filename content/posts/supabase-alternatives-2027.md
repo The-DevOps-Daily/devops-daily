@@ -341,6 +341,8 @@ These come up in Supabase alternative searches, but they replace the database, n
 
 Whatever you pick, read the idle rule before the storage number. A free plan that pauses your app after a quiet week costs you more in a demo than a cold start of up to a few seconds.
 
+A database is one layer of an app. For the frontend host, email and scheduled jobs on free plans too, see [the best free plans to build a full app in 2027](/posts/best-free-plans-full-app-2027).
+
 ## How the cold start test works
 
 The test script is about 200 lines of Node.js: it creates the projects, runs every step above, writes one JSON line per sample, and deletes everything it created. The core of the cold start test is short, and you can rebuild it with the Neon API and node-postgres:
