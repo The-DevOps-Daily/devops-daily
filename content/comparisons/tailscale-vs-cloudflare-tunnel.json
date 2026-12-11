@@ -1,0 +1,350 @@
+{
+  "id": "tailscale-vs-cloudflare-tunnel",
+  "slug": "tailscale-vs-cloudflare-tunnel",
+  "title": "Tailscale vs Cloudflare Tunnel",
+  "seoTitle": "Tailscale vs Cloudflare Tunnel: Private Access or a Public Site With No Open Ports",
+  "description": "Tailscale and Cloudflare Tunnel both let you close inbound ports on a server, but they solve different problems. Compare how each works, what stays exposed, free tiers and pricing, what breaks when the vendor has an outage, and where a plain cloud firewall is enough.",
+  "category": "Networking & Remote Access",
+  "tags": ["Tailscale", "Cloudflare Tunnel", "Networking", "Zero Trust", "WireGuard", "Security"],
+  "createdDate": "2026-12-14T10:00:00Z",
+  "updatedDate": "2026-12-14T10:00:00Z",
+  "estimatedReadTime": "12 min read",
+  "introduction": "You have a service on a server, and you do not want port 22, an admin panel or a staging app open to the whole internet. Tailscale and Cloudflare Tunnel are the two tools most often suggested for this, and both have a similar pitch: install an agent, it connects out, and you can close your inbound ports. They are still built for different jobs, and picking the wrong one leads to awkward workarounds.\n\nTailscale builds a private network. Every device that should reach the service runs the Tailscale client, and the clients talk to each other over WireGuard, directly when the network allows it and through Tailscale's relay servers when it does not. Tailscale's coordination server hands out keys and access policy, but your traffic does not pass through it, and it stays encrypted end to end even on a relayed path. It works for any TCP or UDP protocol, so SSH, Postgres and an internal dashboard all work the same way. The catch is that every client needs the agent (or a subnet router in front of it).\n\nCloudflare Tunnel publishes a service through Cloudflare's network. The cloudflared daemon on your server opens outbound connections to Cloudflare (four per instance, to at least two data centers), and Cloudflare sends requests for your hostname down those connections. Visitors need nothing but a browser, and you get Cloudflare's CDN, TLS certificates and DDoS protection in front of the site. The trade-offs: your domain's DNS has to be on Cloudflare, Cloudflare ends TLS and sees the traffic, and private access for non-HTTP protocols needs Cloudflare Access or the WARP client on the user's side.\n\nSo the short version is: Tailscale is for private access by people and machines you know, Cloudflare Tunnel is for a site the public should reach without an open port on your server. Many teams run both on the same box, Tailscale for SSH and internal tools, Cloudflare Tunnel for the website.\n\nThere is also a third option that needs no agent at all: a cloud firewall that allows a port only from your office or VPN IP address, like a DigitalOcean Cloud Firewall or an AWS security group. It costs nothing and adds no hop, but it breaks the moment your IP address changes and does not work for people on home connections or mobile data. This comparison focuses on Tailscale and Cloudflare Tunnel, and the FAQ covers where the firewall approach still fits.",
+  "toolA": {
+    "name": "Tailscale",
+    "icon": "Network",
+    "website": "https://tailscale.com",
+    "description": "A mesh VPN built on WireGuard. Each device runs a client, a hosted coordination server distributes keys and access policy, and traffic flows directly between devices (or through encrypted relays when a direct path is blocked).",
+    "color": "#242424",
+    "pros": [
+      "Private by default: a service listening on the tailnet is not reachable from the public internet at all",
+      "Works for any TCP or UDP protocol (SSH, databases, RDP, internal HTTP) without per-protocol setup",
+      "End-to-end WireGuard encryption, also on relayed paths; Tailscale does not see your traffic",
+      "Direct peer-to-peer connections in most networks, so latency is close to a plain connection",
+      "Existing connections keep working while the coordination server is down",
+      "Free Personal plan covers up to 6 users, unlimited user devices and 50 tagged resources",
+      "Open-source client, and Headscale exists as a self-hosted control server if you need one"
+    ],
+    "cons": [
+      "Every device that connects needs the Tailscale client or a subnet router in its network",
+      "Not built for public websites; Funnel can publish a service but is in beta, limited to ports 443, 8443 and 10000, with bandwidth limits",
+      "The hosted coordination server is a dependency: new devices, logins and policy changes stop while it is down",
+      "Node keys expire (180 days by default) unless you turn expiry off for servers",
+      "Paid plans are per user ($8 Standard, $18 Premium per user per month), which adds up for larger teams",
+      "Hard NAT on both ends forces relayed connections, which are slower than direct ones"
+    ]
+  },
+  "toolB": {
+    "name": "Cloudflare Tunnel",
+    "icon": "Cloud",
+    "website": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/",
+    "description": "An outbound-only connector (cloudflared) that links a server to Cloudflare's network. Public hostnames on your Cloudflare zone route through the tunnel to the service, with Cloudflare's CDN, TLS and DDoS protection in front.",
+    "color": "#F38020",
+    "pros": [
+      "Visitors need no client: any browser reaches the site through your normal hostname",
+      "No inbound ports on the server, not even 80 and 443",
+      "Cloudflare's CDN, WAF, DDoS protection and managed TLS certificates come with it",
+      "Free to use; Cloudflare Zero Trust is free for up to 50 users if you add Access logins",
+      "Each cloudflared instance holds four connections to at least two data centers, and replicas add more",
+      "Quick tunnels (cloudflared tunnel --url) give a public URL in one command with no account, for testing",
+      "cloudflared is open source and runs anywhere: VMs, containers, Kubernetes, a Raspberry Pi"
+    ],
+    "cons": [
+      "Cloudflare ends TLS and sees your traffic in plain text at the edge",
+      "Named tunnels with public hostnames need your domain's DNS on Cloudflare",
+      "Every request goes through Cloudflare, so a Cloudflare outage takes your site down with it",
+      "Non-HTTP private access (SSH, databases) needs the WARP client or cloudflared on the user's side",
+      "Public by default: anything published without an Access policy is open to anyone who finds the hostname",
+      "Quick tunnels have no uptime guarantee, a random hostname on every start, a 200 in-flight request cap and no SSE"
+    ]
+  },
+  "features": [
+    {
+      "name": "Main job",
+      "category": "Architecture",
+      "toolA": {
+        "value": "Private network between your devices, servers and team members",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Publish a service to the internet (or to Access users) without open ports",
+        "rating": "good"
+      }
+    },
+    {
+      "name": "Traffic path",
+      "category": "Architecture",
+      "toolA": {
+        "value": "Direct WireGuard between peers; Tailscale relays (DERP) only when a direct path fails",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Always through Cloudflare's edge: client to Cloudflare, then down the tunnel to cloudflared",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Inbound ports on the server",
+      "category": "Security",
+      "toolA": {
+        "value": "None required; optional UDP port helps direct connections",
+        "rating": "good"
+      },
+      "toolB": { "value": "None; cloudflared only makes outbound connections", "rating": "good" }
+    },
+    {
+      "name": "Who can see the traffic",
+      "category": "Security",
+      "toolA": {
+        "value": "Only the two peers; relays forward encrypted WireGuard packets",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Cloudflare terminates TLS and can inspect requests at the edge",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Default exposure",
+      "category": "Security",
+      "toolA": {
+        "value": "Private: only devices allowed by the tailnet policy can connect",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Public hostname is open to everyone unless you add a Cloudflare Access policy",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Client requirement",
+      "category": "Operations",
+      "toolA": {
+        "value": "Tailscale client on every connecting device (or a subnet router)",
+        "rating": "neutral"
+      },
+      "toolB": {
+        "value": "None for public HTTP; WARP or cloudflared for private non-HTTP access",
+        "rating": "good"
+      }
+    },
+    {
+      "name": "Protocols",
+      "category": "Features",
+      "toolA": { "value": "Any IP traffic: TCP, UDP, ICMP", "rating": "good" },
+      "toolB": {
+        "value": "HTTP(S) for public hostnames; SSH, RDP and other TCP through Access or WARP",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Public website hosting",
+      "category": "Features",
+      "toolA": {
+        "value": "Funnel (beta): ports 443, 8443, 10000 only, non-configurable bandwidth limits",
+        "rating": "bad"
+      },
+      "toolB": {
+        "value": "Main use case, with CDN caching, WAF and DDoS protection in front",
+        "rating": "good"
+      }
+    },
+    {
+      "name": "Vendor outage",
+      "category": "Reliability",
+      "toolA": {
+        "value": "Existing connections keep working; joins, logins and policy changes wait for the control plane",
+        "rating": "neutral"
+      },
+      "toolB": {
+        "value": "The site is unreachable while Cloudflare's edge is failing",
+        "rating": "bad"
+      }
+    },
+    {
+      "name": "Free tier",
+      "category": "Cost",
+      "toolA": {
+        "value": "Personal: up to 6 users, unlimited user devices, 50 tagged resources",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Tunnel is free; Zero Trust (Access, WARP) free up to 50 users",
+        "rating": "good"
+      }
+    },
+    {
+      "name": "Paid pricing",
+      "category": "Cost",
+      "toolA": {
+        "value": "$8 (Standard) or $18 (Premium) per user per month",
+        "rating": "neutral"
+      },
+      "toolB": {
+        "value": "Zero Trust pay-as-you-go $7 per user per month above 50 users",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Self-hosting",
+      "category": "Licensing & Governance",
+      "toolA": {
+        "value": "Open-source client; Headscale replaces the control server",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "cloudflared is open source, but the edge is Cloudflare's network only",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Latency overhead",
+      "category": "Performance",
+      "toolA": {
+        "value": "Small on a direct path; higher when relayed through a distant DERP server",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Adds the hop to the nearest Cloudflare data center and back to your origin",
+        "rating": "neutral"
+      }
+    },
+    {
+      "name": "Setup",
+      "category": "Developer Experience",
+      "toolA": {
+        "value": "Install script plus tailscale up; sign in once per device",
+        "rating": "good"
+      },
+      "toolB": {
+        "value": "Install cloudflared, create a tunnel, map a hostname; quick tunnel for tests in one command",
+        "rating": "good"
+      }
+    }
+  ],
+  "useCases": [
+    {
+      "scenario": "SSH into a few servers from team laptops without port 22 open to the internet",
+      "recommendation": "toolA",
+      "explanation": "This is the case Tailscale was made for. Install it on the servers and the laptops, allow SSH only on the tailscale0 interface, and remove the SSH rule from the cloud firewall. Turn off key expiry for the servers so they do not drop off after 180 days."
+    },
+    {
+      "scenario": "A public website or API on one server that should have no inbound ports at all",
+      "recommendation": "toolB",
+      "explanation": "Cloudflare Tunnel serves your hostname from Cloudflare's edge and reaches the server over outbound connections, so you can close 80 and 443. Visitors use a normal browser and get Cloudflare's TLS and caching. Tailscale Funnel can do this too, but it is in beta and has bandwidth limits."
+    },
+    {
+      "scenario": "Internal dashboard (Grafana, an admin panel) for a team that will not install a VPN client",
+      "recommendation": "toolB",
+      "explanation": "Put the dashboard on a tunnel hostname and add a Cloudflare Access policy that requires a login with your identity provider. Users only need a browser. The Zero Trust free plan covers up to 50 users."
+    },
+    {
+      "scenario": "Connecting a database, a Redis instance or other non-HTTP services across clouds and home labs",
+      "recommendation": "toolA",
+      "explanation": "Tailscale carries any TCP or UDP protocol, so psql, redis-cli and replication traffic work without changes. With Cloudflare, non-HTTP private access needs the WARP client and private network routes, which is more setup for the same result."
+    },
+    {
+      "scenario": "Sharing a local dev server with a teammate or a webhook provider for an afternoon",
+      "recommendation": "either",
+      "explanation": "A Cloudflare quick tunnel (cloudflared tunnel --url http://localhost:3000) gives a public URL with no account, but anyone with the URL can reach it and the hostname changes on every start. Tailscale Funnel does the same with a stable name on your tailnet. For a teammate who already has Tailscale, plain tailnet access is the safer choice."
+    },
+    {
+      "scenario": "Your traffic must not be decrypted by a third party (compliance, customer contracts)",
+      "recommendation": "toolA",
+      "explanation": "Tailscale traffic is encrypted end to end between your devices, including on relayed paths. Cloudflare Tunnel terminates TLS at Cloudflare's edge, so Cloudflare handles the plain-text requests."
+    }
+  ],
+  "faqs": [
+    {
+      "question": "Can I use Tailscale and Cloudflare Tunnel on the same server?",
+      "answer": "Yes, and it is a common setup. Cloudflare Tunnel publishes the public site so ports 80 and 443 can be closed, and Tailscale carries SSH, database access and internal tools so port 22 can be closed. The server ends up with no public inbound ports at all. Keep a break-glass path such as your provider's recovery console in case both agents fail."
+    },
+    {
+      "question": "What happens to my access when Tailscale's control plane is down?",
+      "answer": "Connections between devices that are already up keep working, because traffic flows directly between peers and does not depend on the coordination server. What stops: new devices cannot join, users cannot log in, policy changes do not reach clients, and a client that restarts may stay offline until the control plane is back, unless it can use a cached network map. We measured this by stopping a Headscale control server under real Tailscale clients for 30 minutes."
+    },
+    {
+      "question": "What happens to my site when Cloudflare has an outage?",
+      "answer": "Your site is down for as long as Cloudflare cannot serve it, because every request enters through Cloudflare's edge. During Cloudflare's 18 November 2025 outage, many sites behind Cloudflare returned errors for hours, and Cloudflare's post-mortem lists Access among the affected services. If you need a fallback, keep a way to switch DNS to a direct origin, and know that this means opening a port again."
+    },
+    {
+      "question": "Is a cloud firewall with an IP allowlist good enough?",
+      "answer": "Sometimes. A DigitalOcean Cloud Firewall or an AWS security group that allows SSH only from your office or VPN IP address needs no agent, costs nothing and adds no hop. It fails when your IP address changes (home connections, mobile data, travel), and you end up widening the rule or locked out. It is a good fit for machine-to-machine traffic from fixed IPs, such as a CI runner with a static egress address. For people, Tailscale or Cloudflare Access is easier to live with."
+    },
+    {
+      "question": "Are Cloudflare quick tunnels safe to leave running?",
+      "answer": "Not for anything you care about. A quick tunnel has no uptime guarantee, a random trycloudflare.com hostname that changes every time you start it, a limit of 200 in-flight requests, and no authentication: anyone who finds the URL can reach your service. Automated scanners do find these URLs. Use a named tunnel on your own domain with an Access policy for anything longer than a test."
+    },
+    {
+      "question": "Does Cloudflare Tunnel replace a VPN like Tailscale?",
+      "answer": "For browser-based apps behind Cloudflare Access, often yes: users log in through your identity provider and never install anything. For general network access (SSH from a terminal, database clients, UDP services, reaching many hosts by IP), you need Cloudflare's WARP client and private network routes, and at that point you are running a VPN with Cloudflare in the middle. Tailscale is usually simpler for that job."
+    },
+    {
+      "question": "Is Tailscale free for a small team?",
+      "answer": "The Personal plan is free for up to 6 users with unlimited user devices and 50 tagged resources (servers and other devices you tag instead of tying to a user). Larger teams move to Standard at $8 or Premium at $18 per user per month. Cloudflare Tunnel itself is free, and Cloudflare's Zero Trust free plan covers up to 50 users."
+    }
+  ],
+  "decisionMatrix": [
+    {
+      "criteria": "You need a public website or API with no open inbound ports",
+      "recommendation": "toolB"
+    },
+    {
+      "criteria": "You need private SSH, database or internal tool access for your team",
+      "recommendation": "toolA"
+    },
+    {
+      "criteria": "Users must not install any client software",
+      "recommendation": "toolB"
+    },
+    {
+      "criteria": "No third party may decrypt your traffic",
+      "recommendation": "toolA"
+    },
+    {
+      "criteria": "You want CDN caching and DDoS protection in front of the service",
+      "recommendation": "toolB"
+    },
+    {
+      "criteria": "You need non-HTTP protocols (UDP, databases, RDP) across many hosts",
+      "recommendation": "toolA"
+    },
+    {
+      "criteria": "Existing connections should survive a vendor control-plane outage",
+      "recommendation": "toolA"
+    },
+    {
+      "criteria": "You want to close ports on a server at no cost for a small team",
+      "recommendation": "either"
+    }
+  ],
+  "verdict": {
+    "summary": "Tailscale and Cloudflare Tunnel both let you close inbound ports, but they face in opposite directions. Tailscale is a private network for people and machines you know: any protocol, end-to-end encrypted, direct between peers, and it keeps working for existing connections when its control plane is down. Cloudflare Tunnel publishes a service through Cloudflare's edge: visitors need only a browser and you get CDN, TLS and DDoS protection, at the cost of Cloudflare seeing your traffic and your site depending on Cloudflare being up. Many setups use both.",
+    "toolAScore": 4.4,
+    "toolBScore": 4.3,
+    "recommendation": "Choose Tailscale for private access to servers, databases and internal tools by your team. Choose Cloudflare Tunnel for a public site or a browser-only internal app behind Cloudflare Access. Use a cloud firewall IP allowlist only for traffic from fixed IP addresses."
+  },
+  "relatedTags": ["Tailscale", "Cloudflare", "WireGuard", "Zero Trust", "Networking", "VPN"],
+  "relatedLinks": [
+    {
+      "label": "We Took Down Our Mesh VPN Control Plane. Here Is What Kept Working",
+      "href": "/posts/mesh-vpn-control-plane-outage-what-keeps-working"
+    },
+    {
+      "label": "We Put Localhost on the Internet and Watched Who Turned Up",
+      "href": "/posts/what-happens-when-you-put-localhost-on-the-internet"
+    },
+    {
+      "label": "Your App on One $6 Droplet, Done Properly (2027 Edition)",
+      "href": "/posts/one-server-done-right-2027"
+    },
+    {
+      "label": "Advanced Networking: WireGuard, Service Mesh, eBPF, HTTP/3",
+      "href": "/guides/networking-fundamentals/10-network-concepts"
+    },
+    {
+      "label": "Network & Security Fundamentals Quiz",
+      "href": "/quizzes/network-security-quiz"
+    }
+  ]
+}
