@@ -344,3 +344,5 @@ https://github.com/The-DevOps-Daily/neon-branching-measured
 The repo has one script per measurement, the raw results from 9 December 2026, and the cost model. You need a Neon API key in `NEON_API_KEY` and an organization ID in `NEON_ORG_ID`; the scripts create one project with the two parents, run the tests, and `npm run cleanup` deletes it. Each timing script starts the clock at the API request, then polls Neon's operations and queries the branch in parallel, and counts a run only if the branch returns the rows it should. The reset and past-time scripts use `POST .../branches/{id}/restore` and `parent_timestamp`.
 
 What we did not measure: branches on Xata, Supabase, PlanetScale and Turso (their rows come from docs), databases larger than 5 GB, concurrent branch creation, past-time branches more than 14 minutes back, and regions other than Frankfurt. Our client was outside AWS, so a client in the same region would see lower numbers. Prices are list prices; discounts, credits and committed-use deals change them.
+
+Something out of date? Prices and limits change often. Use the **Report issue** link on this page, and we will fix it.
