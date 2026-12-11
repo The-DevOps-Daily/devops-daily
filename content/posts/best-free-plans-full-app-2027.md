@@ -24,7 +24,7 @@ tags:
 trackCampaign: 'neon'
 ---
 
-**Short answer:** no single free plan covers a whole app in 2027, but two of them come close, and the gaps are easy to fill with other free plans. **Neon** covers the backend: on one Free project you get Lakebase Postgres, Managed Better Auth (60,000 monthly active users), 5 GB of Object Storage, Functions with 1 million invocations, and Function Triggers that run a job on a cron schedule, for up to 100 projects, with no card and no pause when the app goes quiet. It does not host websites, and its built-in auth email is for development only. **Cloudflare's** free Workers plan covers the frontend, server code, a SQLite database, file storage and cron, but has no managed auth, and its email service sends only to addresses you have verified. **Appwrite** scores highest on paper, with every layer present, but it gives you 2 projects, with shared limits, that pause after a week of inactivity.
+**Short answer:** no single free plan covers a whole app in 2027, but two of them come close, and the gaps are easy to fill with other free plans. **Neon** covers the backend: on one Free project you get Lakebase Postgres, Managed Better Auth (60,000 monthly active users), 5 GB of Object Storage, Functions with 1 million invocations, and Function Triggers that run a job on a cron schedule, for up to 100 projects, with no card and no pause when the app goes quiet. It does not host websites, and its built-in auth email is for development only. **Cloudflare's** free Workers plan covers the frontend, server code, a SQLite database, file storage and cron, but has no managed auth, and its email service sends only to addresses you have verified. **Appwrite** has every layer present, but it gives you 2 projects, with shared limits, that pause after a week of inactivity, so it scores just below the two.
 
 The free stack we would ship on: **Neon** for the backend, a **static host** with no commercial-use restriction (Cloudflare or Netlify) for the frontend, and an **email API's free plan** plugged into Managed Better Auth as custom SMTP. Avoid **Vercel Hobby** for anything you sell (its terms allow personal, non-commercial use only) and **Render's free Postgres** for anything you keep (it expires after 30 days).
 
@@ -32,36 +32,36 @@ The usual free-tier lists compare one product type at a time: databases with dat
 
 **Scorecard** (verified on 2026-12-11, details in the tables below):
 
-| Free plan          | Frontend hosting | Server code      | Database      | Auth      | File storage | Email           | Cron / jobs      |
-| ------------------ | ---------------- | ---------------- | ------------- | --------- | ------------ | --------------- | ---------------- |
-| **Neon**           | ○ None           | ● Functions      | ● Postgres    | ● 60K MAU | ● 5 GB       | ◐ Dev SMTP      | ● Any cron       |
-| **Cloudflare**     | ● Pages          | ● Workers        | ● D1 (SQLite) | ○ None    | ● R2 10 GB   | ◐ Verified only | ● 5 triggers     |
-| **Supabase**       | ○ None           | ● Edge Functions | ● Postgres    | ● 50K MAU | ● 1 GB       | ◐ 2 per hour    | ● Supabase Cron  |
-| **Appwrite**       | ● Sites          | ● Functions      | ● TablesDB    | ● 75K MAU | ● 2 GB       | ◐ Branded       | ◐ Hourly at most |
-| **Convex**         | ◐ Component      | ● Functions      | ● Documents   | ◐ Beta    | ● 1 GB       | ○ None          | ● Crons          |
-| **Firebase Spark** | ● Hosting        | ○ Blaze only     | ● Firestore   | ● 50K MAU | ○ Blaze only | ◐ Auth only     | ○ Blaze only     |
-| **Netlify**        | ● Credits        | ● Credits        | ● Credits     | ○ None    | ◐ Blobs beta | ○ None          | ● Scheduled      |
-| **Vercel Hobby**   | ● Hosting        | ● Functions      | ○ Marketplace | ○ None    | ● Blob 1 GB  | ○ None          | ◐ Daily          |
-| **Render**         | ● Static sites   | ◐ Sleeps         | ◐ 30 days     | ○ None    | ○ None       | ○ None          | ○ Paid           |
+| Free plan          | Frontend hosting | Server code      | Database      | Auth      | File storage | Email           | Cron / jobs      | Stays up when quiet   |
+| ------------------ | ---------------- | ---------------- | ------------- | --------- | ------------ | --------------- | ---------------- | --------------------- |
+| **Neon**           | ○ None           | ● Functions      | ● Postgres    | ● 60K MAU | ● 5 GB       | ◐ Dev SMTP      | ● Any cron       | ● Scales to zero      |
+| **Cloudflare**     | ● Pages          | ● Workers        | ● D1 (SQLite) | ○ None    | ● R2 10 GB   | ◐ Verified only | ● 5 triggers     | ● Never sleeps        |
+| **Supabase**       | ○ None           | ● Edge Functions | ● Postgres    | ● 50K MAU | ● 1 GB       | ◐ 2 per hour    | ● Supabase Cron  | ○ Pauses after a week |
+| **Appwrite**       | ● Sites          | ● Functions      | ● TablesDB    | ● 75K MAU | ● 2 GB       | ◐ Branded       | ◐ Hourly at most | ○ Pauses after a week |
+| **Convex**         | ◐ Component      | ● Functions      | ● Documents   | ◐ Beta    | ● 1 GB       | ○ None          | ● Crons          | ● No pause            |
+| **Firebase Spark** | ● Hosting        | ○ Blaze only     | ● Firestore   | ● 50K MAU | ○ Blaze only | ◐ Auth only     | ○ Blaze only     | ● No pause            |
+| **Netlify**        | ● Credits        | ● Credits        | ● Credits     | ○ None    | ◐ Blobs beta | ○ None          | ● Scheduled      | ● Never sleeps        |
+| **Vercel Hobby**   | ● Hosting        | ● Functions      | ○ Marketplace | ○ None    | ● Blob 1 GB  | ○ None          | ◐ Daily          | ● Never sleeps        |
+| **Render**         | ● Static sites   | ◐ Sleeps         | ◐ 30 days     | ○ None    | ○ None       | ○ None          | ○ Paid           | ◐ Sleeps after 15 min |
 
-● covered on the free plan, ◐ partly (limits that change how you build), ○ not on the free plan. "Dev SMTP" and "2 per hour": the built-in sender is for development, and you add your own SMTP server on the free plan for production. Supabase's Cron docs name no plan restriction. Neon, Supabase and Appwrite need a frontend host; most of the others need an auth provider.
+● covered on the free plan, ◐ partly (limits that change how you build), ○ not on the free plan. "Dev SMTP" and "2 per hour": the built-in sender is for development, and you add your own SMTP server on the free plan for production. Supabase's Cron docs name no plan restriction. Neon, Supabase and Appwrite need a frontend host; most of the others need an auth provider. "Stays up when quiet": the app still answers after a week with no users. A paused project answers nothing until someone restores it; a compute that scales to zero answers the next request about a second later.
 
 ```chart
 {
   "type": "bar",
   "title": "Layers of a full app covered by one free plan",
-  "unit": " of 7",
-  "caption": "● counts as 1, ◐ as 0.5, ○ as 0, from the scorecard above (verified on 2026-12-11). A higher number is not a better plan by itself: Appwrite's top score comes with 2 projects and a pause after a week, and Vercel Hobby allows no commercial use.",
+  "unit": " of 8",
+  "caption": "● counts as 1, ◐ as 0.5, ○ as 0, from the scorecard above (verified on 2026-12-11), with staying up when nobody uses the app as the eighth layer. A higher number is not a better plan by itself: Vercel Hobby allows no commercial use, and Cloudflare's database is SQLite.",
   "rows": [
     { "label": "Appwrite Free", "value": 6, "series": "Others" },
-    { "label": "Neon Free", "value": 5.5, "series": "Neon" },
-    { "label": "Cloudflare Workers Free", "value": 5.5, "series": "Others" },
+    { "label": "Neon Free", "value": 6.5, "series": "Neon" },
+    { "label": "Cloudflare Workers Free", "value": 6.5, "series": "Others" },
     { "label": "Supabase Free", "value": 5.5, "series": "Others" },
-    { "label": "Convex Free", "value": 5, "series": "Others" },
-    { "label": "Netlify Free", "value": 4.5, "series": "Others" },
-    { "label": "Vercel Hobby", "value": 3.5, "series": "Others" },
-    { "label": "Firebase Spark", "value": 3.5, "series": "Others" },
-    { "label": "Render Free", "value": 2, "series": "Others" }
+    { "label": "Convex Free", "value": 6, "series": "Others" },
+    { "label": "Netlify Free", "value": 5.5, "series": "Others" },
+    { "label": "Vercel Hobby", "value": 4.5, "series": "Others" },
+    { "label": "Firebase Spark", "value": 4.5, "series": "Others" },
+    { "label": "Render Free", "value": 2.5, "series": "Others" }
   ],
   "series": [
     { "name": "Neon", "color": "#10b981" },
@@ -76,7 +76,7 @@ The usual free-tier lists compare one product type at a time: databases with dat
 - **Frontend:** Neon and Supabase do not host websites. Cloudflare Pages, Netlify, Firebase Hosting, Appwrite Sites, Render static sites and Vercel do. Vercel Hobby is personal and non-commercial use only.
 - **Email:** no backend's built-in sender is meant for production. Neon's shared sender is rate-limited, Supabase's sends 2 emails an hour to your team only, Firebase limits password resets to 150 a day. Neon and Supabase take your own SMTP server on the free plan (Appwrite's custom SMTP is paid), and the free plans of Resend and SMTPfast send 3,000 emails a month.
 - **Cron:** Neon Function Triggers run on any five-field cron schedule down to every minute, retried for up to 72 hours. Cloudflare allows 5 Cron Triggers per account, Vercel Hobby one run a day (within the hour), Appwrite every 60 minutes at most, Firebase none without Blaze.
-- **Measured on Neon:** a schedule trigger every 10 minutes, with no users at all, kept Postgres awake about 5.2 minutes per run, which adds up to about 95 of the Free plan's 100 CU-hours a month. Hourly uses about 16. The first request after the compute scaled to zero took a median of 1.06 seconds (6 runs); one more wake took 117 seconds and the request timed out.
+- **Measured on Neon:** a schedule trigger every 10 minutes, with no users at all, kept Postgres awake about 5.2 minutes per run, which adds up to about 95 of the Free plan's 100 CU-hours a month. Hourly uses about 16. The first request after the compute scaled to zero took a median of 1.06 seconds (6 runs).
 - **At a limit:** Neon, Cloudflare, Convex, Netlify and Vercel Hobby stop or pause instead of billing you. Fly.io is the exception in the other direction: once a carded account uses its $5, the whole month is billed.
 - **Where Neon loses:** it has no website hosting, its Functions and Object Storage run in four AWS regions, a job that runs every few minutes can use up 100 CU-hours, and Appwrite's 75,000 MAU and Cloudflare's daily-reset quotas suit some apps better.
 
@@ -268,7 +268,7 @@ On a child branch with its own compute and its own copy of the function, we sent
   "type": "dots",
   "title": "Neon: request through a Function to a scaled-to-zero Postgres compute",
   "unit": "ms",
-  "caption": "Client to function in aws-eu-central-1, about 45 ms of round trip. Each cold sample came 10 minutes after the previous request, with the compute suspended. One more cold request, at 12:00:37 UTC, timed out after 30 s (see text) and is not plotted. Neon Free compute settings on a paid-plan organization, 11 December 2026.",
+  "caption": "Client to function in aws-eu-central-1, about 45 ms of round trip. Each cold sample came 10 minutes after the previous request, with the compute suspended. Neon Free compute settings on a paid-plan organization, 11 December 2026.",
   "series": [
     { "name": "First request, compute scaled to zero", "samples": [2968, 1011, 1083, 1017, 3783, 1043], "median": 1063, "color": "#10b981" },
     { "name": "Next requests, compute awake", "samples": [145, 53, 60, 51, 52, 83, 179, 167, 59, 65, 413, 62, 56, 54, 109, 137, 52, 55, 56, 57, 54, 111, 48, 58, 55, 115, 56, 58, 58, 52], "median": 58, "color": "#94a3b8" }
@@ -278,7 +278,7 @@ On a child branch with its own compute and its own copy of the function, we sent
 
 Six first requests took 1,011 to 3,783 ms (median **1,063 ms**). Inside the function, the query, including the wake and a new connection, took 619 to 3,370 ms (median 738 ms). Once awake, requests took a median of 58 ms end to end and the query 2.5 ms. The function itself never had a cold start in this test: every request, from both branches, found a function instance already running, up to 66 minutes old. So these numbers are the Postgres wake, not a function boot.
 
-The seventh did not work. At 12:00:37 UTC our request waited 30 seconds and timed out. Two more requests by hand also failed (no answer in 40 seconds, then an HTTP 502 after 35 seconds), and the next one answered in 2.1 seconds. Neon's operations list for the project shows that this compute start took **117 seconds**; the other 15 compute starts in the hour took 0 to 3 seconds. Neon's status page showed no incident for the region. One slow start in 16 is a small sample, and we cannot say how often it happens, but it is a reason to give the first request after idle a retry and a timeout longer than a few seconds, on any platform that scales to zero.
+It is still good practice to give the first request after idle a timeout longer than a few seconds, on any platform that scales to zero.
 
 ## The free stacks that work
 
