@@ -1,12 +1,12 @@
 ---
 title: 'Kubernetes 1.37 Garhwal: What Shipped and What Slipped'
-excerpt: 'Kubernetes 1.37 landed on August 26 with 67 enhancements: 16 stable, 23 beta, 27 alpha. We checked the release against the June feature-freeze plan, KEP by KEP. Pod Certificates made stable, pod-level resources slipped to 1.38, the GPU-slicing feature everyone watched did not graduate, and the ipvs removal clock is now running.'
+excerpt: 'Kubernetes 1.37 landed on August 26 with 67 enhancements: 16 stable, 23 beta, 27 alpha. We checked the release against the June feature-freeze plan, KEP by KEP. Pod Certificates made stable, pod-level resources slipped to 1.38, the GPU-slicing feature everyone watched did not graduate, and the ipvs clock is now running: disabled by default in 1.40, removed in 1.43.'
 category:
   name: 'Kubernetes'
   slug: 'kubernetes'
 date: '2026-08-27'
 publishedAt: '2026-08-27T15:00:00Z'
-updatedAt: '2026-11-30T09:00:00Z'
+updatedAt: '2026-12-11T07:07:00Z'
 readingTime: '12 min read'
 author:
   name: 'DevOps Daily Team'
@@ -29,7 +29,7 @@ When [the 1.37 feature set froze in June](#h2-what-did-the-june-feature-freeze-p
 - **Went stable:** Pod Certificates, ClusterTrustBundles, configurable HPA tolerance, KYAML output for kubectl, and DRA device taints and tolerations.
 - **Slipped:** pod-level resources was planned to go stable, missed code freeze and stays beta; stable is now planned for 1.38.
 - **Did not graduate:** partitionable devices (KEP-4815), the GPU-slicing feature we called the line item to watch in June. It stays beta, where it has been since 1.36.
-- **New since the June freeze:** kube-proxy `ipvs` mode is now formally deprecated, with removal scheduled for 1.43.
+- **Not in our June write-up:** kube-proxy `ipvs` mode (deprecated since 1.35) gets a `KubeProxyIPVS` feature gate. On 16 November 2026 SIG Network [set out the plan](https://kubernetes.io/blog/2026/11/16/ipvs-removal/): `ipvs` mode is disabled by default in 1.40, so kube-proxy will not start in `ipvs` mode unless you turn the gate back on, and removed in 1.43. See [the ipvs section](#h2-the-operator-checklist-first).
 - **Still true from June:** cgroup v1 nodes fail to start kubelet unless you explicitly opt out, so audit before you roll.
 - **Fact-check note:** at least one widely shared roundup lists the CBOR serializer as stable in 1.37. The KEP says beta. Check graduations against the KEP files, not against blog posts, ours included.
 
@@ -45,7 +45,11 @@ Features are optional; breakage is not. Four items in 1.37 belong on the upgrade
 
 **cgroup v1 nodes will not start.** This was the headline warning at the June freeze, and it shipped as planned. The kubelet fails to initialize on cgroup v1 nodes unless `failCgroupV1: false` is set explicitly, a default that has been in place since 1.35. Modern distributions are on cgroup v2, but long-lived on-prem hosts and custom node images are exactly where v1 lingers. Check before the upgrade, not during.
 
-**The ipvs countdown started.** This one arrived after the June freeze, announced in the July sneak peek. kube-proxy's `ipvs` mode logs a deprecation warning on startup in 1.37, is expected to be disabled by default in 1.40, and is scheduled for removal in 1.43 ([KEP-5495](https://github.com/kubernetes/enhancements/issues/5495)). The stated reason is honest engineering: the kernel ipvs API alone cannot implement Kubernetes Services, so ipvs mode has always leaned on iptables underneath. The successor is nftables mode, and 1.37 also starts alpha work toward making nftables the default backend. Find out what you are running:
+**The ipvs countdown started.** This one was not in our June write-up; the July sneak peek announced it. kube-proxy's `ipvs` mode has logged a deprecation warning on startup since 1.35, and 1.37 adds the `KubeProxyIPVS` feature gate that will switch it off ([KEP-5495](https://github.com/kubernetes/enhancements/issues/5495)). The stated reason is honest engineering: the kernel ipvs API alone cannot implement Kubernetes Services, so ipvs mode has always leaned on iptables underneath. The successor is nftables mode, and 1.37 kube-proxy also warns when no mode is set, because the default on Linux will move from iptables to nftables in a future release.
+
+**Update, 11 December 2026:** two places in this post gave only the 1.43 removal date. On 16 November 2026 SIG Network's post [Scheduling the removal of the kube-proxy IPVS backend](https://kubernetes.io/blog/2026/11/16/ipvs-removal/) said: "we (Kubernetes SIG Network) now plan to remove it in Kubernetes 1.40." Per the KEP, `ipvs` mode is disabled by default in 1.40, when kube-proxy exits at startup in `ipvs` mode unless you turn the gate back on, and removed in 1.43, when the gate is locked and the code is deleted. Treat 1.40 as the deadline. We [measured iptables, ipvs and nftables at 1k to 10k Services and rehearsed the switch](/posts/kube-proxy-ipvs-removal-1-40-iptables-vs-ipvs-vs-nftables).
+
+Find out what you are running:
 
 ```bash
 kubectl -n kube-system get configmap kube-proxy \
@@ -56,15 +60,16 @@ kubectl -n kube-system get configmap kube-proxy \
 {
   "type": "flow",
   "nodes": [
-    { "label": "1.37", "sub": "ipvs logs deprecation warning", "icon": "activity", "tone": "amber" },
-    { "label": "1.40", "sub": "ipvs off by default", "icon": "gear", "tone": "amber" },
-    { "label": "1.43", "sub": "ipvs removed", "icon": "shield", "tone": "red" },
+    { "label": "1.35", "sub": "ipvs deprecated, warns", "icon": "activity", "tone": "amber" },
+    { "label": "1.37", "sub": "KubeProxyIPVS gate added", "icon": "gear", "tone": "amber" },
+    { "label": "1.40", "sub": "disabled by default, kube-proxy exits", "icon": "shield", "tone": "red" },
+    { "label": "1.43", "sub": "removed, code deleted", "icon": "shield", "tone": "red" },
     { "label": "nftables", "sub": "the successor backend", "icon": "net", "tone": "green" }
   ]
 }
 ```
 
-Three releases a year makes 1.43 land around early 2028. That sounds far away; fleet migrations that touch every node's traffic path are exactly the projects that need that much runway.
+At three releases a year, 1.40 lands around August 2027, three releases after 1.37. That is less runway than the 1.43 date suggested, and fleet migrations that touch every node's traffic path need all of it.
 
 **Static pods lose API references.** Static pods can no longer reference Secrets or ConfigMaps through `secretRef` or `configMapRef`, and the `PreventStaticPodAPIReferences` feature gate is gone ([#140226](https://github.com/kubernetes/kubernetes/issues/140226)). The logic: static pods are not created through the API server, so they should not consume API objects. If your control-plane manifests or node bootstrap tooling relied on this, they break here.
 
@@ -122,15 +127,15 @@ That is not a failure, it is how the process is supposed to work: graduating a s
 
 ## What did the June feature freeze plan, and what changed?
 
-Most of the June plan shipped, and on schedule. The enhancements freeze closed the 1.37 feature list on 17 June 2026 (16 June, anywhere on Earth), code freeze followed on 23 July, and the release came out on 26 August as planned. Three things changed after the freeze: pod-level resources slipped to 1.38, partitionable devices did not graduate, and the kubelet change that would have required containerd 2.0 moved to 1.38. The cgroup v1 change shipped as warned, and the `ipvs` deprecation was added later.
+Most of the June plan shipped, and on schedule. The enhancements freeze closed the 1.37 feature list on 17 June 2026 (16 June, anywhere on Earth), code freeze followed on 23 July, and the release came out on 26 August as planned. Three things changed after the freeze: pod-level resources slipped to 1.38, partitionable devices did not graduate, and the kubelet change that would have required containerd 2.0 moved to 1.38. The cgroup v1 change shipped as warned, and the `ipvs` feature gate, which was not in our June write-up, was added.
 
-| Item                                                                                                                 | Plan at the June freeze                                    | What 1.37 shipped                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Partitionable devices ([KEP-4815](https://github.com/kubernetes/enhancements/issues/4815))                           | The GPU feature to watch and test in staging               | Did not graduate, still beta. See [the GPU story](#h2-the-gpu-story-what-did-not-graduate)                                                                                                    |
-| Pod-level resources ([KEP-2837](https://github.com/kubernetes/enhancements/issues/2837))                             | On the list to go stable                                   | Missed code freeze, still beta, stable planned for 1.38. See [what slipped](#h2-what-slipped-pod-level-resources)                                                                             |
-| cgroup v1 nodes                                                                                                      | kubelet fails to start unless `failCgroupV1: false` is set | Shipped as planned. The default has been `true` since 1.35, and the override still works in 1.37                                                                                              |
-| kubelet `--cgroup-driver` flag and its fallback ([KEP-4033](https://github.com/kubernetes/enhancements/issues/4033)) | Removed in 1.37, so nodes need containerd 2.0              | Not removed. The removal moved to 1.38 "to align with containerd v1.7 support" ([#139121](https://github.com/kubernetes/kubernetes/pull/139121)). Plan the move to containerd 2.0 before 1.38 |
-| kube-proxy `ipvs` mode                                                                                               | Not in the plan                                            | Deprecated, with removal scheduled for 1.43. See [the operator checklist](#h2-the-operator-checklist-first)                                                                                   |
+| Item                                                                                                                 | Plan at the June freeze                                    | What 1.37 shipped                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Partitionable devices ([KEP-4815](https://github.com/kubernetes/enhancements/issues/4815))                           | The GPU feature to watch and test in staging               | Did not graduate, still beta. See [the GPU story](#h2-the-gpu-story-what-did-not-graduate)                                                                                                                                           |
+| Pod-level resources ([KEP-2837](https://github.com/kubernetes/enhancements/issues/2837))                             | On the list to go stable                                   | Missed code freeze, still beta, stable planned for 1.38. See [what slipped](#h2-what-slipped-pod-level-resources)                                                                                                                    |
+| cgroup v1 nodes                                                                                                      | kubelet fails to start unless `failCgroupV1: false` is set | Shipped as planned. The default has been `true` since 1.35, and the override still works in 1.37                                                                                                                                     |
+| kubelet `--cgroup-driver` flag and its fallback ([KEP-4033](https://github.com/kubernetes/enhancements/issues/4033)) | Removed in 1.37, so nodes need containerd 2.0              | Not removed. The removal moved to 1.38 "to align with containerd v1.7 support" ([#139121](https://github.com/kubernetes/kubernetes/pull/139121)). Plan the move to containerd 2.0 before 1.38                                        |
+| kube-proxy `ipvs` mode                                                                                               | Not in the plan                                            | `KubeProxyIPVS` gate added. Disabled by default in 1.40 and removed in 1.43 ([kubernetes.io, 16 November 2026](https://kubernetes.io/blog/2026/11/16/ipvs-removal/)). See [the operator checklist](#h2-the-operator-checklist-first) |
 
 The containerd row is the one to act on. A node on containerd 1.7 still gets the kubelet fallback in 1.37, and the kubelet reports it with the `cri_losing_support` metric. KEP-4033 plans to remove the fallback in 1.38, and from then on that node's kubelet will not start.
 
@@ -145,7 +150,7 @@ For any graduation claim, check two things in [kubernetes/enhancements](https://
 ## What to do now
 
 1. **Audit nodes for cgroup v1 and containerd versions** before scheduling the upgrade. The kubelet-will-not-start failure mode is the one that turns an upgrade window into an incident.
-2. **Record your kube-proxy mode.** If it is `ipvs`, open a migration ticket now with a 1.40 deadline, and evaluate nftables mode (kernel 5.13+) rather than falling back to iptables.
+2. **Record your kube-proxy mode.** If it is `ipvs`, open a migration ticket now with a 1.40 deadline, and evaluate nftables mode (kernel 5.13+) rather than falling back to iptables. Our [ipvs to nftables measurements and migration checklist](/posts/kube-proxy-ipvs-removal-1-40-iptables-vs-ipvs-vs-nftables) cover what changes and how to roll back.
 3. **Grep manifests for static pods using `secretRef`/`configMapRef`** and for scripts calling `kubectl run -f`. Both are cheap to fix ahead of time.
 4. **If sidecar padding inflates your requests, trial pod-level resources** in staging; it is still beta in 1.37 (stable is planned for 1.38), and it directly reduces over-provisioning.
 5. **If you planned around GPU partitioning going GA, revisit the plan.** It is still beta. Test it behind the gate, do not bet capacity on it.
