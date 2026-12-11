@@ -426,6 +426,8 @@ It filters rows. It does not make another tenant's data unknowable, and it is wo
 
 **`EXPLAIN ANALYZE` reports rows removed by a filter**, which is a count of somebody else's data. Planner estimates and timings carry information too. None of that reaches a normal API response, but it is a reason not to hand out a SQL console.
 
+**It does not give a tenant its own compute or its own restore.** Every tenant shares one database, so a heavy tenant slows the others, and a point-in-time restore rewinds everyone. If you need that boundary, the next step is a database per tenant: see [Neon vs Turso for one database per tenant](/posts/database-per-tenant-neon-vs-turso), with measured create, wake and migration times and what 1,000 tenants cost.
+
 ## What to do on Monday
 
 1. **Find out whether your application's database role is a superuser**, or has `BYPASSRLS`. This takes one query and it decides whether anything else is worth doing.
