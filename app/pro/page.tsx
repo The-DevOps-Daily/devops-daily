@@ -94,6 +94,41 @@ function TopicList({ topics }: { topics: readonly string[] }) {
   );
 }
 
+function InterviewSnippet() {
+  return (
+    <div
+      aria-hidden="true"
+      className="rounded-xl border border-terminal-border bg-terminal font-mono text-[13px] leading-relaxed text-terminal-foreground shadow-lg"
+    >
+      <div className="flex items-center gap-1.5 border-b border-terminal-border px-4 py-2.5">
+        <span className="size-2.5 rounded-full bg-terminal-muted opacity-40" />
+        <span className="size-2.5 rounded-full bg-terminal-muted opacity-40" />
+        <span className="size-2.5 rounded-full bg-terminal-muted opacity-40" />
+        <span className="ml-2 text-xs text-terminal-muted">mock interview · Kubernetes</span>
+      </div>
+      <div className="space-y-2.5 p-4">
+        <p>
+          <span className="text-terminal-prompt">interviewer&gt;</span> A pod is stuck in
+          CrashLoopBackOff. How do you find out why?
+        </p>
+        <p>
+          <span className="text-terminal-muted">you&gt;</span> kubectl describe pod for the events,
+          then kubectl logs --previous for the last crash.
+        </p>
+        <p>
+          <span className="text-terminal-warning">grade 4/5</span>{' '}
+          <span className="text-terminal-muted">Good order of checks.</span>
+        </p>
+        <p>
+          <span className="text-terminal-prompt">interviewer&gt;</span> How do you tell an OOM kill
+          from an app crash?
+          <span className="ml-1 inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-terminal-foreground opacity-70 motion-reduce:animate-none" />
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function ProPage() {
   const pricing = PRO_PRICING;
 
@@ -244,8 +279,8 @@ export default function ProPage() {
               </a>
             </div>
           </div>
-          <div className="hidden lg:block">
-            <HeroArt name="pro" />
+          <div className="hidden w-full max-w-md lg:block">
+            <InterviewSnippet />
           </div>
         </div>
       </section>
