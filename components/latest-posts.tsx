@@ -1,56 +1,49 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Clock, Calendar } from 'lucide-react';
 import { SectionHeader } from '@/components/section-header';
 import { getLatestPosts } from '@/lib/posts';
+import type { Post } from '@/lib/posts';
 
-export default async function LatestPosts() {
-  const posts = await getLatestPosts(6);
-  if (!posts.length) return null;
+interface LatestPostsProps {
+  className?: string;
+}
 
+export default async function LatestPosts({ className }: LatestPostsProps) {
+  const latestPosts: Post[] = await getLatestPosts(6);
   return (
-    <section>
+    <section className={cn('', className)}>
       <SectionHeader
-        label="from the blog"
-        title="Latest posts"
+        label="posts"
+        title="Latest Posts"
+        description="Stay up to date with the latest DevOps content"
         viewAllHref="/posts"
-        viewAllLabel="All posts"
-        className="mb-5"
       />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {posts.map((post) => {
-          const date = post.date ?? post.publishedAt;
-          return (
-            <Link
-              key={post.slug}
-              href={`/posts/${post.slug}`}
-              className="group rounded-lg border bg-card p-5 transition-colors hover:border-primary/50"
-            >
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                {post.category && (
-                  <span className="font-medium text-foreground">{post.category.name}</span>
-                )}
-                {date && <time dateTime={date}>{date}</time>}
-                {post.readingTime && <span>{post.readingTime}</span>}
-              </div>
-              <h3 className="mt-2 text-lg font-semibold leading-snug underline-offset-4 group-hover:underline">
-                {post.title}
-              </h3>
-              {post.excerpt && (
-                <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                  {post.excerpt}
-                </p>
-              )}
-            </Link>
-          );
-        })}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {latestPosts.map((post) => (
+          <Link
+            key={post.slug}
+            href={`/posts/${post.slug}`}
+            className="group p-6 bg-card rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 transition-colors"
+          >
+            <Badge variant="secondary" className="mb-2">
+              <span>{post.category?.name ?? 'Uncategorized'}</span>
+            </Badge>
+            <h3 className="text-xl font-semibold line-clamp-2 group-hover:text-primary transition-colors">
+              {post.title}
+            </h3>
+            <p className="mt-2 text-muted-foreground line-clamp-3">{post.excerpt}</p>
+            <div className="mt-4 flex items-center text-sm text-muted-foreground">
+              <Calendar className="mr-1 h-4 w-4" />
+              <time dateTime={post.date}>{post.date}</time>
+              <span className="mx-2">|</span>
+              <Clock className="mr-1 h-4 w-4" />
+              <span>{post.readingTime}</span>
+            </div>
+          </Link>
+        ))}
       </div>
-      <Link
-        href="/posts"
-        className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium sm:hidden"
-      >
-        All posts
-        <ArrowRight className="size-4" aria-hidden="true" />
-      </Link>
     </section>
   );
 }
