@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { ArrowDown, ArrowRight, ClipboardList, Mic, Route, SquareTerminal } from 'lucide-react';
+import { ArrowRight, GraduationCap, Route, SquareTerminal } from 'lucide-react';
 import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { ProPricingTable } from '@/components/pro/pro-pricing';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PRO_PRICING } from '@/lib/pro/pricing';
 import { CERT_PATHS, CLAUDE_CODE_MODULES } from '@/lib/pro/catalog';
 import { LEARN_URL } from '@/lib/pro-sync/account';
+import { cn } from '@/lib/utils';
 
 const TITLE = 'DevOps Daily Pro: AI mock interviews, exam paths and labs';
 const DESCRIPTION =
@@ -30,6 +30,14 @@ export const metadata: Metadata = {
     images: ['/og-image.jpg'],
   },
 };
+
+const BUTTON =
+  'inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-6 text-sm font-medium transition-colors [&_svg]:size-4 [&_svg]:shrink-0';
+const PRIMARY = cn(BUTTON, 'bg-primary text-primary-foreground hover:bg-primary/90');
+const OUTLINE = cn(
+  BUTTON,
+  'border border-input bg-background hover:bg-accent hover:text-accent-foreground'
+);
 
 const START_FREE = `${LEARN_URL}/signup`;
 const SIGN_IN = `${LEARN_URL}/auth/sign-in?next=${encodeURIComponent('https://devops-daily.com/pro')}`;
@@ -74,99 +82,6 @@ function StartFree() {
   );
 }
 
-const EXAMPLES = [
-  { label: 'Interview', icon: Mic },
-  { label: 'Exam', icon: ClipboardList },
-  { label: 'Lab', icon: SquareTerminal },
-];
-
-// Stack the examples in one grid cell so switching tabs keeps the page in place.
-const PANEL =
-  'col-start-1 row-start-1 mt-0 min-w-0 space-y-4 p-5 focus-visible:ring-inset sm:p-6 data-[state=inactive]:invisible';
-const FEEDBACK = 'border-t border-terminal-border pt-4 text-terminal-foreground';
-
-function PracticePreview() {
-  return (
-    <Tabs
-      defaultValue="Interview"
-      className="overflow-hidden rounded-xl border border-terminal-border bg-terminal text-terminal-input shadow-lg lg:w-[45vw] lg:max-w-xl"
-    >
-      <TabsList
-        aria-label="Practice examples"
-        className="grid h-auto w-full grid-cols-3 rounded-none border-b border-terminal-border bg-terminal-bar p-0 text-terminal-muted"
-      >
-        {EXAMPLES.map(({ label, icon: Icon }) => (
-          <TabsTrigger
-            key={label}
-            value={label}
-            className="h-12 gap-1.5 rounded-none border-b-2 border-transparent px-1 hover:text-terminal-input focus-visible:ring-inset data-[state=active]:border-primary data-[state=active]:bg-terminal data-[state=active]:text-terminal-input"
-          >
-            <Icon aria-hidden="true" className="size-4" />
-            {label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      <div className="grid font-mono text-[13px] leading-relaxed sm:text-sm sm:leading-relaxed">
-        <TabsContent forceMount value="Interview" className={PANEL}>
-          <p className="text-terminal-muted">Sample interview / Kubernetes</p>
-          <p>
-            <span className="text-terminal-prompt">interviewer&gt;</span> The api pod is in
-            CrashLoopBackOff. How do you find the cause?
-          </p>
-          <p>
-            <span className="text-terminal-muted">you&gt;</span> I check events with{' '}
-            <code>kubectl describe pod api</code>, then read the last crash logs with{' '}
-            <code>kubectl logs api --previous</code>.
-          </p>
-          <div className={FEEDBACK}>
-            <p className="font-semibold text-terminal-warning">AI grade 4/5</p>
-            <p className="mt-1">
-              Check the last termination reason too. How would you tell an out-of-memory kill from
-              an application crash?
-            </p>
-          </div>
-        </TabsContent>
-        <TabsContent forceMount value="Exam" className={PANEL}>
-          <p className="text-terminal-muted">Sample exam / Terraform Associate</p>
-          <p>Which command shows the changes Terraform proposes without applying them?</p>
-          <ol className="list-inside list-[upper-alpha] space-y-1 marker:text-terminal-muted">
-            <li>terraform validate</li>
-            <li>terraform plan</li>
-            <li>terraform fmt</li>
-          </ol>
-          <details className={FEEDBACK}>
-            <summary className="cursor-pointer text-terminal-prompt">Show answer</summary>
-            <p className="mt-2">
-              B. terraform plan compares the configuration with the current state and shows what
-              would change.
-            </p>
-          </details>
-        </TabsContent>
-        <TabsContent forceMount value="Lab" className={PANEL}>
-          <p className="text-terminal-muted">Sample lab / Postgres</p>
-          <p>
-            <span className="text-terminal-prompt">task&gt;</span> List the names of all tables in
-            the public schema. Sort them alphabetically.
-          </p>
-          <pre className="whitespace-pre-wrap text-terminal-input">
-            <code>
-              <span className="text-terminal-prompt">psql&gt; </span>
-              {`SELECT tablename
-      FROM pg_tables
-      WHERE schemaname = 'public'
-      ORDER BY tablename;`}
-            </code>
-          </pre>
-          <p className={FEEDBACK}>
-            <span className="text-terminal-success">check&gt;</span> The results include only tables
-            in the public schema, sorted by name.
-          </p>
-        </TabsContent>
-      </div>
-    </Tabs>
-  );
-}
-
 function TopicList({ topics }: { topics: readonly string[] }) {
   return (
     <ul className="flex flex-wrap gap-2">
@@ -186,30 +101,28 @@ export default function ProPage() {
     <div className="min-h-screen">
       <PageHero
         badge="DevOps Daily Pro"
-        title="Prepare for DevOps interviews and certification exams"
-        accentWord="interviews"
-        description="AI mock interviews grade your answers and ask follow-up questions. Take timed mock exams and run commands in hands-on labs."
+        title="Get ready for the interview, not just the reading"
+        accentWord="interview"
+        description="AI mock interviews that grade your answers, exam paths with timed mock exams, real labs and your progress saved to one account. Start free, no card needed."
+        icon={GraduationCap}
         breadcrumbs={[{ label: 'Pro' }]}
-        aside={<PracticePreview />}
-        asideOnPhones
+        stats={[
+          { label: 'certification paths', value: CERT_PATHS.length },
+          { label: 'Claude Code modules', value: CLAUDE_CODE_MODULES.length },
+          { label: 'to start', value: '$0' },
+        ]}
+        aside={<HeroArt name="pro" />}
       >
-        <p className="max-w-lg text-base leading-relaxed">
-          <strong>Your free account includes</strong> a mini mock interview, an exam preview and a
-          Postgres session.
-        </p>
-        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <StartFree />
-          {pricing && (
-            <a
-              href="#pricing"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium hover:underline"
-            >
-              Compare plans <ArrowDown aria-hidden="true" className="size-4" />
-            </a>
-          )}
+        <div className="flex flex-wrap items-center gap-3">
+          <a href={START_FREE} className={PRIMARY}>
+            Start free <ArrowRight aria-hidden="true" />
+          </a>
+          <a href="#pricing" className={OUTLINE}>
+            See pricing
+          </a>
         </div>
-        <p className="mt-3 text-sm text-muted-foreground">
-          No card needed. Save your progress in one account.
+        <p className="mt-3 text-xs text-muted-foreground">
+          You sign up on learning.devops-daily.com, our learning app. Same account on both sites.
         </p>
       </PageHero>
 
