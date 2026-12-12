@@ -7,8 +7,7 @@ import FeaturedQuizzes from '@/components/featured-quizzes';
 import { FeaturedTools } from '@/components/featured-tools';
 import { HomeSponsors } from '@/components/home-sponsors';
 import { SectionHeader } from '@/components/section-header';
-import { SectionSeparator } from '@/components/section-separator';
-import { ArrowRight, Globe, Anchor, Scale, GitBranch, Database, Shield } from 'lucide-react';
+import { ArrowRight, Globe, ShipWheel, Scale, GitBranch, Database, Shield } from 'lucide-react';
 import { TerminalNewsletterSignup } from '@/components/newsletter/terminal-newsletter-signup';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -40,47 +39,47 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'DevOps Daily - Tutorials, Guides, Simulators & News for DevOps Engineers',
     description:
-      'Learn DevOps with hands-on tutorials, interactive simulators, quizzes, and weekly news. 250+ free resources.',
+      'Learn DevOps with free tutorials, guides, interactive simulators, quizzes, exercises, and weekly news.',
     images: ['/og-image.jpg'],
   },
 };
 
-const FEATURED_SIMULATORS = [
+const FEATURED_ACTIVITIES = [
   {
-    title: 'DNS Resolution Simulator',
-    description: 'Walk through the full DNS resolution process step by step',
+    title: 'DNS resolution',
+    description: 'Trace a DNS query from your browser to the authoritative server.',
     href: '/games/dns-simulator',
     icon: Globe,
   },
   {
-    title: 'Kubernetes Scheduler',
-    description: 'Place pods on nodes based on resource requests and constraints',
+    title: 'Kubernetes scheduler',
+    description: 'Place pods on nodes that meet their resource requests.',
     href: '/games/k8s-scheduler',
-    icon: Anchor,
+    icon: ShipWheel,
   },
   {
-    title: 'Load Balancer Simulator',
-    description: 'Compare round-robin, least connections, and weighted algorithms',
+    title: 'Load balancing',
+    description: 'Compare how round robin and least connections route traffic.',
     href: '/games/load-balancer-simulator',
     icon: Scale,
   },
   {
-    title: 'CI/CD Pipeline Builder',
-    description: 'Design a deployment pipeline with stages, gates, and rollbacks',
-    href: '/games/cicd-stack-generator',
-    icon: GitBranch,
-  },
-  {
-    title: 'Caching Simulator',
-    description: 'See how cache hit rates change with different strategies',
+    title: 'Caching strategies',
+    description: 'Change the eviction policy and watch the cache hit rate.',
     href: '/games/caching-simulator',
     icon: Database,
   },
   {
-    title: 'DDoS Defense',
-    description: 'Protect your infrastructure from simulated attack patterns',
+    title: 'DDoS defense',
+    description: 'See how different defenses handle simulated traffic spikes.',
     href: '/games/ddos-simulator',
     icon: Shield,
+  },
+  {
+    title: 'CI/CD stack generator',
+    description: 'Spin the reels to pick a random set of CI/CD tools.',
+    href: '/games/cicd-stack-generator',
+    icon: GitBranch,
   },
 ];
 
@@ -88,9 +87,8 @@ export default async function Home() {
   const activeToolCount = (await getActiveGames()).length;
 
   return (
-    <div>
-      {/* Full-width hero with dot-grid background */}
-      <div className="relative overflow-x-hidden">
+    <div className="wrap-anywhere">
+      <div className="relative isolate">
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 opacity-[0.07] dark:opacity-[0.09]"
@@ -102,85 +100,101 @@ export default async function Home() {
           }}
         />
         <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary/[0.04] via-transparent to-transparent" />
-        <div className="container px-4 pt-8 mx-auto">
+        <div className="container mx-auto max-w-7xl px-4">
           <Hero />
         </div>
       </div>
 
-      <div className="container px-4 mx-auto">
-        <SectionSeparator command="ls /simulators" />
-
-        {/* Featured Simulators */}
-        <section className="my-16">
+      <div className="container mx-auto my-12 max-w-7xl space-y-12 px-4 sm:my-16 sm:space-y-16">
+        <section>
           <SectionHeader
-            label="featured"
-            title="Interactive Simulators"
+            label="in your browser"
+            title="Interactive simulators and games"
             viewAllHref="/simulators"
+            viewAllLabel="All simulators"
+            className="mb-5"
           />
-          <div className="grid gap-px sm:grid-cols-2 lg:grid-cols-3 bg-border border rounded-md overflow-hidden">
-            {FEATURED_SIMULATORS.map((sim) => {
-              const Icon = sim.icon;
-              return (
-                <Link
-                  key={sim.href}
-                  href={sim.href}
-                  className="group bg-card p-5 transition-colors hover:bg-muted/40"
-                >
-                  <Icon
-                    className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors mb-3"
-                    strokeWidth={1.5}
-                  />
-                  <h3 className="font-semibold text-sm mb-1 group-hover:text-primary transition-colors">
-                    {sim.title}
+          <div className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURED_ACTIVITIES.map(({ title, href, description, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="group flex gap-4 bg-card p-4 transition-colors hover:bg-muted focus-visible:-outline-offset-2 sm:p-5"
+              >
+                <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+                <div>
+                  <h3 className="font-semibold underline-offset-4 group-hover:underline">
+                    {title}
                   </h3>
-                  <p className="text-muted-foreground text-xs leading-relaxed">{sim.description}</p>
-                </Link>
-              );
-            })}
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {description}
+                  </p>
+                </div>
+              </Link>
+            ))}
           </div>
           <Link
             href="/simulators"
-            className="sm:hidden inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80 transition-colors mt-4"
+            className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium sm:hidden"
           >
-            Browse all simulators
-            <ArrowRight className="w-4 h-4" />
+            All simulators
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </section>
 
-        <SectionSeparator command="cd /categories" />
+        <section
+          id="newsletter"
+          aria-labelledby="newsletter-title"
+          className="grid scroll-mt-24 items-center gap-5 rounded-lg border border-primary/30 bg-primary/5 p-5 sm:p-8 lg:grid-cols-2 lg:gap-10"
+        >
+          <div>
+            <h2 id="newsletter-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+              The DevOps Daily newsletter
+            </h2>
+            <p className="mt-2 max-w-lg text-base leading-relaxed">
+              Join nearly 1,500 DevOps engineers. Get new posts, simulators, and tools in your inbox
+              every Monday.
+            </p>
+          </div>
+          <div>
+            <div className="-ml-4">
+              <TerminalNewsletterSignup />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Unsubscribe anytime.</p>
+          </div>
+        </section>
 
-        <CategoryGrid
-          className="my-16"
-          limit={8}
-          showHeader
-          showViewAll
-          gridClassName="lg:grid-cols-4"
-        />
+        <LatestPosts />
+        <LatestGuides limit={3} />
 
-        <SectionSeparator command="ls /exercises --recent" />
+        <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
+          <FeaturedExercises />
+          <FeaturedQuizzes />
+        </div>
 
-        <FeaturedExercises className="my-16" />
+        <div>
+          <CategoryGrid
+            limit={8}
+            showHeader
+            title="Browse by topic"
+            description=""
+            showViewAll
+            gridClassName="grid-cols-2 lg:grid-cols-4"
+          />
+          <Link
+            href="/categories"
+            className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium sm:hidden"
+          >
+            All categories
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
 
-        <SectionSeparator command="ls /quizzes --latest" />
-
-        <FeaturedQuizzes className="my-16" />
-
-        <SectionSeparator command="ls /posts --latest" />
-
-        <LatestPosts className="my-16" />
-
-        <SectionSeparator command="ls /guides --latest" />
-
-        <LatestGuides className="my-16" limit={3} />
-
-        <SectionSeparator command="ls /tools" />
-
-        <FeaturedTools className="my-16" limit={6} />
-
-        {/* About - editorial identity block, citable for AI search */}
-        <section className="my-16 max-w-4xl mx-auto px-4" aria-label="About DevOps Daily">
-          <p className="text-xs font-mono text-muted-foreground mb-3">{'// about'}</p>
-          <p className="text-xl sm:text-2xl leading-relaxed tracking-tight">
+        <FeaturedTools limit={6} />
+        {/* About: editorial identity block, citable for AI search */}
+        <section className="mx-auto max-w-4xl" aria-label="About DevOps Daily">
+          <p className="mb-3 font-mono text-xs text-muted-foreground">{'// about'}</p>
+          <p className="text-xl leading-relaxed tracking-tight sm:text-2xl">
             <span className="font-semibold text-foreground">DevOps Daily</span>{' '}
             <span className="text-muted-foreground">
               is a free, independent education platform for engineers who want to learn by running
@@ -191,74 +205,25 @@ export default async function Home() {
               hands-on simulators, quizzes, exercises, and a weekly newsletter.
             </span>
           </p>
-          <dl className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-px bg-border border rounded-md overflow-hidden font-mono">
-            <div className="bg-card p-4">
-              <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">Free</dt>
-              <dd className="text-lg tabular-nums font-semibold mt-1">$0</dd>
-              <dd className="text-xs text-muted-foreground mt-0.5">forever</dd>
-            </div>
-            <div className="bg-card p-4">
-              <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">Tools</dt>
-              <dd className="text-lg tabular-nums font-semibold mt-1">{activeToolCount}</dd>
-              <dd className="text-xs text-muted-foreground mt-0.5">interactive</dd>
-            </div>
-            <div className="bg-card p-4">
-              <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Subscribers
-              </dt>
-              <dd className="text-lg tabular-nums font-semibold mt-1">1,500+</dd>
-              <dd className="text-xs text-muted-foreground mt-0.5">engineers</dd>
-            </div>
-            <div className="bg-card p-4">
-              <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Cadence
-              </dt>
-              <dd className="text-lg tabular-nums font-semibold mt-1">Weekly</dd>
-              <dd className="text-xs text-muted-foreground mt-0.5">no spam</dd>
-            </div>
+          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border font-mono sm:grid-cols-4">
+            {[
+              { label: 'Free', value: '$0', note: 'forever' },
+              { label: 'Tools', value: String(activeToolCount), note: 'interactive' },
+              { label: 'Subscribers', value: '~1.5k', note: 'engineers' },
+              { label: 'Cadence', value: 'Weekly', note: 'no spam' },
+            ].map(({ label, value, note }) => (
+              <div key={label} className="bg-card p-4">
+                <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+                <dd className="mt-0.5 text-xs text-muted-foreground">{note}</dd>
+              </div>
+            ))}
           </dl>
         </section>
 
-        <SectionSeparator command="cat /sponsors" />
-
-        <HomeSponsors className="my-16" />
-
-        {/* Newsletter CTA - terminal style */}
-        <section className="my-20 max-w-3xl mx-auto">
-          <div className="rounded-md border bg-card overflow-hidden font-mono text-sm">
-            <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/60 border-b">
-              <div className="flex gap-1.5">
-                <div className="w-3 h-3 rounded-full bg-red-400/70" />
-                <div className="w-3 h-3 rounded-full bg-yellow-400/70" />
-                <div className="w-3 h-3 rounded-full bg-green-400/70" />
-              </div>
-              <span className="text-xs text-muted-foreground ml-2">devops-daily --subscribe</span>
-            </div>
-            <div className="p-6 space-y-3">
-              <div>
-                <span className="text-green-500">$</span>{' '}
-                <span className="text-muted-foreground">
-                  echo &quot;Weekly DevOps digest. No spam. Unsubscribe anytime.&quot;
-                </span>
-              </div>
-              <div className="pl-4 text-foreground">
-                Weekly DevOps digest. No spam. Unsubscribe anytime.
-              </div>
-              <div>
-                <span className="text-green-500">$</span>{' '}
-                <span className="text-muted-foreground">subscribe --email</span>
-              </div>
-              <TerminalNewsletterSignup />
-              <div className="text-xs text-muted-foreground pl-4 pt-1">
-                <span className="text-green-500/70">$</span>{' '}
-                <span className="inline-block w-[0.6em] h-[1em] align-middle bg-foreground/60 animate-cursor-blink" />
-              </div>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground text-center mt-4 font-mono tabular-nums">
-            1,500+ engineers subscribed
-          </p>
-        </section>
+        <HomeSponsors />
       </div>
     </div>
   );

@@ -10,7 +10,6 @@ import {
   sponsorRel,
   type Sponsor,
 } from '@/lib/sponsors';
-import { cn } from '@/lib/utils';
 
 // The sidebar logos are sized for a narrow column; use the wordmarks from the
 // sponsorship page where we have them so the row reads at the same size.
@@ -20,15 +19,16 @@ function wordmark(sponsor: Sponsor): Sponsor {
   return { ...sponsor, logo: brand.logo, darkLogo: brand.darkLogo, className: brand.className };
 }
 
-export function HomeSponsors({ className }: { className?: string }) {
+export function HomeSponsors() {
   const sponsors = getSponsors().map(wordmark);
 
   return (
-    <section className={cn('my-16', className)} aria-label="Sponsors">
+    <section aria-label="Sponsors">
       <SectionHeader
-        label="sponsors"
-        title="Supported by"
-        description="DevOps Daily stays free because these companies sponsor it."
+        label="independent publishing"
+        title="Our sponsors"
+        description="These sponsors help the DevOps Daily team keep tutorials and simulators free."
+        className="mb-5"
         viewAllHref="/sponsorship"
         viewAllLabel="Become a sponsor"
       />
@@ -56,7 +56,7 @@ export function HomeSponsors({ className }: { className?: string }) {
       </ul>
       <Link
         href="/sponsorship"
-        className="sm:hidden inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80 transition-colors mt-4"
+        className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium sm:hidden"
       >
         Become a sponsor
         <ArrowRight className="w-4 h-4" />
