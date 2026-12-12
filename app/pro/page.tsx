@@ -227,25 +227,6 @@ export default function ProPage() {
             and earn a shareable certificate when you pass.
           </p>
           <TopicList topics={CERT_PATHS} />
-          <details className="mt-5 border-t border-border pt-4">
-            <summary className="cursor-pointer text-sm font-semibold">
-              Claude Code Certified Engineer ({CLAUDE_CODE_MODULES.length} modules)
-            </summary>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Each module includes practice questions, an AI interview and part of the mock exam.
-            </p>
-            <ol className="my-4 grid list-inside list-decimal gap-2 text-sm marker:text-muted-foreground sm:grid-cols-2">
-              {CLAUDE_CODE_MODULES.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ol>
-            <a
-              href={`${LEARN_URL}/paths/claude-code`}
-              className="inline-flex items-center gap-2 text-sm font-medium underline decoration-primary underline-offset-4"
-            >
-              View the Claude Code path <ArrowRight aria-hidden="true" className="size-4" />
-            </a>
-          </details>
         </div>
 
         <div>
@@ -263,6 +244,41 @@ export default function ProPage() {
           <TopicList topics={LIVE_LABS} />
           <h3 className="mb-2 mt-4 text-sm font-medium text-muted-foreground">Planned labs</h3>
           <TopicList topics={PLANNED_LABS} />
+        </div>
+      </section>
+
+      <section className="border-t border-border/50">
+        <div className="container mx-auto px-4 py-12 lg:flex lg:gap-12 lg:py-16">
+          <div className="lg:w-2/5">
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">New path</p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight">
+              Claude Code Certified Engineer
+            </h2>
+            <p className="mt-3 leading-relaxed text-muted-foreground">
+              {CLAUDE_CODE_MODULES.length} modules, from your first session in the CLI to running
+              Claude Code in CI. Each module has reviewed questions, an AI interview and a part of
+              the mock exam.
+            </p>
+            <a
+              href={`${LEARN_URL}/paths/claude-code`}
+              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              Start the Claude Code path <ArrowRight aria-hidden="true" className="size-4" />
+            </a>
+          </div>
+          <ol className="mt-8 grid gap-2 sm:grid-cols-2 lg:mt-0 lg:flex-1">
+            {CLAUDE_CODE_MODULES.map((name, index) => (
+              <li
+                key={name}
+                className="flex items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm"
+              >
+                <span className="font-mono text-xs tabular-nums text-primary">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                {name}
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
