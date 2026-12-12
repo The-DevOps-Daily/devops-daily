@@ -1,58 +1,67 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Clock, Calendar } from 'lucide-react';
 import { OptimizedImage } from '@/components/optimized-image';
 import { SectionHeader } from '@/components/section-header';
 import { getLatestGuides } from '@/lib/guides';
+import type { Guide } from '@/lib/guides';
 
-export default async function LatestGuides({ limit = 6 }: { limit?: number }) {
-  const guides = await getLatestGuides(limit);
-  if (!guides.length) return null;
+interface LatestGuidesProps {
+  className?: string;
+  limit?: number;
+}
+
+export default async function LatestGuides({ className, limit = 6 }: LatestGuidesProps) {
+  const latestGuides: Guide[] = await getLatestGuides(limit);
 
   return (
-    <section>
+    <section className={cn('', className)}>
       <SectionHeader
-        label="step by step"
-        title="Latest guides"
+        label="guides"
+        title="Latest Guides"
+        description="Step-by-step tutorials to boost your DevOps skills"
         viewAllHref="/guides"
-        viewAllLabel="All guides"
-        className="mb-5"
       />
-      <div className="grid gap-4 md:grid-cols-3">
-        {guides.map((guide) => (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {latestGuides.map((guide, index) => (
           <Link
             key={guide.slug}
             href={`/guides/${guide.slug}`}
-            className="group overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary/50 focus-visible:-outline-offset-2"
+            className="group flex flex-col overflow-hidden rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 transition-colors"
           >
             <div className="relative aspect-[40/21] overflow-hidden bg-muted/30">
-              <OptimizedImage src={guide.image || '/placeholder.svg'} alt={guide.title} fill />
+              <OptimizedImage
+                src={guide.image || '/placeholder.svg'}
+                alt={guide.title}
+                fill
+                priority={index === 0}
+                className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
             </div>
-            <div className="p-5">
-              <h3 className="text-lg font-semibold leading-snug underline-offset-4 group-hover:underline">
+            <div className="flex-1 p-6">
+              <Badge variant="secondary" className="mb-2">
+                <span>{guide.category?.name ?? 'Uncategorized'}</span>
+              </Badge>
+              <h3 className="text-xl font-semibold line-clamp-2 group-hover:text-primary transition-colors">
                 {guide.title}
               </h3>
-              {guide.description && (
-                <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                  {guide.description}
-                </p>
-              )}
-              <div className="mt-3 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                <span>
-                  {guide.parts.length} {guide.parts.length === 1 ? 'part' : 'parts'}
-                </span>
-                {guide.readingTime && <span>{guide.readingTime}</span>}
+              <p className="mt-2 text-muted-foreground line-clamp-3">{guide.description}</p>
+              <div className="mt-4 flex items-center text-sm text-muted-foreground">
+                <Calendar className="mr-1 h-4 w-4" />
+                {guide.publishedAt ? (
+                  <time dateTime={guide.publishedAt}>{guide.publishedAt.split('T')[0]}</time>
+                ) : (
+                  <span>Unknown date</span>
+                )}
+                <span className="mx-2">|</span>
+                <Clock className="mr-1 h-4 w-4" />
+                <span>{guide.readingTime ?? 'Quick read'}</span>
               </div>
             </div>
           </Link>
         ))}
       </div>
-      <Link
-        href="/guides"
-        className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium sm:hidden"
-      >
-        All guides
-        <ArrowRight className="size-4" aria-hidden="true" />
-      </Link>
     </section>
   );
 }
