@@ -308,4 +308,13 @@ export const TOOLBOX: ToolboxTool[] = [
     isNew: true,
     tags: ['Security', 'Vulnerability Scanning'],
   },
+  {
+    name: 'FinOps Beacon',
+    description:
+      'Assign Azure cost recommendations to owners and compare billed costs after a change. Try a sample without signing in. Plans from $49/month after a 14-day trial.',
+    href: 'https://finopsbeacon.com/azure',
+    category: 'cloud',
+    icon: CloudCog,
+    tags: ['Azure', 'FinOps', 'Paid SaaS'],
+  },
 ];
