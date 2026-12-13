@@ -60,7 +60,7 @@ Neon is not the cheapest everywhere. At list prices, **Xata** costs less for man
 
 ## How we compared
 
-**Prices and limits** come from each vendor's live pricing page or docs, read on 9 December 2026 (verified on 2026-12-09; PlanetScale re-checked on 11 December 2026) and linked in each section. They change often: Neon's plans page changed the day before we read it, and Xata and Turso are both changing owners. Check the linked page before you commit.
+**Prices and limits** come from each vendor's live pricing page or docs, read on 9 December 2026 (verified on 2026-12-09; PlanetScale re-checked on 11 and 13 December 2026) and linked in each section. They change often: Neon's plans page changed the day before we read it, and Xata and Turso are both changing owners. Check the linked page before you commit.
 
 **Measurements.** We measured Neon only. Supabase branching needs Pro, PlanetScale needs a card, and Xata Cloud is a free trial. Turso has a free plan with branching, but we had no account and did not open one. Rows for those four come from their docs.
 
