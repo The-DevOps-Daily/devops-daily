@@ -183,8 +183,8 @@ export default function ProPage() {
             Hands-on labs
           </h2>
           <p className="mt-3 leading-relaxed text-muted-foreground">
-            Run commands on a machine set up for your session. Labs check your work as you go. Try
-            Postgres for free or use Pro for all live labs.
+            Run commands on a machine set up for your session. Labs check your work as you go. Every
+            free account gets one 20-minute session on a real machine. Pro opens every live lab.
           </p>
           <h3 className="mb-2 mt-5 flex items-center gap-2 text-sm font-semibold">
             <span className="size-2 rounded-full bg-correct" aria-hidden="true" /> Live labs

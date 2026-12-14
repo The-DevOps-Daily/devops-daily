@@ -17,7 +17,7 @@
     "test:ui": "vitest --ui",
     "build": "pnpm pro:pricing && pnpm images:all && pnpm copy:markdown && pnpm generate-search-index && pnpm generate-feed && pnpm generate-devto-feed && pnpm generate-cli-data && next build && node scripts/prune-locked-advent-seeds.cjs && pnpm copy:markdown:out",
     "build:fast": "pnpm pro:pricing && pnpm copy:markdown && pnpm generate-search-index && pnpm generate-feed && pnpm generate-devto-feed && pnpm generate-cli-data && next build && node scripts/prune-locked-advent-seeds.cjs && pnpm copy:markdown:out",
-    "build:cf": "pnpm copy:markdown && pnpm generate-search-index && pnpm generate-feed && pnpm generate-devto-feed && pnpm generate-cli-data && next build && node scripts/prune-locked-advent-seeds.cjs && pnpm copy:markdown:out",
+    "build:cf": "pnpm pro:pricing && pnpm copy:markdown && pnpm generate-search-index && pnpm generate-feed && pnpm generate-devto-feed && pnpm generate-cli-data && next build && node scripts/prune-locked-advent-seeds.cjs && pnpm copy:markdown:out",
     "build:images": "pnpm images:all",
     "build:images:force": "pnpm generate:images -- --force && pnpm prune:svgs",
     "export": "next build && next export",
