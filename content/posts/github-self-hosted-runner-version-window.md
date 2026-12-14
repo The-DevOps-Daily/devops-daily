@@ -317,7 +317,7 @@ https://github.com/The-DevOps-Daily/runner-version-window
 
 **Leave auto-update on for long-lived runners.** It is the default. A runner that updates itself follows the schedule without anyone thinking about it. If you must control when runners change, schedule the update instead of disabling it.
 
-**Update the pinned version on every runner release.** For images and templates, treat each `actions/runner` release as a change to make. Configure your dependency bot to bump the actual runner version or image reference, and check that it really opens those pull requests. Rebuilding an image that still pins the old version does not upgrade anything. Plan around GitHub's documented 30 days; the extra weeks we saw in the API are not a promise.
+**Update the pinned version on every runner release.** For images and templates, treat each `actions/runner` release as a change to make. Configure your dependency bot to bump the actual runner version or image reference, and check that it really opens those pull requests. Rebuilding an image that still pins the old version does not upgrade anything. Plan around GitHub's documented 30 days; the extra weeks we saw in the API are not a promise. Bootstrap scripts count too: the cloud-init script behind our [self-hosted runners on DigitalOcean droplets benchmark](/posts/self-hosted-github-actions-runner-droplet-vs-paid-minutes) pins one runner release and its checksum, so it needs the same bump.
 
 **Alert on the date, not on the symptom.** Run the check in CI on a schedule and fail when a version in use has less than 21 days left:
 

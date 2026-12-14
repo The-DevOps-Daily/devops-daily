@@ -23,7 +23,7 @@ website: 'https://devops-daily.com'
 
 ## About Us
 
-The DevOps Daily Team brings together seasoned professionals with deep expertise across the entire DevOps ecosystem. We've helped dozens of companies transform their infrastructure, automate their deployment pipelines, and build scalable cloud-native applications.
+The DevOps Daily Team brings together seasoned professionals with deep expertise across the entire DevOps ecosystem. We write and test every guide on real infrastructure, and we work with teams on CI/CD, Kubernetes, cloud costs and migrations.
 
 ## Services
 
