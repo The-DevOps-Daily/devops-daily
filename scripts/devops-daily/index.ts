@@ -42,6 +42,27 @@ async function main() {
     `🗓️  Week ${window.week}, ${window.year}: ${window.start.toISOString()} to ${window.end.toISOString()}\n`
   );
 
+  // A rerun for a week that already has a digest has nothing to do. Exit 0 so
+  // the scheduled workflow does not fail, and tell it to skip the PR steps.
+  const filePath = path.join(
+    process.cwd(),
+    'content',
+    'news',
+    window.year.toString(),
+    `week-${window.week}.md`
+  );
+  const alreadyWritten = await fs
+    .access(filePath)
+    .then(() => true)
+    .catch(() => false);
+  if (alreadyWritten && !force) {
+    console.log(`ℹ️  ${filePath} already exists. Nothing to do (use --force to replace it).`);
+    if (process.env.GITHUB_OUTPUT) {
+      await fs.appendFile(process.env.GITHUB_OUTPUT, 'exists=true\n', 'utf-8');
+    }
+    process.exit(0);
+  }
+
   try {
     // 1. Load sources
     console.log('📋 Loading sources...');
@@ -112,9 +133,7 @@ async function main() {
 
     // 5. Write file
     console.log('\n💾 Writing file...');
-    const newsDir = path.join(process.cwd(), 'content', 'news', window.year.toString());
-    await fs.mkdir(newsDir, { recursive: true });
-    const filePath = path.join(newsDir, `week-${window.week}.md`);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
     const exists = await fs
       .access(filePath)
       .then(() => true)
