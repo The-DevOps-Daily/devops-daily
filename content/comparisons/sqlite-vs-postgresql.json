@@ -252,6 +252,10 @@
     {
       "label": "Database Indexing Simulator",
       "href": "/games/db-indexing-simulator"
+    },
+    {
+      "label": "Database per Tenant in 2027: Neon vs Turso, Measured",
+      "href": "/posts/database-per-tenant-neon-vs-turso"
     }
   ]
 }
