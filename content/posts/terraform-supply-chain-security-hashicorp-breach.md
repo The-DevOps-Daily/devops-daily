@@ -1,5 +1,5 @@
 ---
-title: 'Is Your Terraform Supply Chain Safe? Checking Provider Lock Files, Checksums and Signatures After the HashiCorp CI Breach'
+title: 'Terraform Supply Chain Security After the HashiCorp CI Breach'
 excerpt: 'HashiCorp told users to pin Terraform dependencies with lock files and pause automatic upgrades after the December 2026 CI breach. Here is what .terraform.lock.hcl really protects, how Terraform checks provider signatures, how to verify a release by hand with gpg and shasum, and a CI step that fails when the lock file or provider hashes change without review. Every command was run on Terraform 1.15.8.'
 category:
   name: 'Terraform'
