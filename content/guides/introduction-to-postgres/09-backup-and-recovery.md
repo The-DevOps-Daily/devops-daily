@@ -492,6 +492,8 @@ echo "restore test passed for $LATEST"
 
 Record how long the restore took. That number is your real RTO, and it grows with the database.
 
+For a fuller version that restores the newest restic, Borg or Plakar snapshot, checks every file against a checksum manifest and runs from a systemd timer, see [Automate a weekly restore test](/posts/automate-weekly-restore-test-restic-borg-plakar).
+
 ## Monitoring Replication
 
 On the primary, check each standby:
