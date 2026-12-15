@@ -1,5 +1,5 @@
 ---
-title: "Backups You've Never Restored Aren't Backups: Automate a Weekly Restore Test"
+title: 'Automate a Weekly Backup Restore Test with restic, Borg and Plakar'
 excerpt: 'A small Bash script and a systemd timer that restore your newest backup every week, check the file count and checksums, load the Postgres dump into a throwaway database, count the rows, and alert when anything is wrong. The same test with restic, Borg and Plakar, run for real and then broken on purpose four ways.'
 category:
   name: 'Linux'
