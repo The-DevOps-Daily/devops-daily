@@ -35,20 +35,24 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Generate digest
+        id: generate
         run: pnpm devops-daily:generate-news --pr-body "$RUNNER_TEMP/digest-pr-body.md"
 
       - name: Generate digest images
+        if: steps.generate.outputs.exists != 'true'
         run: pnpm images:all
 
       # A pull request opened with GITHUB_TOKEN does not trigger the PR
       # workflows, so the digest branch never saw the build or link check.
       # Run them here before the PR exists.
       - name: Build and check links
+        if: steps.generate.outputs.exists != 'true'
         run: pnpm build:fast && pnpm check-links
         env:
           NODE_OPTIONS: --max-old-space-size=8192
 
       - name: Get current week and year
+        if: steps.generate.outputs.exists != 'true'
         id: week
         run: |
           WEEK=$(date +%V)
@@ -57,6 +61,7 @@ jobs:
           echo "year=$YEAR" >> $GITHUB_OUTPUT
 
       - name: Create Pull Request
+        if: steps.generate.outputs.exists != 'true'
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
