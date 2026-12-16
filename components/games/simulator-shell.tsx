@@ -6,6 +6,7 @@ import { BreadcrumbSchema, FAQSchema, SoftwareApplicationSchema } from '@/compon
 import { GameActions } from '@/components/games/game-actions';
 import { GameSponsors } from '@/components/games/game-sponsors';
 import { GameSeoContent } from '@/components/games/game-seo-content';
+import { RealLabCard } from '@/components/games/real-lab-card';
 import { SimulatorExplainer } from '@/components/games/simulator-explainer';
 import { getSimulatorExplainer } from '@/lib/games-seo-content';
 import { CarbonAds } from '@/components/carbon-ads';
@@ -152,7 +153,7 @@ export async function SimulatorShell({
           >
             {/* On phones Start comes right after the description, above the fold. */}
             <div className="flex min-w-0 flex-col">
-              <p className="text-xs font-mono text-muted-foreground mb-1">// simulator</p>
+              <p className="text-xs font-mono text-muted-foreground mb-1">{'// simulator'}</p>
               <h1 id="sim-title" className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
                 {title}
               </h1>
@@ -229,6 +230,8 @@ export async function SimulatorShell({
           </SimPlayArea>
 
           <div data-sim-chrome="" className="contents">
+            <RealLabCard />
+
             {/* Educational content */}
             {educational && (
               <section className="w-full my-10 rounded-md border bg-muted/20 p-6">
@@ -286,7 +289,7 @@ export async function SimulatorShell({
                   <span className="text-green-500/80">$</span> cd {hub.href}
                 </Link>
                 <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                  <span className="font-mono text-xs">// share</span>
+                  <span className="font-mono text-xs">{'// share'}</span>
                   <a
                     href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(defaultShareText)}&url=${encodeURIComponent(shareUrl)}`}
                     target="_blank"
