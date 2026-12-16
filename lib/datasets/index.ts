@@ -1,3 +1,4 @@
+import { memcgTcpThrottle } from './memcg-tcp-throttle';
 import { oneServerDoneRight } from './one-server-done-right';
 import { readDatasetSnapshot } from './snapshot';
 import type { Dataset, DatasetCell, DatasetDefinition, DatasetTable } from './types';
@@ -13,7 +14,7 @@ const ORGANIZATION = {
 };
 
 // Newest first. Add a dataset here only when its post is public.
-const DEFINITIONS: DatasetDefinition[] = [oneServerDoneRight];
+const DEFINITIONS: DatasetDefinition[] = [memcgTcpThrottle, oneServerDoneRight];
 
 function load(definition: DatasetDefinition): Dataset {
   const snapshot = readDatasetSnapshot(definition.slug);
