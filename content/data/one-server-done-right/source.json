@@ -1,0 +1,10 @@
+{
+  "repo": "The-DevOps-Daily/one-server-done-right",
+  "commit": "8aba9b970f74bf9a73372279157344b1f30a4726",
+  "commitDate": "2026-12-02T10:15:19.000Z",
+  "files": {
+    "LICENSE": "ecb60ba2230a2823f2f9b5cf7a0140970b6decaae239667ea2dc7d4af311759d",
+    "results/seed-onebox-1gb.txt": "873668638efdd70b65117a975181bde04d0fe7525c8521ac0d5a3554d6215be8",
+    "results/summary.json": "a0d8409c8e346c875bcb3b6820454dabb4ab5e79fa96f6fc388a8c04a9fc9211"
+  }
+}
