@@ -232,7 +232,17 @@ function LineChart({ spec }: { spec: ChartSpec }) {
             stroke={ref.color ?? '#f59e0b'} strokeDasharray={ref.dash ?? '4 5'} strokeWidth={1.5}
           />
           {ref.label && (
-            <text x={width - padR} y={y(ref.value) - 6} fontSize={11} textAnchor="end" fill={ref.color ?? '#f59e0b'}>
+            <text
+              x={width - padR}
+              y={y(ref.value) - 6 < padT + 11 ? y(ref.value) + 15 : y(ref.value) - 6}
+              fontSize={11}
+              textAnchor="end"
+              fill={ref.color ?? '#f59e0b'}
+              className="stroke-background"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+            >
               {ref.label}
             </text>
           )}
