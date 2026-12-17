@@ -21,6 +21,7 @@ interface TurnstileApi {
   reset: (widgetId: string) => void;
   remove: (widgetId: string) => void;
   getResponse: (widgetId: string) => string | undefined;
+  execute: (widgetId: string) => void;
 }
 
 declare global {
@@ -52,6 +53,9 @@ function loadTurnstile(): Promise<TurnstileApi> {
 
 const CONTAINER_ATTR = 'data-newsletter-turnstile';
 const WIDGET_ATTR = 'data-turnstile-widget-id';
+// The check runs on submit, for the form the visitor last used.
+let activeWidget: string | undefined;
+let interactive = false;
 
 export function TurnstileWidget({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -63,6 +67,10 @@ export function TurnstileWidget({ className }: { className?: string }) {
     let cancelled = false;
     let started = false;
     const form = el.closest('form');
+    const markActive = () => {
+      const id = ref.current?.getAttribute(WIDGET_ATTR);
+      if (id) activeWidget = id;
+    };
     // The challenge script is heavy on a phone's main thread, so it loads only
     // when the form comes near the screen or gets focus.
     const start = () => {
@@ -81,11 +89,15 @@ export function TurnstileWidget({ className }: { className?: string }) {
             // smtpfast accepts a form token only for this action (and the page's hostname).
             action: 'smtpfast-form',
             appearance: 'interaction-only',
+            execution: 'execute',
+            'before-interactive-callback': () => (interactive = true),
+            'after-interactive-callback': () => (interactive = false),
             theme: 'auto',
             size: width > 0 && width < 300 ? 'compact' : 'flexible',
             'refresh-expired': 'auto',
           });
           if (widgetId) ref.current.setAttribute(WIDGET_ATTR, widgetId);
+          if (form?.contains(document.activeElement)) markActive();
         })
         .catch(() => {
           // Without the widget the submit carries no token. smtpfast then says
@@ -104,10 +116,13 @@ export function TurnstileWidget({ className }: { className?: string }) {
     if (observer) observer.observe(el);
     else start();
     form?.addEventListener('focusin', start);
+    form?.addEventListener('focusin', markActive);
     return () => {
       cancelled = true;
       observer?.disconnect();
       form?.removeEventListener('focusin', start);
+      form?.removeEventListener('focusin', markActive);
+      if (widgetId === activeWidget) activeWidget = undefined;
       if (widgetId) window.turnstile?.remove(widgetId);
     };
   }, []);
@@ -122,12 +137,21 @@ function widgetIds(): string[] {
 }
 
 /**
- * A token for a submit whose own widget had not finished yet. Waits briefly
- * for any newsletter widget on the page to produce one.
+ * Runs the check for the form being submitted and waits briefly for a token.
+ * Cloudflare shows the widget only if it wants an interaction.
  */
 export async function waitForTurnstileToken(timeoutMs: number): Promise<string | null> {
+  const ids = widgetIds();
+  const target = activeWidget && ids.includes(activeWidget) ? activeWidget : ids[0];
+  try {
+    if (target && !window.turnstile?.getResponse(target)) window.turnstile?.execute(target);
+  } catch {
+    // Already removed with its form.
+  }
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  // While Cloudflare shows an interactive check, give the visitor up to a minute.
+  const interactiveDeadline = Date.now() + 60_000;
+  while (Date.now() < deadline || (interactive && Date.now() < interactiveDeadline)) {
     for (const id of widgetIds()) {
       const token = window.turnstile?.getResponse(id);
       if (token) return token;

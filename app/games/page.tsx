@@ -9,6 +9,7 @@ import { PageHero } from '@/components/page-hero';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { CarbonAds } from '@/components/carbon-ads';
 import { GameCard, toCardGame } from '@/components/game-card';
+import { RealLabCard } from '@/components/games/real-lab-card';
 import { getActiveByType, getGameGroup } from '@/lib/game-hubs';
 
 const title = 'DevOps Games: Opsville, Arcade and Party Games';
@@ -166,6 +167,10 @@ export default async function GamesPage() {
           </div>
         </section>
       ))}
+
+      <div className="container mx-auto px-4">
+        <RealLabCard />
+      </div>
 
       {/* Inline ad at the natural break between the game grid and labs. */}
       <div className="max-w-2xl mx-auto mt-12 px-4">

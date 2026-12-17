@@ -7,6 +7,7 @@ import { HeroArt } from '@/components/hero-art';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { CarbonAds } from '@/components/carbon-ads';
 import { GameCard, toCardGame } from '@/components/game-card';
+import { RealLabCard } from '@/components/games/real-lab-card';
 import { SimulatorsHub, type HubGroup } from '@/components/simulators-hub';
 import { getActiveByType, getComingSoonSimulators, groupSimulatorsByTopic } from '@/lib/game-hubs';
 import { toJsonLd } from '@/lib/json-ld';
@@ -97,6 +98,7 @@ export default async function SimulatorsPage() {
 
       <section className="container mx-auto px-4 py-8">
         <SimulatorsHub groups={groups} />
+        <RealLabCard />
       </section>
 
       {/* Inline ad at the natural break before upcoming simulators. */}

@@ -201,6 +201,17 @@ function LineChart({ spec }: { spec: ChartSpec }) {
   const labels = (spec.x ?? [...Array(points).keys()].map((i) => i + 1)).slice(0, points);
   const labelStep = Math.ceil(labels.length / 8);
 
+  // Above the line unless that is outside the plot or on top of the data at the right edge.
+  const refLabelY = (value: number) => {
+    const above = y(value) - 6;
+    const below = y(value) + 15;
+    const tail = Math.max(1, Math.round(points * 0.15));
+    const hitsData = series.some((s) =>
+      s.data.slice(-tail).some((v) => Math.abs(y(v) - (above - 4)) < 10),
+    );
+    return (above < padT + 11 || hitsData) && below < height - padB ? below : above;
+  };
+
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={spec.title ?? 'Line chart'}>
       {yTicks.map((v, i) => (
@@ -232,7 +243,17 @@ function LineChart({ spec }: { spec: ChartSpec }) {
             stroke={ref.color ?? '#f59e0b'} strokeDasharray={ref.dash ?? '4 5'} strokeWidth={1.5}
           />
           {ref.label && (
-            <text x={width - padR} y={y(ref.value) - 6} fontSize={11} textAnchor="end" fill={ref.color ?? '#f59e0b'}>
+            <text
+              x={width - padR}
+              y={refLabelY(ref.value)}
+              fontSize={11}
+              textAnchor="end"
+              fill={ref.color ?? '#f59e0b'}
+              className="stroke-background"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+            >
               {ref.label}
             </text>
           )}
