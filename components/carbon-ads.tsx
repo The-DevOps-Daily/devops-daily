@@ -50,7 +50,7 @@ export function CarbonAds({ className }: CarbonAdsProps) {
       {/* Background decoration */}
       <div className="absolute inset-0 bg-linear-to-r from-blue-500/5 to-transparent rounded-xl blur-xl" />
 
-      <div className="relative rounded-xl border border-border/50 overflow-hidden backdrop-blur-sm bg-card/50">
+      <div className="relative rounded-xl border border-border/50 overflow-hidden bg-card">
         {/* Header with gradient */}
         <div className="relative bg-linear-to-r from-blue-500/10 to-blue-500/5 px-4 py-3">
           <div className="flex items-center justify-between">

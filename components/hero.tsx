@@ -48,10 +48,10 @@ export async function Hero() {
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.1]">
             Learn DevOps by{' '}
-            <span className="text-primary relative inline-block">
+            <span className="relative inline-block">
               doing
               <svg
-                className="absolute -bottom-2 left-0 w-full h-3 text-primary/40"
+                className="absolute -bottom-2 left-0 w-full h-3 opacity-40"
                 viewBox="0 0 120 12"
                 preserveAspectRatio="none"
               >

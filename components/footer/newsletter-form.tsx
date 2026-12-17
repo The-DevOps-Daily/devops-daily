@@ -62,7 +62,7 @@ export function NewsletterForm({ bare, headline, description, source }: Props = 
             name="email"
             required
             placeholder="your@email.com"
-            className="w-full px-4 py-3 border border-border/50 bg-background/50 backdrop-blur-sm rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
+            className="w-full px-4 py-3 border border-border/50 bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-colors"
           />
 
           {/* Honeypot field — bots fill it, smtpfast rejects the submission. */}

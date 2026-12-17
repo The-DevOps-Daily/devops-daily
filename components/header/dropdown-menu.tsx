@@ -64,7 +64,7 @@ export function DropdownMenu({ sections, isOpen, onClose }: DropdownMenuProps) {
           {/* Menu Content */}
           <div
             className={cn(
-              'bg-background/95 backdrop-blur-xl border border-border/80 rounded-xl shadow-2xl shadow-black/20 dark:shadow-black/50 ring-1 ring-white/10',
+              'bg-background border border-border/80 rounded-xl shadow-2xl shadow-black/20 dark:shadow-black/50 ring-1 ring-white/10',
               sections.length > 1 ? 'w-[680px] max-w-[90vw]' : 'w-[340px] max-w-[90vw]'
             )}
           >

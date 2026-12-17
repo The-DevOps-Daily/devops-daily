@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
 import { Clock, Calendar, Info, User } from 'lucide-react';
 
 interface PostHeaderProps {
@@ -23,9 +22,12 @@ export function PostHeader({ post, hasAffiliateLinks = false }: PostHeaderProps)
   return (
     <div className="mb-8">
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Badge variant="secondary">
-          <Link href={`/categories/${post.category.slug}`}>{post.category.name}</Link>
-        </Badge>
+        <Link
+          href={`/categories/${post.category.slug}`}
+          className="text-sm text-muted-foreground! hover:text-foreground!"
+        >
+          {post.category.name}
+        </Link>
         <div className="flex items-center text-sm text-muted-foreground">
           <Calendar className="mr-1 h-4 w-4" />
           <time dateTime={post.date}>{post.date}</time>

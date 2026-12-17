@@ -35,7 +35,7 @@ export function SponsorSidebar({
         {/* Background decoration */}
         <div className="absolute inset-0 bg-linear-to-r from-primary/5 to-transparent rounded-xl blur-xl" />
 
-        <div className="relative rounded-xl border border-border/50 overflow-hidden backdrop-blur-sm bg-card/50">
+        <div className="relative rounded-xl border border-border/50 overflow-hidden bg-card">
           {/* Header with gradient */}
           <div className="relative bg-linear-to-r from-primary/10 to-primary/5 px-4 py-2.5">
             <div className="flex items-center gap-2">

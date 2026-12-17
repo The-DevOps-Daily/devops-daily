@@ -116,7 +116,7 @@ export function Header() {
       ref={headerRef}
       data-site-header=""
       className={cn(
-        'bg-background/95 print:hidden',
+        'bg-background print:hidden',
         onSimulator ? 'relative' : 'sticky top-0',
         hidden && '-translate-y-full',
         // The open mobile menu lives in the header's stacking context, so the
