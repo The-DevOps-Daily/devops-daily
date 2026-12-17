@@ -135,9 +135,7 @@ export default function ProPage() {
   return (
     <div className="min-h-screen">
       <PageHero
-        badge="DevOps Daily Pro"
         title="Get ready for the interview, not just the reading"
-        accentWord="interview"
         description="AI mock interviews that grade your answers, exam paths with timed mock exams, real labs and your progress saved to one account. Start free, no card needed."
         icon={GraduationCap}
         breadcrumbs={[{ label: 'Pro' }]}
