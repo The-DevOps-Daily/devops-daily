@@ -18,6 +18,7 @@ import { getAllHacktoberfestDays } from '@/lib/hacktoberfest';
 import { TOOLS } from '@/lib/tools';
 import { getAllExperts } from '@/lib/experts';
 import { getAllLearningPaths } from '@/lib/learning-paths';
+import { datasetPath, getAllDatasets } from '@/lib/datasets';
 
 export const dynamic = 'force-static';
 
@@ -288,6 +289,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
+  const datasets = getAllDatasets();
+  const datasetRoutes = datasets.map((dataset) => ({
+    url: `${baseUrl}${datasetPath(dataset)}`,
+    ...withLastModified(dataset.dateModified),
+    changeFrequency: 'monthly' as const,
+    priority: 0.6,
+  }));
+
   // Static content pages
   const contentPages = [
     '/about',
@@ -316,14 +325,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/comparisons',
     '/newsletters',
     '/cli',
+    '/data',
   ].map((path) => ({
     url: `${baseUrl}${path}`,
     ...withLastModified(
       path === '/comparisons'
         ? latestComparisonDate
-        : path === '/newsletters'
-          ? latestNewsletterDate
-          : undefined
+        : path === '/data'
+          ? datasets[0]?.dateModified
+          : path === '/newsletters'
+            ? latestNewsletterDate
+            : undefined
     ),
     changeFrequency: 'monthly' as const,
     priority: 0.5,
@@ -358,6 +370,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...checklistRoutes,
     ...challengeRoutes,
     ...learningPathRoutes,
+    ...datasetRoutes,
     ...interviewTopicRoutes,
     ...adventRoutes,
     ...postgresAdventRoutes,
