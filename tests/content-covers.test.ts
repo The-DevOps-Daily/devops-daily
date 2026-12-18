@@ -21,6 +21,7 @@ const COVER_DIRECTORIES: Record<ContentCoverType, string> = {
   tool: 'tools',
   challenge: 'challenges',
   path: 'learning-paths',
+  data: 'data',
 };
 
 // Legacy PNGs that must stay, as 'directory/file.png': 'reason'. Keep this

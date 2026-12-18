@@ -43,8 +43,12 @@ jobs:
         run: pnpm images:all
 
       # A pull request opened with GITHUB_TOKEN does not trigger the PR
-      # workflows, so the digest branch never saw the build or link check.
-      # Run them here before the PR exists.
+      # workflows, so the digest branch never saw the tests, build or link
+      # check. Run them here before the PR exists.
+      - name: Run tests
+        if: steps.generate.outputs.exists != 'true'
+        run: pnpm test
+
       - name: Build and check links
         if: steps.generate.outputs.exists != 'true'
         run: pnpm build:fast && pnpm check-links
