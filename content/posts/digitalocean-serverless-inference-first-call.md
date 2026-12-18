@@ -251,7 +251,7 @@ It is a good habit to adopt the moment you go past experimenting: scope the prod
 You now have a working, OpenAI-compatible LLM call with nothing to operate. From here:
 
 - **Swap the model** to match the task. Use a small open model like `gpt-oss-20b` for cheap, high-volume work and a frontier model for the hard prompts, changing one string.
-- **Add retrieval** with DigitalOcean's Knowledge Bases and managed Weaviate when you need answers grounded in your own data.
+- **Add retrieval** with DigitalOcean's Knowledge Bases and managed Weaviate when you need answers grounded in your own data. Our [runbook Q&A bot on a DigitalOcean knowledge base](/posts/digitalocean-runbook-bot-monthly-cost) measures the accuracy, latency and monthly cost of one.
 - **Reach for dedicated inference** if you need predictable latency for a single model under steady load, rather than the pooled serverless tier.
 - **Build an agent** when a single call is not enough. If you go that route, our take on [what AI SRE agents actually fix and what they break](https://devops-daily.com/posts/ai-sre-agents-what-they-fix-and-break) is worth reading before you give one access to anything that matters.
 

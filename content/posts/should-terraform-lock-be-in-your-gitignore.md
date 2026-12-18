@@ -68,7 +68,7 @@ provider "registry.terraform.io/hashicorp/random" {
 - `zh:` hashes are SHA-256 sums of the release zip files, copied from the registry's signed checksum list, one for each platform.
 - `h1:` hashes are hashes of the unpacked package. `init` records them only for the platform it ran on.
 
-Without the committed lock file, each fresh checkout selects the newest version that matches the constraint on that day. Two runs of the same commit can then use different provider code, and a provider release can change a plan without any change in your repository.
+Without the committed lock file, each fresh checkout selects the newest version that matches the constraint on that day. Two runs of the same commit can then use different provider code, and a provider release can change a plan without any change in your repository. The lock file is also your main defense against a tampered provider release; [checking provider lock files, checksums and signatures](/posts/terraform-supply-chain-security-hashicorp-breach) shows what it catches, what it misses, and how to verify a release by hand.
 
 A good `.gitignore` for a Terraform project:
 

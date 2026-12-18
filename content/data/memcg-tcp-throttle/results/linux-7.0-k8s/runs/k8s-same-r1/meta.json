@@ -1,0 +1,42 @@
+{
+ "run": "k8s-same-r1",
+ "config": "k8s-same",
+ "rep": 1,
+ "spec": {
+  "dir": "recv",
+  "pattern": "fetch",
+  "pod": "same"
+ },
+ "code": "d03a9d6763db1ca9",
+ "kernel": "7.0.0-43-generic",
+ "t0_epoch": 1796201805.858859,
+ "flow_cg": "/sys/fs/cgroup/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podd7872951_f974_4d2d_b279_b571d124ea00.slice/cri-containerd-dbd0754f9eab59ca59c56d80fcd396f0d14ebca209457617a6e8f392696a5503.scope",
+ "churn_cg": "/sys/fs/cgroup/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-podd7872951_f974_4d2d_b279_b571d124ea00.slice/cri-containerd-dbd0754f9eab59ca59c56d80fcd396f0d14ebca209457617a6e8f392696a5503.scope",
+ "kubernetes": "v1.37.2+k3s1",
+ "traced": true,
+ "pod_phase": "Succeeded",
+ "limits": {
+  "flow": {
+   "memory.high": "max",
+   "memory.max": "536870912"
+  },
+  "flow_parent": {
+   "memory.high": "max",
+   "memory.max": "536870912"
+  },
+  "churn": {
+   "memory.high": "max",
+   "memory.max": "536870912"
+  },
+  "churn_parent": {
+   "memory.high": "max",
+   "memory.max": "536870912"
+  }
+ },
+ "exit": {
+  "containers": [
+   0
+  ],
+  "peer": 0
+ }
+}
