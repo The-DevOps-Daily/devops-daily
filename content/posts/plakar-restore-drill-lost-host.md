@@ -112,15 +112,7 @@ If your app deletes or rewrites files in place, this order is not enough. Stop w
 
 A seeded generator filled the app; the repo documents the exact steps. Forgejo's API was slow at creating comments on this droplet, so we stopped at 8,159 instead of the planned 60,000.
 
-| Seeded data                        | Amount                 |
-| ---------------------------------- | ---------------------- |
-| Users                              | 20                     |
-| Repositories with real Git history | 60                     |
-| Issues                             | 2,400                  |
-| Comments                           | 8,159                  |
-| Uploads, 64 KiB to 8 MiB           | 1,800                  |
-| Data directory                     | 17,499 files, 3.71 GiB |
-| Database dump                      | 30 MiB                 |
+The final data set had 20 users, 60 repositories with real Git history, 2,400 issues, 8,159 comments and 1,800 uploads between 64 KiB and 8 MiB. That made a data directory of 17,499 files and 3.71 GiB, plus a 30 MiB database dump.
 
 The repositories were pushed in small batches, so most objects stay loose, like on a busy server. 88% of the files are 64 KiB or smaller. A rerun gives the same shape but not the same bytes, since commit times and IDs differ.
 
@@ -228,14 +220,9 @@ The PostgreSQL integration ran the globals and `pg_restore` straight into the ne
 
 ### The file restore depended on the droplet
 
-The drills restored the files in 109, 200 and 171 seconds. Restoring the benchmark backup later onto idle droplets showed that the machine mattered more than the drill:
+The drills restored the files in 109, 200 and 171 seconds. Restoring the benchmark backup later onto idle droplets showed that the machine mattered more than the drill.
 
-| Host, files over SFTP, Plakar 1.2.0-beta.1   | Restore time  |
-| -------------------------------------------- | ------------- |
-| Original app host (benchmark)                | 89 to 135 s   |
-| Drill 3's replacement host, during its drill | 171 s         |
-| Drill 3's replacement host, later and idle   | 169 and 176 s |
-| A third, just-created droplet                | 80 to 90 s    |
+With 1.2.0-beta.1, files over SFTP took 89 to 135 s on the original app host during the benchmark. Drill 3's replacement host took 171 s during its drill and still 169 and 176 s later, when idle. A third, just-created droplet did it in 80 to 90 s.
 
 Same size, same region, different machines underneath. Drill 2's host had lost 13% of its CPU time to the hypervisor (steal) since boot, a likely cause of its 200 seconds that we did not prove, since we did not measure steal during the restore.
 
@@ -358,22 +345,11 @@ The database backup is one 30 MiB dump file, and `pg_restore` does the work, so 
 
 The files backup went from 156 s on 1.1.8 to 120 s on 1.2.0-beta.1. We ran it once per version, so treat that as a hint.
 
-Peak memory did not grow with the parallel path, as far as we measured it. We read the peak RSS of the restore process with GNU `time` and did not add up the plugin and helper processes.
-
-| Peak RSS of the restore process | Plakar 1.1.8 | Plakar 1.2.0-beta.1 |
-| ------------------------------- | ------------ | ------------------- |
-| Files over SFTP                 | 345 MiB      | 341 MiB             |
-| Files to a local directory      | 423 MiB      | 340 MiB             |
+Peak memory did not grow with the parallel path, as far as we measured it. We read the peak RSS of the restore process with GNU `time` and did not add up the plugin and helper processes. For files over SFTP it was 345 MiB on 1.1.8 and 341 MiB on 1.2.0-beta.1. For files to a local directory it dropped from 423 MiB to 340 MiB.
 
 ### More workers did not help on 4 vCPU
 
-Plakar's default concurrency is the number of CPUs minus one: 3 on these droplets. So 1.2.0-beta.1 used at most 3 parallel streams for files over 64 KiB. We tried more afterwards, on a fresh droplet of the same size:
-
-| Fresh droplet, files over SFTP    | Restore time                             |
-| --------------------------------- | ---------------------------------------- |
-| 1.2.0-beta.1, default concurrency | 80.5 to 90.5 s                           |
-| 1.2.0-beta.1, `-concurrency 12`   | median 84.6 s over 4 runs (67.3 to 89.2) |
-| 1.1.8                             | median 234.1 s (216.1 to 260.7)          |
+Plakar's default concurrency is the number of CPUs minus one: 3 on these droplets. So 1.2.0-beta.1 used at most 3 parallel streams for files over 64 KiB. We tried more afterwards, on a fresh droplet of the same size. Files over SFTP took 80.5 to 90.5 s with the default concurrency. With `-concurrency 12` the median was 84.6 s over 4 runs (67.3 to 89.2 s). For reference, 1.1.8 had a median of 234.1 s (216.1 to 260.7 s) on the same droplet.
 
 This small comparison ran after the benchmark and was not interleaved with the default. It showed no repeatable gain from more workers on 4 vCPU.
 
@@ -387,11 +363,7 @@ Codex's review of our scripts found that a missing manifest could have counted a
 
 All 12 restores passed. The SFTP and database restores went to drill 3's replacement host, which was slower than the original app host for SFTP in both versions, and the local ones ran on the backup host.
 
-| Recheck, 2 rounds          | Plakar 1.1.8  | Plakar 1.2.0-beta.1 |
-| -------------------------- | ------------- | ------------------- |
-| Files over SFTP            | 354 and 387 s | 169 and 176 s       |
-| Files to a local directory | 56 and 58 s   | 34 s                |
-| Database                   | 8 to 11 s     | 8 to 11 s           |
+Files over SFTP took 354 and 387 s on 1.1.8 against 169 and 176 s on 1.2.0-beta.1. Files to a local directory took 56 and 58 s against 34 s. The database restored in 8 to 11 s on both versions.
 
 ## Known issues in the tested versions
 
