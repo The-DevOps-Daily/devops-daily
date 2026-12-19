@@ -172,12 +172,9 @@ Loki stored the 12.25 GB of logs in 2.00 GB, and even Elasticsearch needed only 
 }
 ```
 
-|                                                 | Elasticsearch          | Loki                                                        | OpenObserve                                                  |
-| ----------------------------------------------- | ---------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
-| Final disk, allocated                           | 4.74 GB                | 2.00 GB                                                     | 2.64 GB                                                      |
-| Raw size / disk                                 | 2.6x                   | 6.1x                                                        | 4.6x                                                         |
-| What is in it                                   | one index, 39 segments | gzip chunks, about 120 KB of TSDB index and its cached copy | 1.43 GB Parquet, 1.14 GB Tantivy index, 59 MB GeoIP database |
-| Disk when the settle loop ended (apparent size) | 4.74 GB                | 2.00 GB                                                     | 4.62 GB                                                      |
+Against the raw logs, that is 2.6 times smaller for Elasticsearch, 6.1 times for Loki and 4.6 times for OpenObserve. Elasticsearch held one index in 39 segments. Loki held gzip chunks plus about 120 KB of TSDB index and its cached copy. OpenObserve held 1.43 GB of Parquet, a 1.14 GB Tantivy index and a 59 MB GeoIP database.
+
+When the settle loop ended, the apparent size was the same as the final size for Elasticsearch and Loki, but 4.62 GB for OpenObserve.
 
 ### Loki is small because it indexes almost nothing
 
@@ -321,10 +318,7 @@ The first runs are in the repo as `oo-warm-early` and `oo-cold-early`. They were
 
 Running the same query 30 times lets Elasticsearch's filter cache keep the result of a filter. So we also looked up 30 `request_id` values that had never been queried, using curl instead of the Go client.
 
-| Q7 median, ms     | Elasticsearch | Loki   | OpenObserve |
-| ----------------- | ------------- | ------ | ----------- |
-| Same ID, 30 times | 11.6          | 18,822 | 65.5        |
-| 30 new IDs        | 30.1          | 19,770 | 63.1        |
+With new IDs, the Q7 median went from 11.6 to 30.1 ms on Elasticsearch, from 18,822 to 19,770 ms on Loki, and from 65.5 to 63.1 ms on OpenObserve.
 
 For the "find this request" case, Elasticsearch's lead over OpenObserve shrinks from 5.6 times to about 2 times when every lookup is new, which is how people use that query.
 
