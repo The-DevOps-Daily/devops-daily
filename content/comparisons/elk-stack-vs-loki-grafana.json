@@ -322,6 +322,10 @@
       "href": "/guides/introduction-to-kubernetes/09-monitoring-and-logging-in-kubernetes"
     },
     {
+      "label": "OpenObserve vs Loki vs Elasticsearch: 30M Logs, Measured",
+      "href": "/posts/openobserve-vs-loki-vs-elasticsearch"
+    },
+    {
       "label": "Your Logs Cost More Than the Service That Emits Them",
       "href": "/posts/your-logs-cost-more-than-the-service"
     },
