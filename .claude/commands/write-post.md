@@ -57,14 +57,14 @@ tags:
 
 ### Structure Pattern
 
-Posts follow this general structure:
+Fit the structure to the topic. A typical post has:
 
-1. **Opening paragraph** — problem framing, why it matters
-2. **TLDR section** (optional but common, `## TLDR` or `## TL;DR`) — quick summary for scanners
-3. **Prerequisites section** (`## Prerequisites`) — bulleted list of what the reader needs
-4. **Core content sections** — 3-6 major sections with `##` headers
-5. **Practical examples** — real-world code snippets, commands, and config files
-6. **Summary or best practices** — wrap-up section with key takeaways
+1. **Opening** (2-3 short paragraphs): what we did or what changed, the main result, and our opinion.
+2. **Key numbers** (measured and comparison posts): a small table right after the opening with the 4-6 numbers a reader came for. News and tutorials can use 3-4 plain sentences instead.
+3. **Prerequisites** only for tutorials the reader will follow step by step.
+4. **Core sections**: `##` sections with `###` subheadings so the post can be skimmed. Start each `##` section with a sentence that answers its question directly.
+5. **What we would do**: our recommendation, in prose.
+6. **What we did not check** (measured posts): one short list, once.
 
 ### Technical Content Rules
 
@@ -84,13 +84,29 @@ Posts follow this general structure:
 - Present tense: "Docker uses namespaces" not "Docker will use namespaces"
 - Confident but not dogmatic — acknowledge tradeoffs
 
+### Voice
+
+Check every draft against these rules before the PR.
+
+- **Short paragraphs.** 2-3 sentences, about 50 words at most. One idea per paragraph.
+- **A visual every 300-400 words.** A diagram, chart, table or terminal block. Use a `flow` diagram to explain a mechanism, a table for any comparison of 3 or more numbers.
+- **Length.** 1,800-3,000 words of prose for most posts. Put the full method, confidence intervals and run-by-run detail in the companion repo (README, `results/summary.md`) and link to it.
+- **Have an opinion.** Say what we would pick or do, and why, in the opening and again in "What we would do".
+- **Bullets.** A few are fine for real lists (how we measured, what we did not check, memory and network notes). Do not turn results or reasoning into bullet lists. No bold-led bullets (`- **Claim.** detail`), and no paragraphs that open with a bold sentence.
+- **Bold.** At most about 5 bold phrases in the whole post, for terms on first use.
+- **Numbers.** One or two numbers per sentence, with units. Ranges, intervals and per-run figures go in a table or the repo. Round where precision adds nothing.
+- **Caveats once.** Each limitation appears once, in "What we did not check" or next to the number it affects.
+- **Cadence to avoid.** Triplets like "X tells you A. Y tells you B. Neither tells you C."; one-line drama ("The bug is a classic."); "That is X, or Y%" restatements; "Here's the thing"; "not X, but Y" framing; closing summaries that repeat the post as bullets.
+- **Plain voice.** Write the way a colleague explains a result over chat: plain words, first person plural ("we measured", "we would"), varied sentence length.
+- **Headings** say what the section finds or does ("Why Beyla costs so much more"), not generic labels ("Analysis", "Results").
+
 ### Formatting Rules
 
 - ATX-style headers only (`#`, `##`, `###`)
 - One blank line between sections
 - Use bullet lists for prerequisites, requirements, and quick tips
 - Use numbered lists for sequential steps
-- Bold key terms on first use
+- Bold key terms on first use, sparingly (see Voice)
 - No emojis in post content
 
 ## Charts
