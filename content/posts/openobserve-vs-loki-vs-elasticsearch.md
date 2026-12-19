@@ -185,7 +185,7 @@ Loki stores compressed log lines and an index of 48 streams, about 120 KB. That 
 
 ### Elasticsearch beat the old rule of thumb
 
-Our own [ELK stack vs Loki comparison](/comparisons/elk-stack-vs-loki-grafana) repeats the common rule that Elasticsearch needs 1.5 to 3 times the raw log size. Here it needed 0.39 times, with stored `_source` on the free license.
+A common rule of thumb says Elasticsearch needs 1.5 to 3 times the raw log size, and our own [ELK stack vs Loki comparison](/comparisons/elk-stack-vs-loki-grafana) repeated it until this test. Here it needed 0.39 times, with stored `_source` on the free license.
 
 That rule fits older defaults, where dynamic mapping indexed every string twice, and clusters with a replica. The `logsdb` mode, `best_compression` and our explicit mappings made the difference. A replica would still double the number.
 
