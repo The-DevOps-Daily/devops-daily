@@ -90,6 +90,7 @@ Check every draft against these rules before the PR.
 
 - **Short paragraphs.** 2-3 sentences, about 50 words at most. One idea per paragraph.
 - **A visual every 300-400 words.** A diagram, chart, table or terminal block. Use a `flow` diagram to explain a mechanism, a table for any comparison of 3 or more numbers.
+- **At most 4-5 tables per post**, counting Key numbers. Keep tables for the main results. A table with 2-3 rows usually reads better as one or two sentences; a setup or object count reads better as prose. Do not let a post turn into a spreadsheet.
 - **Length.** 1,800-3,000 words of prose for most posts. Put the full method, confidence intervals and run-by-run detail in the companion repo (README, `results/summary.md`) and link to it.
 - **Have an opinion.** Say what we would pick or do, and why, in the opening and again in "What we would do".
 - **Bullets.** A few are fine for real lists (how we measured, what we did not check, memory and network notes). Do not turn results or reasoning into bullet lists. No bold-led bullets (`- **Claim.** detail`), and no paragraphs that open with a bold sentence.
