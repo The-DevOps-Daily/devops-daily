@@ -59,12 +59,12 @@ tags:
 
 Fit the structure to the topic. A typical post has:
 
-1. **Opening** (2 short paragraphs): what we did or what changed, the main result, and our opinion.
-2. **The short version** (optional): 3-4 plain sentences. Not a list of bold-led bullets.
-3. **Prerequisites** only for tutorials the reader will follow step by step. Measured posts and news posts usually do not need one.
-4. **Core sections**: 5-9 `##` sections in total for a long post, fewer for a short one.
+1. **Opening** (2-3 short paragraphs): what we did or what changed, the main result, and our opinion.
+2. **Key numbers** (measured and comparison posts): a small table right after the opening with the 4-6 numbers a reader came for. News and tutorials can use 3-4 plain sentences instead.
+3. **Prerequisites** only for tutorials the reader will follow step by step.
+4. **Core sections**: `##` sections with `###` subheadings so the post can be skimmed. Start each `##` section with a sentence that answers its question directly.
 5. **What we would do**: our recommendation, in prose.
-6. **What we did not check** (measured posts): one short list, once. Do not repeat caveats across the post.
+6. **What we did not check** (measured posts): one short list, once.
 
 ### Technical Content Rules
 
@@ -88,15 +88,17 @@ Fit the structure to the topic. A typical post has:
 
 Check every draft against these rules before the PR.
 
-- **Length.** 1,800-3,000 words of prose for most posts. Measured posts can go a bit longer only if every section earns its place. Put the full method, confidence intervals and run-by-run detail in the companion repo (README, `results/summary.md`) and link to it.
-- **Have an opinion.** Say what we would pick or do, and why, near the top and again in "What we would do". A post that only lists numbers reads like a lab report.
-- **Bold.** At most about 5 bold phrases in the whole post, for terms on first use. No `- **Claim.** detail` bullets and no paragraphs that open with a bold sentence.
-- **Numbers.** One or two numbers per sentence. Ranges, intervals and per-run figures go in a table or the repo, not in prose. Round where precision adds nothing (2.27 cores is fine; "-0.002 cores on average (-0.068 to +0.041)" is not).
-- **Lists.** Use lists for real lists (prerequisites, steps, the "did not check" items). Explain results and reasoning in paragraphs.
-- **Caveats once.** Each limitation appears once, in "What we did not check" or next to the number it affects. Do not hedge the same point in three places.
-- **Cadence to avoid.** Triplets like "X tells you A. Y tells you B. Neither tells you C."; one-line drama ("The bug is a classic.", "Then the numbers came back."); "That is X, or Y%" restatements; "Here's the thing"; "not X, but Y" framing; closing summaries that repeat the post as bold bullets.
-- **Vary the rhythm.** Mix sentence lengths. Write the way a colleague explains a result over chat: plain words, first person plural ("we measured", "we would"), direct.
-- **Headings** say what the section finds or does ("Why Beyla costs so much more"), not generic labels ("Analysis", "Results overview").
+- **Short paragraphs.** 2-3 sentences, about 50 words at most. One idea per paragraph.
+- **A visual every 300-400 words.** A diagram, chart, table or terminal block. Use a `flow` diagram to explain a mechanism, a table for any comparison of 3 or more numbers.
+- **Length.** 1,800-3,000 words of prose for most posts. Put the full method, confidence intervals and run-by-run detail in the companion repo (README, `results/summary.md`) and link to it.
+- **Have an opinion.** Say what we would pick or do, and why, in the opening and again in "What we would do".
+- **Bullets.** A few are fine for real lists (how we measured, what we did not check, memory and network notes). Do not turn results or reasoning into bullet lists. No bold-led bullets (`- **Claim.** detail`), and no paragraphs that open with a bold sentence.
+- **Bold.** At most about 5 bold phrases in the whole post, for terms on first use.
+- **Numbers.** One or two numbers per sentence, with units. Ranges, intervals and per-run figures go in a table or the repo. Round where precision adds nothing.
+- **Caveats once.** Each limitation appears once, in "What we did not check" or next to the number it affects.
+- **Cadence to avoid.** Triplets like "X tells you A. Y tells you B. Neither tells you C."; one-line drama ("The bug is a classic."); "That is X, or Y%" restatements; "Here's the thing"; "not X, but Y" framing; closing summaries that repeat the post as bullets.
+- **Plain voice.** Write the way a colleague explains a result over chat: plain words, first person plural ("we measured", "we would"), varied sentence length.
+- **Headings** say what the section finds or does ("Why Beyla costs so much more"), not generic labels ("Analysis", "Results").
 
 ### Formatting Rules
 
