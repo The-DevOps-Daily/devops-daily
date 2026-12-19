@@ -7,7 +7,7 @@ category:
 date: '2026-12-21'
 publishedAt: '2026-12-21T15:00:00Z'
 updatedAt: '2026-12-21T15:00:00Z'
-readingTime: '12 min read'
+readingTime: '13 min read'
 author:
   name: 'DevOps Daily Team'
   slug: 'devops-daily-team'
@@ -24,25 +24,73 @@ tags:
   - Go
 ---
 
-Every eBPF observability agent says it has low overhead. We wanted a number we could plan capacity with, so we put two popular open-source agents, Grafana Beyla and the Coroot node agent, on the same 4-vCPU node serving a Go API with Redis, and compared each one against the same node with no agent.
+Every eBPF observability agent says it has low overhead. We wanted a number we could plan capacity with.
 
-The gap was bigger than we expected. With its defaults, Beyla added 2.27 cores at 8,000 requests per second, on a node that needed 1.21 cores for the work itself, and the node could no longer reach 16,000. Coroot added 0.30 cores at the same rate. Our take: on a busy Go service, Beyla's default setup is too expensive to leave on everywhere, and Coroot is cheap enough as long as the node has room for it. On a newer kernel we also found a problem that has nothing to do with cost: Coroot reported only a quarter of the requests.
+So we put two popular open-source agents, Grafana Beyla and the Coroot node agent, on the same 4-vCPU node serving a Go API with Redis. Then we compared each one against the same node with no agent.
+
+The gap was bigger than we expected. Our take: on a busy Go service, Beyla's default setup is too expensive to leave on everywhere. Coroot is cheap enough, as long as the node has room for it, and on kernel 7.0 you should check that it still sees your traffic.
 
 ```github
 https://github.com/The-DevOps-Daily/ebpf-agent-cost
 ```
 
-## The short version
+## Key numbers
 
-Beyla cost about 0.3 cores for every 1,000 requests per second on this service, and Coroot about 0.035. Most of Beyla's cost lands inside your service, because its Go probes trap into the kernel on every request, so turning traces off saves less than you would hope. Coroot's cost is its request-level (L7) tracing: switch that off and the cost goes away, along with the per-request metrics. On kernel 7.0, check that Coroot still sees your traffic before you trust its numbers.
+|                                       | Grafana Beyla       | Coroot node agent         |
+| ------------------------------------- | ------------------- | ------------------------- |
+| Extra CPU at 8,000 req/s              | +2.27 cores         | +0.30 cores               |
+| Cost per 1,000 req/s                  | about 0.3 cores     | about 0.035 cores         |
+| p99 at 8,000 req/s (no agent: 3.2 ms) | 22 ms               | within noise              |
+| Rates the node still kept up with     | 8,000 only          | 8,000 and 16,000          |
+| Peak memory (cgroup)                  | 400 MiB             | 344 MiB                   |
+| Where most of the cost lands          | inside your service | spread over every process |
+
+Kernel 6.8, five paired runs per number. Without an agent, the node needed 1.21 cores at 8,000 requests per second.
 
 ## How each agent sees your requests
 
 Both agents watch services from the kernel, with no code change and no restart. Where they hook in decides who pays. If eBPF is new to you, our [eBPF flashcards](/flashcards/ebpf-network-observability) cover the basics.
 
-[Grafana Beyla](https://github.com/grafana/beyla) (Apache 2.0) attaches uprobes to functions inside a Go process: the HTTP server, the Redis client, and runtime functions for goroutines and channels, so it can follow one request across goroutines. Each probe runs a small eBPF program on your service's CPU time. For most other languages it uses a generic tracer built on kernel probes instead. Beyla is Grafana's build of [OpenTelemetry eBPF Instrumentation](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation) (OBI) and exports OTLP.
+### Beyla: probes inside your process
 
-The [Coroot node agent](https://github.com/coroot/coroot-node-agent) (Apache 2.0, with its eBPF code under GPL 2.0) watches the whole node through the kernel's syscall tracepoints for `read`, `write`, send and receive, and parses the bytes to recognise HTTP, Redis, Postgres and other protocols. Every process that makes those syscalls pays a little, Redis included. With a Coroot server behind it, it also profiles the CPU, collects logs, and sends metrics and a span for every outbound call.
+[Grafana Beyla](https://github.com/grafana/beyla) (Apache 2.0) attaches uprobes to functions inside a Go process. It hooks the HTTP server, the Redis client, and runtime functions for goroutines and channels, so it can follow one request across goroutines.
+
+Each probe runs a small eBPF program on your service's CPU time. For most other languages Beyla uses a generic tracer built on kernel probes instead. It is Grafana's build of [OpenTelemetry eBPF Instrumentation](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation) (OBI) and exports OTLP.
+
+### Coroot: hooks in the kernel
+
+The [Coroot node agent](https://github.com/coroot/coroot-node-agent) (Apache 2.0, eBPF code under GPL 2.0) watches the whole node through the kernel's syscall tracepoints for `read`, `write`, send and receive. It parses the bytes to recognise HTTP, Redis, Postgres and other protocols.
+
+Every process that makes those syscalls pays a little, Redis included. With a Coroot server behind it, the agent also profiles the CPU, collects logs, and sends metrics and a span for every outbound call.
+
+The difference in one picture:
+
+```diagram
+{
+  "type": "flow",
+  "title": "Beyla: a uprobe fires inside the Go process",
+  "nodes": [
+    { "label": "shop calls ServeHTTP", "icon": "box", "tone": "blue" },
+    { "label": "breakpoint trap into the kernel", "icon": "cpu", "tone": "red" },
+    { "label": "kernel finds the probe, runs the eBPF program", "icon": "gear", "tone": "amber" },
+    { "label": "single-step trap for the replaced instruction", "icon": "cpu", "tone": "red" },
+    { "label": "back in the shop", "icon": "box", "tone": "blue" }
+  ]
+}
+```
+
+```diagram
+{
+  "type": "flow",
+  "title": "Coroot: a tracepoint fires inside a syscall",
+  "nodes": [
+    { "label": "shop or Redis calls write()", "icon": "box", "tone": "blue" },
+    { "label": "syscall tracepoint in the kernel", "icon": "gear", "tone": "green" },
+    { "label": "eBPF program parses the bytes", "icon": "activity", "tone": "amber" },
+    { "label": "syscall continues", "icon": "box", "tone": "blue" }
+  ]
+}
+```
 
 We left out Parca Agent. It is a profiler, and we measured it on its own in our [continuous profiling post](/posts/continuous-profiling-parca-measured).
 
@@ -89,11 +137,19 @@ We left out Parca Agent. It is a profiler, and we measured it on its own in our 
 }
 ```
 
-The service is a small product API in Go 1.27. 80% of requests read a product from Redis and 20% update a cart. The backends sit on their own droplet, so storing and querying the data never touches the node we measure. Beyla v3.46.0 and Coroot node agent v1.38.4 ran as systemd services on Ubuntu 24.04 with its default kernel, 6.8.
+The service is a small product API in Go 1.27. 80% of requests read a product from Redis and 20% update a cart.
 
-wrk2 sent a fixed 8,000, 16,000 or 24,000 requests per second. With no agent, those rates kept the node 30%, 52% and 71% busy. Each repetition ran every configuration once in a random order, and we compared each agent run with the no-agent run of the same repetition, five repetitions in all. CPU comes from the kernel's cgroup counters.
+The backends sit on their own droplet, so storing and querying the data never touches the node we measure. Beyla v3.46.0 and Coroot node agent v1.38.4 ran as systemd services on Ubuntu 24.04 with its default kernel, 6.8.
 
-Two checks guarded against fooling ourselves. An agent that silently stopped working would look free, so after each run we compared the requests the agent reported with the requests wrk2 completed: on kernel 6.8 both agents reported 99.9% or more. And a fake agent that burns a quarter of a core had to show up in the numbers. It did, as 0.13 to 0.21 cores, which also tells you that differences of about 0.1 cores are not worth reading into. The full method and a confidence interval for every number are in the repo's `results/summary.md`.
+### How we measured
+
+- wrk2 sent a fixed 8,000, 16,000 or 24,000 requests per second. With no agent, those rates kept the node 30%, 52% and 71% busy.
+- Each repetition ran every configuration once in a random order. We compared each agent run with the no-agent run of the same repetition, five repetitions in all.
+- CPU comes from the kernel's cgroup counters, not from the agents.
+
+Two checks guarded against fooling ourselves. An agent that silently stopped working would look free, so we compared the requests each agent reported with the requests wrk2 completed: on kernel 6.8, both reported 99.9% or more.
+
+We also ran a fake agent that burns a quarter of a core. It showed up as 0.13 to 0.21 cores, so differences of about 0.1 cores are not worth reading into. Confidence intervals for every number are in the repo's `results/summary.md`.
 
 ## What each agent costs
 
@@ -138,9 +194,17 @@ Extra node CPU against the no-agent run, on kernel 6.8. "Overloaded" means the n
 }
 ```
 
-At 8,000 requests per second, Beyla took the node from 1.21 to 3.46 busy cores. Half of the increase was Beyla's own process (1.16 cores). The other half was the shop itself doing more work (1.15 cores), because the probes run inside it. Redis, which Beyla does not instrument, barely moved. p99 latency went from 3.2 ms to 22 ms.
+### Beyla more than doubled the node's CPU
 
-Coroot's cost was much smaller and spread over every process that reads and writes sockets, Redis included. At 8,000 requests per second its effect on p99 was within noise. The trouble came at 24,000. The node was already 71% busy, Coroot's extra 0.8 cores took it to 91%, and requests started to queue: p99 went from 4.6 ms to 2.7 seconds. Nothing was wrong with the agent. The node had no room left for it.
+At 8,000 requests per second the node went from 1.21 to 3.46 busy cores. Half of the increase was Beyla's own process (1.16 cores).
+
+The other half was the shop itself doing more work (1.15 cores), because the probes run inside it. Redis, which Beyla does not instrument, barely moved. p99 latency went from 3.2 ms to 22 ms.
+
+### Coroot was cheap until the node ran out of room
+
+Coroot's cost was much smaller and spread over every process that reads and writes sockets, Redis included. At 8,000 requests per second its effect on p99 was within noise.
+
+The trouble came at 24,000. The node was already 71% busy, Coroot's extra 0.8 cores took it to 91%, and requests started to queue: p99 went from 4.6 ms to 2.7 seconds. Nothing was wrong with the agent. The node had no room left for it.
 
 ```chart
 {
@@ -157,7 +221,10 @@ Coroot's cost was much smaller and spread over every process that reads and writ
 }
 ```
 
-Memory was close between the two. Measured the way the kernel charges it to the agent's cgroup, which is what a container limit sees, Beyla peaked at 400 MiB and Coroot at 344 MiB. The RSS that `top` shows is about half of that, so size limits from the cgroup number. Network matters too if you ship to a hosted backend: at 8,000 requests per second Beyla sent 8.0 MiB/s of telemetry, almost all of it traces, and Coroot sent 1.5 MiB/s.
+### Memory and network
+
+- Memory was close. Measured the way the kernel charges it to the agent's cgroup, which is what a container limit sees, Beyla peaked at 400 MiB and Coroot at 344 MiB. The RSS that `top` shows is about half of that, so size limits from the cgroup number.
+- At 8,000 requests per second Beyla sent 8.0 MiB/s of telemetry, almost all of it traces. Coroot sent 1.5 MiB/s. If you ship to a hosted backend, that traffic is billed too.
 
 ## Why Beyla costs so much more
 
@@ -174,48 +241,95 @@ We ran each agent once more at 8,000 requests per second with the kernel's eBPF 
 }
 ```
 
-Beyla ran 23 eBPF programs per request and Coroot 17. The programs themselves were cheap. Beyla's added up to about 37 microseconds per request, roughly a quarter of the extra CPU we saw inside the shop. The rest is the price of a uprobe. When one fires, the CPU traps into the kernel, which finds the probe and runs the program, and then usually single-steps the instruction the probe replaced, which is a second trap. In the profile, the single-step trap handler, `asm_exc_debug`, was the top kernel symbol inside the shop process.
+Beyla ran 23 eBPF programs per request and Coroot 17. The programs themselves were cheap: Beyla's added up to about 37 microseconds per request, roughly a quarter of the extra CPU inside the shop.
 
-Coroot's hooks are tracepoints: fixed points in the kernel's own code, with no trap. Each run cost 0.5 to 1.7 microseconds. They are cheap per call but fire on every read and write in every process, which adds up on a busy node. We saw the same pattern when we [measured Falco and Tetragon](/posts/falco-vs-tetragon-runtime-security-measured).
+The rest is the price of a uprobe, the two traps in the diagram above. In the profile, the single-step trap handler, `asm_exc_debug`, was the top kernel symbol inside the shop process.
+
+Coroot's tracepoints need no trap, and each run cost 0.5 to 1.7 microseconds. They are cheap per call but fire on every read and write in every process, which adds up on a busy node. We saw the same pattern when we [measured Falco and Tetragon](/posts/falco-vs-tetragon-runtime-security-measured).
 
 ## Which settings help
 
-Turning off Beyla's traces is the first thing most teams would try, and it helps less than you would think. With metrics only, Beyla's own CPU fell from 1.16 to 0.47 cores, but the extra 1.2 cores inside the service stayed, because the probes fire on every request whether or not a trace is kept. Trace sampling works the same way: it drops traces after the events are captured, so it cannot save more than this. We did not test individual sampling rates.
+| Setting                              | Extra CPU at 8,000 req/s        | What you lose                 |
+| ------------------------------------ | ------------------------------- | ----------------------------- |
+| Beyla, defaults                      | +2.27 cores                     | nothing                       |
+| Beyla, traces off                    | +1.65                           | all traces                    |
+| Beyla, generic tracer (second stack) | +1.64 (vs +2.40 with Go tracer) | about half the spans          |
+| Coroot, defaults                     | +0.30                           | nothing                       |
+| Coroot, profiler off                 | +0.29                           | CPU and I/O profiles          |
+| Coroot, L7 tracing off               | no measurable change            | per-request metrics and spans |
 
-Beyla's generic tracer surprised us. `BEYLA_SKIP_GO_SPECIFIC_TRACERS=true` makes Beyla use kernel probes on socket calls instead of Go uprobes. Its docs call this mode less efficient and meant for Go older than 1.17, yet on our service it cut Beyla's extra CPU from 2.40 to 1.64 cores at 8,000 requests per second (on the second stack, three repetitions). It still counted every request, but it exported about 2.2 spans per request instead of 4.2, so the traces carry less detail. We would not switch on the strength of one test, but it is worth measuring on your own service.
+### Turning off Beyla's traces helps less than you would think
 
-For Coroot, the profiler was not where the cost was. Turning it off changed nothing we could measure, apart from about 20 MiB less memory. The cost is L7 tracing. With `DISABLE_L7_TRACING=true` Coroot added no CPU we could measure, but you also lose the per-request HTTP and Redis metrics and the spans, which is why most people install it. What stays is per-service CPU, memory, disk and network, TCP connection metrics, logs and profiles.
+With metrics only, Beyla's own CPU fell from 1.16 to 0.47 cores. The extra 1.2 cores inside the service stayed, because the probes fire on every request whether or not a trace is kept.
+
+Trace sampling works the same way: it drops traces after the events are captured. So it cannot save more than this. We did not test individual sampling rates.
+
+### Beyla's generic tracer was cheaper on our service
+
+`BEYLA_SKIP_GO_SPECIFIC_TRACERS=true` makes Beyla use kernel probes on socket calls instead of Go uprobes. Its docs call this mode less efficient and meant for Go older than 1.17.
+
+On our service it cut Beyla's extra CPU from 2.40 to 1.64 cores at 8,000 requests per second (on the second stack, three repetitions). It still counted every request, but exported about 2.2 spans per request instead of 4.2, so the traces carry less detail.
+
+We would not switch on the strength of one test. It is worth measuring on your own service.
+
+### Coroot's cost is L7 tracing, not the profiler
+
+Turning the profiler off changed nothing we could measure, apart from about 20 MiB less memory.
+
+With `DISABLE_L7_TRACING=true` Coroot added no CPU we could measure. But you lose the per-request HTTP and Redis metrics and the spans, which is why most people install it. Per-service CPU, memory, disk and network, TCP connection metrics, logs and profiles remain.
 
 ## Kernel 7.0: Coroot got cheaper and missed most requests
 
 Newer kernels reworked the uprobe path, so we expected Beyla to be cheaper on one. We built a second identical stack in another region, moved its node to Ubuntu's 7.0 hardware-enablement kernel, and ran the tests again with three repetitions.
 
-Beyla cost about the same: 2.40 cores at 8,000 requests per second against 2.27 on the first stack, a difference too small to blame on the kernel when the stacks ran in different regions. The single-step trap was still at the top of the profile.
+|                                         | Kernel 6.8  | Kernel 7.0  |
+| --------------------------------------- | ----------- | ----------- |
+| Beyla, extra CPU at 8,000 req/s         | +2.27 cores | +2.40 cores |
+| Coroot, own CPU at 8,000 req/s          | 0.19 cores  | 0.06 cores  |
+| Requests Coroot reported                | 99.9%       | about 25%   |
+| Coroot `write` program runs per request | 3.1         | 0.8         |
 
-Coroot looked much better at first. Its own CPU dropped to about a third, and the node kept up at 24,000 requests per second with p99 at 20 ms. Then the delivery check came back: Coroot had reported about 25% of the requests wrk2 completed, against 99.9% on kernel 6.8. On the same droplet before and after the upgrade, its program on the `write` syscall ran 3.1 times per request on 6.8 and 0.8 times on 7.0. Nothing in its log pointed to a problem. We did not find the cause, and the kernel is only the strongest suspect. If you run the Coroot node agent on a 7.x kernel, compare its request counts with your load balancer's before you trust either its data or its cost.
+Beyla cost about the same. The small difference is not worth blaming on the kernel when the stacks ran in different regions, and the single-step trap was still at the top of the profile.
+
+Coroot looked much better at first: a third of the CPU, and p99 at 20 ms at 24,000 requests per second. Then the delivery check came back. It had reported about a quarter of the requests, and nothing in its log pointed to a problem.
+
+We did not find the cause, and the kernel is only the strongest suspect. If you run the Coroot node agent on a 7.x kernel, compare its request counts with your load balancer's before you trust either its data or its cost.
 
 ## Three ways the numbers could have gone wrong
 
-The kernel's per-mode CPU counters under-reported this node. Ubuntu 24.04's kernel samples user and system time at timer ticks, and short bursts between ticks never get counted. Adding up user, system and softirq time from `/proc/stat` gave 0.76 busy cores at 8,000 requests per second, while the shop and Redis cgroups alone had used 1.14. Total time minus idle, iowait and steal gave 1.23, so that is what we used. A dashboard built the first way would hide part of this node's load.
+### Per-mode CPU counters under-reported the node
 
-An overloaded agent carries its backlog into the next run. In our first attempt, 8,000 requests per second sometimes ran right after 24,000, and Beyla's p99 at 8,000 was then 1.10 seconds instead of 22 ms. We threw that run away (it is in the repo as `discarded-rotated-order`) and always ran the lightest rate first.
+Ubuntu 24.04's kernel samples user and system time at timer ticks, and short bursts between ticks never get counted. Adding up user, system and softirq time from `/proc/stat` gave 0.76 busy cores at 8,000 requests per second, while the shop and Redis cgroups alone had used 1.14.
 
-Beyla leaves a pinned eBPF map, `/sys/fs/bpf/otel/traces_ctx_v1`, behind after it stops. We removed it between runs. If you uninstall Beyla from a node, check `/sys/fs/bpf`.
+Total time minus idle, iowait and steal gave 1.23, so that is what we used. A dashboard built the first way would hide part of this node's load.
+
+### An overloaded agent carries its backlog into the next run
+
+In our first attempt, 8,000 requests per second sometimes ran right after 24,000. Beyla's p99 at 8,000 was then 1.10 seconds instead of 22 ms.
+
+We threw that run away (it is in the repo as `discarded-rotated-order`) and always ran the lightest rate first.
+
+### Beyla leaves a pinned eBPF map behind
+
+It pins `/sys/fs/bpf/otel/traces_ctx_v1`, which survives after Beyla stops. We removed it between runs. If you uninstall Beyla from a node, check `/sys/fs/bpf`.
 
 ## What we would do
 
-If you run busy Go services, measure Beyla's defaults on one node at real traffic before you roll them out to a fleet. At about 0.3 cores per 1,000 requests per second, a node serving 5,000 requests per second would give Beyla one and a half cores, and turning traces off will not fix most of that. Try the generic tracer, or keep Beyla on the services where request traces are worth the CPU.
+If you run busy Go services, measure Beyla's defaults on one node at real traffic before a fleet rollout. At about 0.3 cores per 1,000 requests per second, a node serving 5,000 requests per second would give Beyla one and a half cores.
 
-Coroot is the cheaper choice for broad coverage, at about 0.035 cores per 1,000 requests per second here. Plan for it like any other workload and leave the node real headroom, because on a node that is already near full, a small agent is what tips it into queueing. After any kernel upgrade, check that the agent still sees all your requests. An agent that misses three quarters of the traffic is cheap and wrong.
+Turning traces off will not fix most of that. Try the generic tracer, or keep Beyla on the services where request traces are worth the CPU.
+
+Coroot is the cheaper choice for broad coverage. Plan for it like any other workload and leave the node real headroom, because on a node that is already near full, a small agent is what tips it into queueing.
+
+After any kernel upgrade, check that the agent still sees all your requests. An agent that misses three quarters of the traffic is cheap and wrong.
 
 ## What we did not check
 
-- Other languages. This was one Go service. Beyla uses its generic tracer for most other languages, so its cost on Node.js, Python or Java can be very different. Coroot's syscall hooks work the same way for every language.
-- Equal features. We compared defaults: Beyla sent a trace for every request, and Coroot sent metrics, a span per outbound call, logs and profiles.
-- Other request mixes. Both agents pay per probe hit, so large bodies, many downstream calls or streaming responses change the cost per request.
-- Other hardware and Kubernetes. One node size, one CPU model, plain hosts. In a cluster both agents run as DaemonSets with the same probes, plus metadata lookups we did not measure.
-- Bigger samples. Five repetitions on kernel 6.8 and three on 7.0. The large effects are far outside the noise; differences of about 0.1 cores are not.
-- Newer versions. Beyla v3.47.0 came out the morning we ran the tests. We do not know whether a newer Coroot fixes the kernel 7.0 undercount.
+- Other languages: This was one Go service. Beyla uses its generic tracer for most other languages, so its cost on Node.js, Python or Java can be very different.
+- Equal features: We compared defaults: Beyla sent a trace for every request, and Coroot sent metrics, a span per outbound call, logs and profiles.
+- Other request mixes: Both agents pay per probe hit, so large bodies, many downstream calls or streaming responses change the cost per request.
+- Kubernetes and other hardware: One node size, one CPU model, plain hosts. In a cluster both run as DaemonSets, plus metadata lookups we did not measure.
+- Newer versions: Beyla v3.47.0 came out the morning we ran the tests. We do not know whether a newer Coroot fixes the kernel 7.0 undercount.
 
 ## Run it yourself
 
@@ -237,6 +351,8 @@ python3 analysis/40-summarize.py results/my-run my-run && python3 analysis/41-po
 ./infra/99-destroy.sh   # deletes every droplet tagged ebpf-cost
 ```
 
-To test your own service, swap `app/` for it, change the request mix in `load/mix.lua`, find the node's capacity with `bench/20-calibrate.sh`, and pick rates around 30%, 50% and 70% of it. The number to take home is the extra CPU per 1,000 requests per second at your own request mix. Our two stacks together cost under $2 at list prices.
+To test your own service, swap `app/` for it and change the request mix in `load/mix.lua`. Find the node's capacity with `bench/20-calibrate.sh` and pick rates around 30%, 50% and 70% of it.
+
+The number to take home is the extra CPU per 1,000 requests per second at your own request mix. Our two stacks together cost under $2 at list prices.
 
 If you are still choosing where the data goes, our [Prometheus vs Datadog comparison](/comparisons/prometheus-vs-datadog) covers the backend side, and the [monitoring and observability quiz](/quizzes/monitoring-observability-quiz) is a quick check of the basics.
