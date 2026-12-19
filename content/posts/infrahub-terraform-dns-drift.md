@@ -65,16 +65,9 @@ Everything runs on one host:
 
 Infrahub runs from its official Docker Compose file. Next to it we added PowerDNS as the DNS target and a plain HTTP Git server that holds the transform.
 
-PowerDNS caching is off, so a `dig` right after an apply shows the database; with default cache settings you would also wait for the cache. The small estate keeps the focus on Infrahub's pipeline:
+PowerDNS caching is off, so a `dig` right after an apply shows the database; with default cache settings you would also wait for the cache.
 
-| Object       | Count                                              |
-| ------------ | -------------------------------------------------- |
-| Sites        | 3 (fra, ams, nyc)                                  |
-| Servers      | 120 (40 per site: web, app, db, cache)             |
-| IP addresses | 120                                                |
-| Services     | 12                                                 |
-| DNS zones    | 3 (`fra.lab.test`, `ams.lab.test`, `nyc.lab.test`) |
-| DNS records  | 132 (120 A, 12 CNAME)                              |
+The estate is small on purpose, to keep the focus on Infrahub's pipeline. It has 3 sites (fra, ams, nyc) with 40 servers each, split across web, app, db and cache, for 120 servers and 120 IP addresses. On top sit 12 services and 3 zones (`fra.lab.test`, `ams.lab.test`, `nyc.lab.test`) holding 132 records: 120 A and 12 CNAME.
 
 ## The model: an A record points at an IP address object
 
@@ -258,14 +251,7 @@ The check-stage medians stayed between 22.6 and 23.2 seconds. With 7 runs per si
 
 ### The checks are half of every run
 
-Across all 21 runs the median check stage was 22.8 s, between 38% and 60% of the run. The four checks overlapped:
-
-| Check                | Time in the benchmark runs |
-| -------------------- | -------------------------- |
-| Data Integrity       | about 0.1 s                |
-| Schema Integrity     | about 0.1 s                |
-| Repository Validator | median 3.9 s               |
-| Artifact Validator   | median 5.9 s               |
+Across all 21 runs the median check stage was 22.8 s, between 38% and 60% of the run. The four checks overlapped. Data Integrity and Schema Integrity took about 0.1 s each, the Repository Validator a median of 3.9 s and the Artifact Validator 5.9 s.
 
 From the first check starting to the last one finishing took a median of 17 to 19 seconds per size; we did not trace the rest. The totals are machine time only, and a person reading the diff takes far longer than 23 seconds.
 
@@ -405,13 +391,7 @@ Model such a record in Infrahub if it should exist, or delete it. After we delet
 
 ### Both detectors can run every few minutes
 
-We timed each detector 10 times, 5 on the clean estate and 5 after the breaks:
-
-| Detector                                          | Median wall time | Range          |
-| ------------------------------------------------- | ---------------- | -------------- |
-| `tofu plan -detailed-exitcode` (135 resources)    | 1.27 s           | 1.14 to 2.37 s |
-| `drift_check.py` (whole process)                  | 2.05 s           | 1.87 to 2.43 s |
-| `drift_check.py` (the comparison itself, 13 runs) | 0.66 s           | 0.58 to 0.77 s |
+We timed each detector 10 times, 5 on the clean estate and 5 after the breaks. `tofu plan -detailed-exitcode` over 135 resources had a median of 1.27 s (1.14 to 2.37 s). The whole `drift_check.py` process took 2.05 s (1.87 to 2.43 s), and the comparison inside it 0.66 s over 13 runs (0.58 to 0.77 s).
 
 About 1.4 seconds of the check's process time falls outside the timed comparison, which leaves out Python starting and importing modules. Our [Terraform drift detection measurements](/posts/terraform-drift-detection-measured) found the same "added by hand" blind spot in a plan.
 
