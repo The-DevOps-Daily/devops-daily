@@ -118,7 +118,8 @@ export interface SecuritySnapshot {
   /** Static write-up pages, KEV first, then the newest write-ups. */
   cves: CveDetail[];
   products: SecurityProduct[];
-  recentKev: CveListItem[];
-  latestCritical: CveListItem[];
+  /** null when the API did not answer during the build. */
+  recentKev: CveListItem[] | null;
+  latestCritical: CveListItem[] | null;
   stats: SecurityStats | null;
 }

@@ -10,7 +10,7 @@ import type {
   SecurityStats,
   Severity,
 } from './types';
-import { SEVERITIES } from './types';
+import { SCARY_LEVELS, SEVERITIES } from './types';
 
 export const SECURITY_API_URL = (
   process.env.NEXT_PUBLIC_SECURITY_API_URL || 'https://devops-daily-security.bobbyiliev.workers.dev'
@@ -127,54 +127,129 @@ export function getProducts(signal?: AbortSignal): Promise<SecurityProduct[]> {
   );
 }
 
-export function getStats(signal?: AbortSignal): Promise<SecurityStats> {
-  return apiGet<SecurityStats>('/stats', { signal });
+export function getStats(signal?: AbortSignal): Promise<SecurityStats | null> {
+  return apiGet<unknown>('/stats', { signal }).then((s) => (isStats(s) ? s : null));
 }
 
+// Shape checks for API data. Every field the pages read is checked, so a
+// partial or changed answer drops that record instead of failing the build.
+
+const str = (v: unknown): v is string => typeof v === 'string';
+const strOrNull = (v: unknown) => v === null || typeof v === 'string';
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const numOrNull = (v: unknown) => v === null || num(v);
+const obj = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+const arrayOf = (v: unknown, ok: (x: unknown) => boolean) => Array.isArray(v) && v.every(ok);
+const tier = (v: unknown) => v === 'A' || v === 'B';
+
 export function isListItem(v: unknown): v is CveListItem {
-  const o = v as CveListItem;
   return (
-    !!o &&
-    typeof o === 'object' &&
-    isCveId(o.id) &&
-    typeof o.title === 'string' &&
-    typeof o.published === 'string' &&
-    Array.isArray(o.products)
+    obj(v) &&
+    isCveId(v.id) &&
+    str(v.title) &&
+    str(v.published) &&
+    numOrNull(v.cvss) &&
+    strOrNull(v.severity) &&
+    strOrNull(v.kev) &&
+    numOrNull(v.epss) &&
+    tier(v.tier) &&
+    arrayOf(v.products, str) &&
+    strOrNull(v.tldr) &&
+    strOrNull(v.written)
   );
 }
 
 export function isProduct(v: unknown): v is SecurityProduct {
-  const o = v as SecurityProduct;
   return (
-    !!o &&
-    typeof o === 'object' &&
-    typeof o.slug === 'string' &&
-    SLUG_RE.test(o.slug) &&
-    typeof o.name === 'string'
+    obj(v) &&
+    str(v.slug) &&
+    SLUG_RE.test(v.slug) &&
+    str(v.name) &&
+    str(v.category) &&
+    str(v.category_name) &&
+    num(v.count)
   );
 }
 
+export function isStats(v: unknown): v is SecurityStats {
+  return obj(v) && num(v.cves) && num(v.tier_a) && num(v.written) && num(v.kev);
+}
+
 function isClaim(v: unknown): boolean {
-  const o = v as { text?: unknown; sources?: unknown };
-  return !!o && typeof o.text === 'string' && Array.isArray(o.sources);
+  return obj(v) && str(v.text) && arrayOf(v.sources, num);
+}
+
+const LEVELS = new Set(SCARY_LEVELS.map((l) => l.id));
+
+function isWriteup(v: unknown): boolean {
+  if (!obj(v) || !isClaim(v.tldr)) return false;
+  const hs = v.how_scary;
+  if (!obj(hs) || !LEVELS.has(hs.level as never) || !(hs.reason === null || isClaim(hs.reason)))
+    return false;
+  return (
+    arrayOf(v.affected, isClaim) &&
+    arrayOf(v.fix, isClaim) &&
+    arrayOf(
+      v.how_to_check,
+      (c) => obj(c) && str(c.command) && strOrNull(c.note) && arrayOf(c.sources, num)
+    ) &&
+    arrayOf(v.sources, (s) => obj(s) && num(s.n) && str(s.label) && str(s.url))
+  );
+}
+
+function isKev(v: unknown): boolean {
+  return (
+    v === null ||
+    (obj(v) &&
+      str(v.added) &&
+      strOrNull(v.due) &&
+      strOrNull(v.action) &&
+      typeof v.ransomware === 'boolean')
+  );
+}
+
+function isEpss(v: unknown): boolean {
+  return v === null || (obj(v) && num(v.score) && numOrNull(v.percentile));
+}
+
+function isAdvisory(v: unknown): boolean {
+  return (
+    obj(v) &&
+    str(v.ghsa_id) &&
+    arrayOf(
+      v.packages,
+      (p) =>
+        obj(p) && str(p.ecosystem) && str(p.name) && strOrNull(p.vulnerable) && strOrNull(p.patched)
+    )
+  );
 }
 
 /** Enough structure to render a page without crashing; React escapes the text. */
 export function isCveDetail(v: unknown): v is CveDetail {
-  const o = v as CveDetail;
-  if (!o || typeof o !== 'object' || !isCveId(o.id) || typeof o.title !== 'string') return false;
-  if (typeof o.description !== 'string' || typeof o.published !== 'string') return false;
-  if (!Array.isArray(o.products) || !Array.isArray(o.refs) || !Array.isArray(o.advisories))
-    return false;
-  if (o.writeup !== null) {
-    const w = o.writeup;
-    if (!w || typeof w !== 'object' || !isClaim(w.tldr)) return false;
-    if (!w.how_scary || typeof w.how_scary.level !== 'string') return false;
-    for (const k of ['affected', 'how_to_check', 'fix', 'sources'] as const) {
-      if (!Array.isArray(w[k])) return false;
-    }
-  }
-  return true;
+  return (
+    obj(v) &&
+    isCveId(v.id) &&
+    str(v.title) &&
+    str(v.description) &&
+    str(v.published) &&
+    str(v.modified) &&
+    strOrNull(v.status) &&
+    numOrNull(v.cvss) &&
+    strOrNull(v.cvss_version) &&
+    strOrNull(v.cvss_vector) &&
+    strOrNull(v.severity) &&
+    arrayOf(v.cwes, str) &&
+    isKev(v.kev) &&
+    isEpss(v.epss) &&
+    tier(v.tier) &&
+    (v.baseline === undefined || LEVELS.has(v.baseline as never)) &&
+    arrayOf(v.products, str) &&
+    arrayOf(v.refs, (r) => obj(r) && str(r.url)) &&
+    arrayOf(v.advisories, isAdvisory) &&
+    (v.writeup === null || isWriteup(v.writeup)) &&
+    strOrNull(v.written)
+  );
 }
 
 /** Only http(s) links leave the page; anything else renders as text. */

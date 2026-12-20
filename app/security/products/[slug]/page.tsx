@@ -12,6 +12,7 @@ import {
   EMPTY_PARAM,
   getProductPage,
   getProductPages,
+  getStaticRule,
   loadSnapshot,
   toListItem,
   withPlaceholder,
@@ -120,7 +121,11 @@ export default async function SecurityProductPage({
               All {page.name} CVEs
             </h2>
             <Suspense fallback={<SecuritySearchFallback />}>
-              <SecuritySearch products={snap.products} fixedProduct={page.slug} />
+              <SecuritySearch
+                products={snap.products}
+                rule={getStaticRule()}
+                fixedProduct={page.slug}
+              />
             </Suspense>
           </section>
         </div>

@@ -6,7 +6,13 @@ import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { CveRow } from '@/components/security/cve-row';
 import { SecuritySearch, SecuritySearchFallback } from '@/components/security/security-search';
-import { getProductPages, loadSnapshot, staticCveIds, staticHref } from '@/lib/security/snapshot';
+import {
+  getProductPages,
+  getStaticRule,
+  loadSnapshot,
+  staticCveIds,
+  staticHref,
+} from '@/lib/security/snapshot';
 import type { CveListItem } from '@/lib/security/types';
 
 const DESCRIPTION =
@@ -41,12 +47,18 @@ function CveList({
   kevDate,
   empty,
 }: {
-  items: CveListItem[];
+  items: CveListItem[] | null;
   ids: Set<string>;
   names: Record<string, string>;
   kevDate?: boolean;
   empty: string;
 }) {
+  if (!items)
+    return (
+      <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+        This list could not be loaded when the page was built. The search below has the live data.
+      </p>
+    );
   if (!items.length)
     return (
       <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{empty}</p>
@@ -177,7 +189,7 @@ export default function SecurityPage() {
               Search all CVEs
             </h2>
             <Suspense fallback={<SecuritySearchFallback />}>
-              <SecuritySearch products={snap.products} />
+              <SecuritySearch products={snap.products} rule={getStaticRule()} />
             </Suspense>
           </section>
         </div>

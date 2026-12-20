@@ -7,8 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CveRow } from '@/components/security/cve-row';
-import { listCves, normalizeCveId, type CveFilters } from '@/lib/security/api';
-import { cveHref } from '@/lib/security/links';
+import { getProducts, listCves, normalizeCveId, type CveFilters } from '@/lib/security/api';
+import { cveHref, type StaticRule } from '@/lib/security/links';
 import { daysBefore } from '@/lib/security/format';
 import {
   SEVERITIES,
@@ -39,7 +39,12 @@ export interface SearchState {
 const EMPTY: SearchState = { q: '', severity: '', product: '', kev: false, period: '' };
 
 /** URL query to state; unknown values are ignored. */
-export function stateFromQuery(search: string, products: Set<string>): SearchState {
+export function stateFromQuery(
+  search: string,
+  products: Set<string>,
+  /** Without a product list (API down at build time) keep any well-formed slug. */
+  lenient = false
+): SearchState {
   const p = new URLSearchParams(search);
   const sev = p.get('severity') ?? '';
   const prod = p.get('product') ?? '';
@@ -47,7 +52,7 @@ export function stateFromQuery(search: string, products: Set<string>): SearchSta
   return {
     q: (p.get('q') ?? '').slice(0, 120),
     severity: (SEVERITIES as string[]).includes(sev) ? (sev as Severity) : '',
-    product: products.has(prod) ? prod : '',
+    product: products.has(prod) || (lenient && /^[a-z0-9-]{1,60}$/.test(prod)) ? prod : '',
     kev: p.get('kev') === '1',
     period: PERIODS.some((x) => x.id === period) ? (period as Period) : '',
   };
@@ -69,7 +74,8 @@ export function stateToFilters(s: SearchState, today: string): CveFilters {
     severity: s.severity,
     product: s.product,
     kev: s.kev,
-    from: s.period ? daysBefore(today, Number(s.period)) : undefined,
+    // "Last 7 days" is today and the 6 days before it.
+    from: s.period ? daysBefore(today, Number(s.period) - 1) : undefined,
   };
 }
 
@@ -84,6 +90,7 @@ interface Result {
 
 interface SecuritySearchProps {
   products: SecurityProduct[];
+  rule: StaticRule;
   /** Product page: fixed product, no product filter, no URL sync. */
   fixedProduct?: string;
   className?: string;
@@ -92,8 +99,24 @@ interface SecuritySearchProps {
 const selectClass =
   'h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
-export function SecuritySearch({ products, fixedProduct, className }: SecuritySearchProps) {
+export function SecuritySearch({
+  products: built,
+  rule,
+  fixedProduct,
+  className,
+}: SecuritySearchProps) {
   const router = useRouter();
+  // The build had no product list (API down): read it in the browser.
+  const [fetched, setFetched] = useState<SecurityProduct[] | null>(null);
+  useEffect(() => {
+    if (built.length) return;
+    const ctrl = new AbortController();
+    getProducts(ctrl.signal)
+      .then(setFetched)
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [built.length]);
+  const products = useMemo(() => (built.length ? built : (fetched ?? [])), [built, fetched]);
   const names = useMemo(
     () => Object.fromEntries(products.map((p) => [p.slug, p.name])),
     [products]
@@ -109,7 +132,7 @@ export function SecuritySearch({ products, fixedProduct, className }: SecuritySe
   // browser, so the page wraps this component in <Suspense>.
   const params = useSearchParams();
   const [state, setState] = useState<SearchState>(() =>
-    fixedProduct ? EMPTY : stateFromQuery(params.toString(), slugs)
+    fixedProduct ? EMPTY : stateFromQuery(params.toString(), slugs, built.length === 0)
   );
   const [query, setQuery] = useState(state.q);
   const [attempt, setAttempt] = useState(0);
@@ -317,7 +340,7 @@ export function SecuritySearch({ products, fixedProduct, className }: SecuritySe
           <>
             <ul className="space-y-3">
               {items.map((item) => (
-                <CveRow key={item.id} item={item} href={cveHref(item)} names={names} />
+                <CveRow key={item.id} item={item} href={cveHref(item, rule)} names={names} />
               ))}
             </ul>
             {next && (

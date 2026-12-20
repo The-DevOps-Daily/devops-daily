@@ -16,6 +16,7 @@ import { cveHref, securityFallback } from '@/lib/security/links';
 import {
   EMPTY_PARAM,
   getProductPages,
+  getStaticRule,
   loadSnapshot,
   MAX_STATIC_CVE_PAGES,
   parseSnapshot,
@@ -179,6 +180,21 @@ describe('API client', () => {
     expect(isCveDetail(cve('CVE-2024-3400', { writeup: null }))).toBe(true);
     expect(isCveDetail({ ...cve('CVE-2024-3400'), writeup: { tldr: 'x' } })).toBe(false);
     expect(isCveDetail({ id: '<script>' })).toBe(false);
+    const noCwes: Partial<CveDetail> = cve('CVE-2024-3400');
+    delete noCwes.cwes;
+    expect(isCveDetail(noCwes)).toBe(false);
+    expect(isCveDetail(cve('CVE-2024-3400', { kev: { added: 1 } as never }))).toBe(false);
+    const w = cve('CVE-2024-3400').writeup!;
+    expect(
+      isCveDetail(
+        cve('CVE-2024-3400', {
+          writeup: { ...w, how_scary: { ...w.how_scary, level: 'meh' as never } },
+        })
+      )
+    ).toBe(false);
+    expect(
+      isCveDetail(cve('CVE-2024-3400', { writeup: { ...w, sources: [{ n: '1' } as never] } }))
+    ).toBe(false);
   });
 
   it('reports the API error message', async () => {
@@ -207,7 +223,7 @@ describe('search filters', () => {
       severity: 'high',
       product: 'nginx',
       kev: true,
-      from: '2026-11-20',
+      from: '2026-11-21',
     });
     expect(stateFromQuery('severity=nope&product=evil&period=2', products)).toEqual({
       q: '',
@@ -226,15 +242,23 @@ describe('search filters', () => {
 
 describe('links', () => {
   it('sends written Tier A CVEs to the static route and the rest to the client view', () => {
-    expect(cveHref({ id: 'CVE-2024-3400', tier: 'A', written: '2026-12-16' })).toBe(
-      '/security/cve/CVE-2024-3400'
-    );
-    expect(cveHref({ id: 'CVE-2024-3400', tier: 'A', written: null })).toBe(
-      '/security/cve?id=CVE-2024-3400'
-    );
-    expect(cveHref({ id: 'CVE-2024-3400', tier: 'B', written: '2026-12-16' })).toBe(
-      '/security/cve?id=CVE-2024-3400'
-    );
+    const rule = { builtAt: '2026-12-20T05:00:00.000Z', minWritten: null };
+    const written = {
+      id: 'CVE-2024-3400',
+      tier: 'A' as const,
+      written: '2026-12-16T08:00:00.000Z',
+      kev: null,
+    };
+    const client = '/security/cve?id=CVE-2024-3400';
+    expect(cveHref(written, rule)).toBe('/security/cve/CVE-2024-3400');
+    expect(cveHref({ ...written, written: null }, rule)).toBe(client);
+    expect(cveHref({ ...written, tier: 'B' }, rule)).toBe(client);
+    // Written after the build, a build without write-up pages, or past the cap.
+    expect(cveHref({ ...written, written: '2026-12-20T06:00:00.000Z' }, rule)).toBe(client);
+    expect(cveHref(written, { builtAt: null, minWritten: null })).toBe(client);
+    const capped = { ...rule, minWritten: '2026-12-17T00:00:00.000Z' };
+    expect(cveHref(written, capped)).toBe(client);
+    expect(cveHref({ ...written, kev: '2026-12-01' }, capped)).toBe('/security/cve/CVE-2024-3400');
     expect(staticHref({ id: 'CVE-1' }, new Set(['CVE-1']))).toBe('/security/cve/CVE-1');
     expect(staticHref({ id: 'CVE-2' }, new Set(['CVE-1']))).toBe('/security/cve?id=CVE-2');
   });
@@ -269,6 +293,15 @@ describe('snapshot', () => {
     expect(parsed.cves.some((c) => c.writeup === null)).toBe(false);
     expect(parsed.cves).toHaveLength(MAX_STATIC_CVE_PAGES);
     expect(parseSnapshot(null).cves).toEqual([]);
+    const partial = parseSnapshot({
+      ...SNAPSHOT,
+      stats: { cves: 5 },
+      recentKev: undefined,
+      products: [{ slug: 'x', name: 'X' }],
+    });
+    expect(partial.stats).toBeNull();
+    expect(partial.recentKev).toBeNull();
+    expect(partial.products).toEqual([]);
   });
 
   it('falls back to no pages when the snapshot is missing', () => {
@@ -304,7 +337,7 @@ describe('build-time fetch', () => {
     };
     const snap = await fetchSnapshot(get, new Date('2026-12-20T05:00:00Z'));
     expect(snap.cves.map((c) => c.id)).toEqual(['CVE-2024-0001', 'CVE-2024-0002', 'CVE-2026-0005']);
-    expect(calls).toContain('/kev?since=2026-12-13&limit=20');
+    expect(calls).toContain('/kev?since=2026-12-14&limit=20');
     expect(snap.products).toHaveLength(2);
     expect(snap.recentKev).toHaveLength(1);
   });
@@ -318,8 +351,8 @@ describe('build-time fetch', () => {
     expect(snap).toMatchObject({
       cves: [],
       products: [],
-      recentKev: [],
-      latestCritical: [],
+      recentKev: null,
+      latestCritical: null,
       stats: null,
     });
   });
@@ -383,6 +416,10 @@ describe('pages', () => {
     expect(html).toContain('href="/security/cve?id=CVE-2026-9999"');
     expect(html).toContain('Browse by product');
     expect(html).toContain('Search all CVEs');
+  }, 60_000);
+
+  it('tells the browser which write-ups have static pages', () => {
+    expect(getStaticRule()).toEqual({ builtAt: SNAPSHOT.fetchedAt, minWritten: null });
   });
 
   it('makes product pages only for products with enough write-ups', async () => {
@@ -404,6 +441,25 @@ describe('pages', () => {
     expect(urls).toContain('https://devops-daily.com/security/products/pan-os');
     expect(urls).not.toContain(`https://devops-daily.com/security/cve/${EMPTY_PARAM}`);
   }, 60_000);
+
+  it('says so when a list could not be loaded, instead of showing it empty', async () => {
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({ ...SNAPSHOT, recentKev: null });
+    const { default: SecurityPage } = await import('@/app/security/page');
+    const html = renderToStaticMarkup(createElement(SecurityPage));
+    expect(html).toContain('could not be loaded when the page was built');
+    expect(html).not.toContain('CISA added no CVEs');
+  });
+
+  it("shows CISA's required action when the write-up has no fix", async () => {
+    const noFix = cve('CVE-2024-3400');
+    noFix.writeup = { ...noFix.writeup!, fix: [] };
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({ ...SNAPSHOT, cves: [noFix] });
+    const mod = await import('@/app/security/cve/[id]/page');
+    const html = renderToStaticMarkup(
+      await mod.default({ params: Promise.resolve({ id: 'CVE-2024-3400' }) })
+    );
+    expect(html).toContain('required action: Apply mitigations per vendor instructions.');
+  });
 
   it('builds a noindex placeholder when there is no data', async () => {
     process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({});

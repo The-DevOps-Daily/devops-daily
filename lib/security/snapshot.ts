@@ -5,7 +5,8 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isCveDetail, isListItem, isProduct } from './api';
+import { isCveDetail, isListItem, isProduct, isStats } from './api';
+import type { StaticRule } from './links';
 import type { CveDetail, CveListItem, SecuritySnapshot } from './types';
 
 export const SNAPSHOT_FILE = path.join(process.cwd(), '.cache', 'security', 'snapshot.json');
@@ -33,8 +34,8 @@ const EMPTY: SecuritySnapshot = {
   fetchedAt: '',
   cves: [],
   products: [],
-  recentKev: [],
-  latestCritical: [],
+  recentKev: null,
+  latestCritical: null,
   stats: null,
 };
 
@@ -54,9 +55,9 @@ export function parseSnapshot(raw: unknown): SecuritySnapshot {
     fetchedAt: typeof o.fetchedAt === 'string' ? o.fetchedAt : '',
     cves,
     products: list(o.products, isProduct),
-    recentKev: list(o.recentKev, isListItem),
-    latestCritical: list(o.latestCritical, isListItem),
-    stats: o.stats && typeof o.stats === 'object' ? o.stats : null,
+    recentKev: Array.isArray(o.recentKev) ? o.recentKev.filter(isListItem) : null,
+    latestCritical: Array.isArray(o.latestCritical) ? o.latestCritical.filter(isListItem) : null,
+    stats: isStats(o.stats) ? o.stats : null,
   };
 }
 
@@ -80,6 +81,19 @@ export function getStaticCves(): CveDetail[] {
 
 export function getStaticCve(id: string): CveDetail | null {
   return getStaticCves().find((c) => c.id === id) ?? null;
+}
+
+/** Lets client-rendered rows link straight to static pages that exist. */
+export function getStaticRule(): StaticRule {
+  const snap = loadSnapshot();
+  if (!snap.cves.length || !snap.fetchedAt) return { builtAt: null, minWritten: null };
+  if (snap.cves.length < MAX_STATIC_CVE_PAGES) return { builtAt: snap.fetchedAt, minWritten: null };
+  const others = snap.cves.filter((c) => !c.kev && c.written).map((c) => c.written!);
+  // Only KEV write-ups fit: no non-KEV write-up has a page.
+  return {
+    builtAt: snap.fetchedAt,
+    minWritten: others.length ? others.sort()[0]! : snap.fetchedAt,
+  };
 }
 
 export function staticCveIds(): Set<string> {

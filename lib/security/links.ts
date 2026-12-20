@@ -3,15 +3,30 @@ import type { CveListItem } from './types';
 const CVE_PATH = /^\/security\/cve\/(cve-\d{4}-\d{4,8})\/?$/i;
 const PRODUCT_PATH = /^\/security\/products\/([a-z0-9-]{1,60})\/?$/;
 
+/** What the browser needs to know about this build's static write-up pages. */
+export interface StaticRule {
+  /** When the build read the API; null when it built no write-up pages. */
+  builtAt: string | null;
+  /** Oldest non-KEV write-up built when the page cap was reached, else null. */
+  minWritten: string | null;
+}
+
 /**
- * Where a CVE row links in the browser. Written Tier A CVEs have a static
- * page unless they are newer than the build or past the page cap; those land
- * on the 404 page, which sends them on to the client view (securityFallback).
+ * Where a CVE row links in the browser: the static page when this build has
+ * one, else the client view. A wrong guess still works: the 404 page sends
+ * /security/cve/<id> on to the client view (securityFallback).
  */
-export function cveHref(item: Pick<CveListItem, 'id' | 'tier' | 'written'>): string {
-  return item.written && item.tier === 'A'
-    ? `/security/cve/${item.id}`
-    : `/security/cve?id=${item.id}`;
+export function cveHref(
+  item: Pick<CveListItem, 'id' | 'tier' | 'written' | 'kev'>,
+  rule: StaticRule
+): string {
+  const built =
+    !!rule.builtAt &&
+    item.tier === 'A' &&
+    !!item.written &&
+    item.written <= rule.builtAt &&
+    (rule.minWritten === null || !!item.kev || item.written >= rule.minWritten);
+  return built ? `/security/cve/${item.id}` : `/security/cve?id=${item.id}`;
 }
 
 /** For the 404 page: a CVE or product page this build does not have, served from the API instead. */

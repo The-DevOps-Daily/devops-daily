@@ -7,10 +7,17 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { apiGet, isCveDetail, isListItem, isProduct, SECURITY_API_URL } from '../lib/security/api';
+import {
+  apiGet,
+  isCveDetail,
+  isListItem,
+  isProduct,
+  isStats,
+  SECURITY_API_URL,
+} from '../lib/security/api';
 import { MAX_STATIC_CVE_PAGES, SNAPSHOT_FILE } from '../lib/security/snapshot';
 import { daysBefore } from '../lib/security/format';
-import type { CveDetail, SecuritySnapshot, SecurityStats } from '../lib/security/types';
+import type { CveDetail, SecuritySnapshot } from '../lib/security/types';
 
 const FEED_FILE = path.join(process.cwd(), 'public', 'security', 'feed.xml');
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://devops-daily.com';
@@ -56,22 +63,27 @@ export async function fetchSnapshot(
 ): Promise<SecuritySnapshot> {
   const kev = await bulk(get, '1', MAX_STATIC_CVE_PAGES);
   const others = await bulk(get, '0', MAX_STATIC_CVE_PAGES - kev.length);
-  const items = async (p: string): Promise<unknown[]> => {
+  // null, not [], when a list could not be read: the page then says so
+  // instead of claiming there was nothing.
+  const items = async (p: string): Promise<unknown[] | null> => {
     try {
       const r = await get<{ items?: unknown[] }>(p);
-      return Array.isArray(r?.items) ? r.items : [];
+      return Array.isArray(r?.items) ? r.items : null;
     } catch (error) {
       console.warn(`Security: ${p} failed (${String(error)}).`);
-      return [];
+      return null;
     }
   };
   const [products, recentKev, latestCritical, stats] = await Promise.all([
-    items('/products').then((l) => l.filter(isProduct)),
-    items(`/kev?since=${daysBefore(now.toISOString(), 7)}&limit=20`).then((l) =>
-      l.filter(isListItem)
+    items('/products').then((l) => (l ?? []).filter(isProduct)),
+    // The last 7 calendar days, today included.
+    items(`/kev?since=${daysBefore(now.toISOString(), 6)}&limit=20`).then(
+      (l) => l?.filter(isListItem) ?? null
     ),
-    items('/cves?severity=critical&limit=12').then((l) => l.filter(isListItem)),
-    get<SecurityStats>('/stats').catch(() => null),
+    items('/cves?severity=critical&limit=12').then((l) => l?.filter(isListItem) ?? null),
+    get<unknown>('/stats')
+      .then((s) => (isStats(s) ? s : null))
+      .catch(() => null),
   ]);
   return {
     fetchedAt: now.toISOString(),
@@ -138,8 +150,8 @@ async function main() {
       fetchedAt: new Date().toISOString(),
       cves: [],
       products: [],
-      recentKev: [],
-      latestCritical: [],
+      recentKev: null,
+      latestCritical: null,
       stats: null,
     };
   }
@@ -147,7 +159,7 @@ async function main() {
   write(FEED_FILE, renderSecurityFeed(snapshot.cves));
   const kev = snapshot.cves.filter((c) => c.kev).length;
   console.log(
-    `Security: ${snapshot.cves.length} write-up pages (${kev} KEV, cap ${MAX_STATIC_CVE_PAGES}), ${snapshot.products.length} products, ${snapshot.recentKev.length} KEV this week.`
+    `Security: ${snapshot.cves.length} write-up pages (${kev} KEV, cap ${MAX_STATIC_CVE_PAGES}), ${snapshot.products.length} products, ${snapshot.recentKev?.length ?? 'no'} KEV this week.`
   );
 }
 
