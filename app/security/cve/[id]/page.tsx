@@ -4,6 +4,7 @@ import { BreadcrumbSchema } from '@/components/schema-markup';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { CveFacts, CveHeader, CveWriteup } from '@/components/security/cve-article';
 import { NewsletterNudge } from '@/components/newsletter/newsletter-nudge';
+import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { detailPageMetadata } from '@/lib/metadata-utils';
 import { truncateMetaDescription } from '@/lib/meta-description';
 import { toJsonLd } from '@/lib/json-ld';
@@ -162,6 +163,7 @@ export default async function CvePage({ params }: { params: Promise<{ id: string
                 </ul>
               </div>
             )}
+            <SponsorSidebar />
           </aside>
         </div>
       </div>

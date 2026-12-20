@@ -13,7 +13,7 @@ import type {
 import { SCARY_LEVELS, SEVERITIES } from './types';
 
 export const SECURITY_API_URL = (
-  process.env.NEXT_PUBLIC_SECURITY_API_URL || 'https://devops-daily-security.bobbyiliev.workers.dev'
+  process.env.NEXT_PUBLIC_SECURITY_API_URL || 'https://security-api.devops-daily.com'
 ).replace(/\/$/, '');
 
 const CVE_ID_RE = /^CVE-\d{4}-\d{4,8}$/;
