@@ -26,6 +26,7 @@ import {
   Swords,
   FlaskConical,
   Route,
+  ShieldAlert,
 } from 'lucide-react';
 import { proNavBadge } from '@/lib/pro/pricing';
 
@@ -103,6 +104,7 @@ export const mainNavigation: MainNavItem[] = [
   { label: 'Home', href: '/', icon: Home },
   { label: 'Posts', href: '/posts', icon: FileText },
   { label: 'Guides', href: '/guides', icon: BookOpen },
+  { label: 'Security', href: '/security', icon: ShieldAlert },
   // The badge shows the launch offer while it runs (lib/pro/pricing.ts).
   { label: 'Pro', href: '/pro', icon: GraduationCap, badge: proNavBadge() },
 ];

@@ -31,14 +31,17 @@ export const DesktopNavigation = memo(function DesktopNavigation() {
             rel={item.external ? 'noopener noreferrer' : undefined}
             aria-current={current(item.href) ? 'page' : undefined}
             className={cn(
-              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-300',
+              'flex items-center gap-2 px-3 xl:px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-300',
               'hover:bg-primary/8 hover:text-primary hover:shadow-sm',
               'relative',
               current(item.href) && 'text-primary'
             )}
           >
             <item.icon className="w-4 h-4" />
-            <span>{item.label}</span>
+            {/* Home is icon-only until xl so five links fit at lg. */}
+            <span className={item.href === '/' ? 'sr-only xl:not-sr-only' : undefined}>
+              {item.label}
+            </span>
             {item.badge && (
               <span className="absolute -top-2 -right-2 whitespace-nowrap px-1.5 py-0.5 bg-primary text-primary-foreground text-[10px] leading-3 rounded-full font-medium">
                 {item.badge}
