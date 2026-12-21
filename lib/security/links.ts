@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+import { normalizeCveId } from './api';
 import type { CveListItem } from './types';
 
 const CVE_PATH = /^\/security\/cve\/(cve-\d{4}-\d{4,8})\/?$/i;
@@ -12,28 +14,55 @@ export interface StaticRule {
 }
 
 /**
- * Where a CVE row links in the browser: the static page when this build has
- * one, else the client view. A wrong guess still works: the 404 page sends
- * /security/cve/<id> on to the client view (securityFallback).
+ * Every CVE lives at /security/cve/<id>. Tier A write-ups are static pages
+ * there; for any other id Cloudflare Pages serves security/cve/404.html,
+ * which renders the CVE from the API.
  */
-export function cveHref(
-  item: Pick<CveListItem, 'id' | 'tier' | 'written' | 'kev'>,
+export function cvePath(id: string): string {
+  return `/security/cve/${id}`;
+}
+
+/** Whether this build has a static page for a CVE row the browser got from the API. */
+export function hasStaticPage(
+  item: Pick<CveListItem, 'tier' | 'written' | 'kev'>,
   rule: StaticRule
-): string {
-  const built =
+): boolean {
+  return (
     !!rule.builtAt &&
     item.tier === 'A' &&
     !!item.written &&
     item.written <= rule.builtAt &&
-    (rule.minWritten === null || !!item.kev || item.written >= rule.minWritten);
-  return built ? `/security/cve/${item.id}` : `/security/cve?id=${item.id}`;
+    (rule.minWritten === null || !!item.kev || item.written >= rule.minWritten)
+  );
 }
 
-/** For the 404 page: a CVE or product page this build does not have, served from the API instead. */
+/** The CVE in /security/cve/<id>, or in ?id= on old /security/cve links. */
+export function cveIdFromLocation(pathname: string, search: string): string | null {
+  const m = CVE_PATH.exec(pathname);
+  if (m) return normalizeCveId(m[1]);
+  return normalizeCveId(new URLSearchParams(search).get('id'));
+}
+
+/**
+ * For the root 404 page: a product page this build does not have, served
+ * from the search instead. (Missing CVE pages get security/cve/404.html.)
+ */
 export function securityFallback(pathname: string): string | null {
-  const cve = CVE_PATH.exec(pathname);
-  if (cve) return `/security/cve?id=${cve[1]!.toUpperCase()}`;
   const product = PRODUCT_PATH.exec(pathname);
-  if (product) return `/security?product=${product[1]}`;
-  return null;
+  return product ? `/security?product=${product[1]}` : null;
+}
+
+export const SECURITY_FEED_PATH = '/security/feed.xml';
+
+/** Adds the write-ups feed to a /security page's metadata, as `<link rel="alternate">`. */
+export function withSecurityFeed(meta: Metadata): Metadata {
+  return {
+    ...meta,
+    alternates: {
+      ...meta.alternates,
+      types: {
+        'application/rss+xml': [{ url: SECURITY_FEED_PATH, title: 'DevOps Daily: Security' }],
+      },
+    },
+  };
 }

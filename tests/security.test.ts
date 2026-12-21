@@ -12,7 +12,12 @@ import {
   safeUrl,
   SecurityApiError,
 } from '@/lib/security/api';
-import { cveHref, securityFallback } from '@/lib/security/links';
+import {
+  cveIdFromLocation,
+  hasStaticPage,
+  securityFallback,
+  withSecurityFeed,
+} from '@/lib/security/links';
 import {
   EMPTY_PARAM,
   getProductPages,
@@ -20,7 +25,6 @@ import {
   loadSnapshot,
   MAX_STATIC_CVE_PAGES,
   parseSnapshot,
-  staticHref,
   withPlaceholder,
 } from '@/lib/security/snapshot';
 import { fetchSnapshot, renderSecurityFeed } from '@/scripts/fetch-security-data';
@@ -235,42 +239,50 @@ describe('search filters', () => {
   });
 
   it('puts Security in the header dropdown and the footer', () => {
-    const dropdownHrefs = Object.values(dropdownNavigation).flat().flatMap((section) => section.items.map((item) => item.href));
+    const dropdownHrefs = Object.values(dropdownNavigation)
+      .flat()
+      .flatMap((section) => section.items.map((item) => item.href));
     expect(dropdownHrefs).toContain('/security');
     expect(contentSection.links.map((l) => l.href)).toContain('/security');
   });
 });
 
 describe('links', () => {
-  it('sends written Tier A CVEs to the static route and the rest to the client view', () => {
+  it('knows which CVE rows from the API have a static page in this build', () => {
     const rule = { builtAt: '2026-12-20T05:00:00.000Z', minWritten: null };
-    const written = {
-      id: 'CVE-2024-3400',
-      tier: 'A' as const,
-      written: '2026-12-16T08:00:00.000Z',
-      kev: null,
-    };
-    const client = '/security/cve?id=CVE-2024-3400';
-    expect(cveHref(written, rule)).toBe('/security/cve/CVE-2024-3400');
-    expect(cveHref({ ...written, written: null }, rule)).toBe(client);
-    expect(cveHref({ ...written, tier: 'B' }, rule)).toBe(client);
+    const written = { tier: 'A' as const, written: '2026-12-16T08:00:00.000Z', kev: null };
+    expect(hasStaticPage(written, rule)).toBe(true);
+    expect(hasStaticPage({ ...written, written: null }, rule)).toBe(false);
+    expect(hasStaticPage({ ...written, tier: 'B' }, rule)).toBe(false);
     // Written after the build, a build without write-up pages, or past the cap.
-    expect(cveHref({ ...written, written: '2026-12-20T06:00:00.000Z' }, rule)).toBe(client);
-    expect(cveHref(written, { builtAt: null, minWritten: null })).toBe(client);
+    expect(hasStaticPage({ ...written, written: '2026-12-20T06:00:00.000Z' }, rule)).toBe(false);
+    expect(hasStaticPage(written, { builtAt: null, minWritten: null })).toBe(false);
     const capped = { ...rule, minWritten: '2026-12-17T00:00:00.000Z' };
-    expect(cveHref(written, capped)).toBe(client);
-    expect(cveHref({ ...written, kev: '2026-12-01' }, capped)).toBe('/security/cve/CVE-2024-3400');
-    expect(staticHref({ id: 'CVE-1' }, new Set(['CVE-1']))).toBe('/security/cve/CVE-1');
-    expect(staticHref({ id: 'CVE-2' }, new Set(['CVE-1']))).toBe('/security/cve?id=CVE-2');
+    expect(hasStaticPage(written, capped)).toBe(false);
+    expect(hasStaticPage({ ...written, kev: '2026-12-01' }, capped)).toBe(true);
   });
 
-  it('lets the 404 page hand missing CVE and product pages to the API views', () => {
-    expect(securityFallback('/security/cve/cve-2026-12345')).toBe(
-      '/security/cve?id=CVE-2026-12345'
-    );
+  it('reads the CVE from the path, or from ?id= on old links', () => {
+    expect(cveIdFromLocation('/security/cve/CVE-2026-12345', '')).toBe('CVE-2026-12345');
+    expect(cveIdFromLocation('/security/cve/cve-2026-12345/', '')).toBe('CVE-2026-12345');
+    expect(cveIdFromLocation('/security/cve', '?id=cve-2024-3400')).toBe('CVE-2024-3400');
+    expect(cveIdFromLocation('/security/cve', '')).toBeNull();
+    expect(cveIdFromLocation('/security/cve/404', '')).toBeNull();
+    expect(cveIdFromLocation('/security/cve/../../etc', '')).toBeNull();
+  });
+
+  it('lets the 404 page hand missing product pages to the search', () => {
     expect(securityFallback('/security/products/nginx')).toBe('/security?product=nginx');
-    expect(securityFallback('/security/cve/../../etc')).toBeNull();
+    expect(securityFallback('/security/cve/CVE-2026-12345')).toBeNull();
     expect(securityFallback('/posts/missing')).toBeNull();
+  });
+
+  it('adds the write-ups feed and keeps the canonical', () => {
+    const meta = withSecurityFeed({ title: 'x', alternates: { canonical: '/security' } });
+    expect(meta.alternates?.canonical).toBe('/security');
+    expect(meta.alternates?.types?.['application/rss+xml']).toEqual([
+      { url: '/security/feed.xml', title: 'DevOps Daily: Security' },
+    ]);
   });
 });
 
@@ -409,12 +421,14 @@ describe('pages', () => {
     expect(html).toContain('https://devops-daily.com/security/cve/CVE-2024-3400');
   });
 
-  it('links index rows to static pages only when this build has them', async () => {
+  it('links every index row to its /security/cve/<id> path', async () => {
     const { default: SecurityPage } = await import('@/app/security/page');
     const html = renderToStaticMarkup(createElement(SecurityPage));
     expect(html).toContain('Actively exploited this week');
     expect(html).toContain('href="/security/cve/CVE-2024-3400"');
-    expect(html).toContain('href="/security/cve?id=CVE-2026-9999"');
+    expect(html).toContain('href="/security/cve/CVE-2026-9999"');
+    expect(html).not.toContain('/security/cve?id=');
+    expect(html).toContain('href="/security/feed.xml"');
     expect(html).toContain('Browse by product');
     expect(html).toContain('Search all CVEs');
   }, 60_000);

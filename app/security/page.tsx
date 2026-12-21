@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ShieldAlert } from 'lucide-react';
+import { Rss, ShieldAlert } from 'lucide-react';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { CveRow } from '@/components/security/cve-row';
@@ -11,20 +11,17 @@ import {
   getStaticRule,
   loadSnapshot,
   staticCveIds,
-  staticHref,
 } from '@/lib/security/snapshot';
+import { SECURITY_FEED_PATH, withSecurityFeed } from '@/lib/security/links';
 import type { CveListItem } from '@/lib/security/types';
 
 const DESCRIPTION =
   'New CVEs from NVD, CISA KEV and EPSS, with plain-English write-ups for the ones that matter: are you affected, how to check, and what to do.';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSecurityFeed({
   title: 'CVE Tracker: Exploited and Critical Vulnerabilities',
   description: DESCRIPTION,
-  alternates: {
-    canonical: '/security',
-    types: { 'application/rss+xml': '/security/feed.xml' },
-  },
+  alternates: { canonical: '/security' },
   openGraph: {
     title: 'CVE Tracker: Exploited and Critical Vulnerabilities | DevOps Daily',
     description: DESCRIPTION,
@@ -38,7 +35,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     images: ['/og-image.jpg'],
   },
-};
+});
 
 function CveList({
   items,
@@ -69,7 +66,7 @@ function CveList({
         <CveRow
           key={item.id}
           item={item}
-          href={staticHref(item, ids)}
+          built={ids.has(item.id)}
           names={names}
           kevDate={kevDate}
         />
@@ -106,7 +103,16 @@ export default function SecurityPage() {
               ]
             : undefined
         }
-      />
+      >
+        {/* Lines up with the title, right of the 3rem icon. */}
+        <a
+          href={SECURITY_FEED_PATH}
+          className="ml-16 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary"
+        >
+          <Rss className="h-4 w-4" aria-hidden="true" />
+          RSS feed
+        </a>
+      </PageHero>
 
       <div className="container mx-auto my-8 grid grid-cols-1 gap-8 px-4 lg:grid-cols-12">
         <div className="min-w-0 space-y-12 lg:col-span-9">

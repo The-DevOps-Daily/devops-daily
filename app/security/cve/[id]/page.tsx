@@ -9,6 +9,7 @@ import { detailPageMetadata } from '@/lib/metadata-utils';
 import { truncateMetaDescription } from '@/lib/meta-description';
 import { toJsonLd } from '@/lib/json-ld';
 import { safeUrl } from '@/lib/security/api';
+import { cvePath, withSecurityFeed } from '@/lib/security/links';
 import { formatDate } from '@/lib/security/format';
 import {
   EMPTY_PARAM,
@@ -50,19 +51,21 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  return detailPageMetadata({
-    path: `/security/cve/${cve.id}`,
-    title: headline(cve),
-    description: truncateMetaDescription(cve.writeup?.tldr.text ?? cve.description),
-    image: '/og-image.jpg',
-    imageAlt: cve.id,
-    article: {
-      publishedTime: cve.published,
-      modifiedTime: cve.written ?? cve.modified,
-      section: 'Security',
-      tags: [cve.id, ...cve.products],
-    },
-  });
+  return withSecurityFeed(
+    detailPageMetadata({
+      path: cvePath(cve.id),
+      title: headline(cve),
+      description: truncateMetaDescription(cve.writeup?.tldr.text ?? cve.description),
+      image: '/og-image.jpg',
+      imageAlt: cve.id,
+      article: {
+        publishedTime: cve.published,
+        modifiedTime: cve.written ?? cve.modified,
+        section: 'Security',
+        tags: [cve.id, ...cve.products],
+      },
+    })
+  );
 }
 
 function techArticle(cve: CveDetail) {
@@ -142,7 +145,7 @@ export default async function CvePage({ params }: { params: Promise<{ id: string
               className="mt-10"
             />
           </article>
-          <aside className="space-y-6 lg:col-span-3">
+          <aside className="flex flex-col gap-6 lg:col-span-3">
             <CveFacts cve={cve} />
             {related.length > 0 && (
               <div className="rounded-lg border bg-card p-4 text-sm">
@@ -151,7 +154,7 @@ export default async function CvePage({ params }: { params: Promise<{ id: string
                   {related.map((r) => (
                     <li key={r.id}>
                       <Link
-                        href={`/security/cve/${r.id}`}
+                        href={cvePath(r.id)}
                         className="font-mono font-medium hover:text-primary"
                       >
                         {r.id}
@@ -163,7 +166,11 @@ export default async function CvePage({ params }: { params: Promise<{ id: string
                 </ul>
               </div>
             )}
-            <SponsorSidebar />
+            {/* The sticky column measures its parent, so it gets one of its own
+                that runs to the bottom of the aside. */}
+            <div className="flex-1">
+              <SponsorSidebar />
+            </div>
           </aside>
         </div>
       </div>

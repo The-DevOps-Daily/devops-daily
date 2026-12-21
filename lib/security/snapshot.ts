@@ -141,11 +141,6 @@ export function withPlaceholder<K extends string>(key: K, values: string[]): Rec
   return list.map((v) => ({ [key]: v }) as Record<K, string>);
 }
 
-/** Write-up pages that exist in this build, for list rows rendered on the server. */
-export function staticHref(item: Pick<CveListItem, 'id'>, ids: Set<string>): string {
-  return ids.has(item.id) ? `/security/cve/${item.id}` : `/security/cve?id=${item.id}`;
-}
-
 /** A static write-up as a list row. */
 export function toListItem(c: CveDetail): CveListItem {
   return {

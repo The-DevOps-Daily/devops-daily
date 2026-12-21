@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, Loader2, RotateCcw, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CveRow } from '@/components/security/cve-row';
 import { getProducts, listCves, normalizeCveId, type CveFilters } from '@/lib/security/api';
-import { cveHref, type StaticRule } from '@/lib/security/links';
+import { cvePath, hasStaticPage, type StaticRule } from '@/lib/security/links';
 import { daysBefore } from '@/lib/security/format';
 import {
   SEVERITIES,
@@ -105,7 +105,6 @@ export function SecuritySearch({
   fixedProduct,
   className,
 }: SecuritySearchProps) {
-  const router = useRouter();
   // The build had no product list (API down): read it in the browser.
   const [fetched, setFetched] = useState<SecurityProduct[] | null>(null);
   useEffect(() => {
@@ -200,7 +199,8 @@ export function SecuritySearch({
     e.preventDefault();
     const id = normalizeCveId(query);
     if (id) {
-      router.push(`/security/cve?id=${id}`);
+      // A full load: a CVE without a static page is served by security/cve/404.html.
+      window.location.assign(cvePath(id));
       return;
     }
     update({ q: query.trim() });
@@ -340,7 +340,7 @@ export function SecuritySearch({
           <>
             <ul className="space-y-3">
               {items.map((item) => (
-                <CveRow key={item.id} item={item} href={cveHref(item, rule)} names={names} />
+                <CveRow key={item.id} item={item} built={hasStaticPage(item, rule)} names={names} />
               ))}
             </ul>
             {next && (

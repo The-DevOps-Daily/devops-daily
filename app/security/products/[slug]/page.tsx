@@ -8,6 +8,7 @@ import { BreadcrumbSchema } from '@/components/schema-markup';
 import { CveRow } from '@/components/security/cve-row';
 import { SecuritySearch, SecuritySearchFallback } from '@/components/security/security-search';
 import { detailPageMetadata } from '@/lib/metadata-utils';
+import { withSecurityFeed } from '@/lib/security/links';
 import {
   EMPTY_PARAM,
   getProductPage,
@@ -41,14 +42,16 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  return detailPageMetadata({
-    path: `/security/products/${page.slug}`,
-    title: `${page.name} CVEs and Security Vulnerabilities`,
-    description: `Exploited and critical ${page.name} vulnerabilities with write-ups: who is affected, how to check your version, and how to fix it.`,
-    image: '/og-image.jpg',
-    imageAlt: `${page.name} CVEs`,
-    ogType: 'website',
-  });
+  return withSecurityFeed(
+    detailPageMetadata({
+      path: `/security/products/${page.slug}`,
+      title: `${page.name} CVEs and Security Vulnerabilities`,
+      description: `Exploited and critical ${page.name} vulnerabilities with write-ups: who is affected, how to check your version, and how to fix it.`,
+      image: '/og-image.jpg',
+      imageAlt: `${page.name} CVEs`,
+      ogType: 'website',
+    })
+  );
 }
 
 export default async function SecurityProductPage({
@@ -106,12 +109,7 @@ export default async function SecurityProductPage({
             </h2>
             <ul className="space-y-3">
               {cves.map((c) => (
-                <CveRow
-                  key={c.id}
-                  item={toListItem(c)}
-                  href={`/security/cve/${c.id}`}
-                  names={names}
-                />
+                <CveRow key={c.id} item={toListItem(c)} built names={names} />
               ))}
             </ul>
           </section>
