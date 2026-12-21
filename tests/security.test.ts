@@ -30,7 +30,7 @@ import {
   stateToFilters,
   stateToQuery,
 } from '@/components/security/security-search';
-import { mainNavigation } from '@/components/header/nav-items';
+import { dropdownNavigation } from '@/components/header/nav-items';
 import { contentSection } from '@/components/footer/footer-data';
 
 vi.mock('next/navigation', () => ({
@@ -234,8 +234,9 @@ describe('search filters', () => {
     });
   });
 
-  it('puts Security in the header and the footer', () => {
-    expect(mainNavigation.map((i) => i.href)).toContain('/security');
+  it('puts Security in the header dropdown and the footer', () => {
+    const dropdownHrefs = Object.values(dropdownNavigation).flat().flatMap((section) => section.items.map((item) => item.href));
+    expect(dropdownHrefs).toContain('/security');
     expect(contentSection.links.map((l) => l.href)).toContain('/security');
   });
 });

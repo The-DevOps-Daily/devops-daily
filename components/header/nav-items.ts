@@ -104,7 +104,6 @@ export const mainNavigation: MainNavItem[] = [
   { label: 'Home', href: '/', icon: Home },
   { label: 'Posts', href: '/posts', icon: FileText },
   { label: 'Guides', href: '/guides', icon: BookOpen },
-  { label: 'Security', href: '/security', icon: ShieldAlert },
   // The badge shows the launch offer while it runs (lib/pro/pricing.ts).
   { label: 'Pro', href: '/pro', icon: GraduationCap, badge: proNavBadge() },
 ];
@@ -232,6 +231,12 @@ export const dropdownNavigation: Record<string, NavSection[]> = {
       description: 'Discover by topic and author',
       color: 'purple',
       items: [
+        {
+          label: 'Security',
+          href: '/security',
+          description: 'New CVEs and what to patch',
+          icon: ShieldAlert,
+        },
         {
           label: 'News',
           href: '/news',
