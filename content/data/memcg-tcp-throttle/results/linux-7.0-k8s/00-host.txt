@@ -1,0 +1,64 @@
+## date
+2026-12-02T08:54:02Z
+## os
+Ubuntu 26.04.1 LTS
+## kernel
+7.0.0-43-generic
+## cpu
+2
+model name	: DO-Regular
+## memory
+               total        used        free      shared  buff/cache   available
+Mem:            3910         449         158           4        3573        3461
+Swap:              0           0           0
+## swap
+Filename				Type		Size		Used		Priority
+## zswap
+N
+## lru_gen
+0x0007
+## thp
+always [madvise] never
+## cgroup
+cgroup2fs
+cpu memory pids
+## cmdline
+BOOT_IMAGE=/vmlinuz-7.0.0-43-generic root=UUID=d8ce1de9-9053-44ed-a3d3-59a0c2067427 ro console=tty1 console=ttyS0 net.ifnames=0 biosdevname=0
+## memory.events keys in a fresh cgroup
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0
+## sysctl
+net.ipv4.tcp_rmem = 4096	131072	30582752
+net.ipv4.tcp_wmem = 4096	16384	4194304
+net.ipv4.tcp_mem = 44796	59731	89592
+net.ipv4.tcp_congestion_control = cubic
+net.ipv4.tcp_moderate_rcvbuf = 1
+net.core.rmem_max = 4194304
+net.core.wmem_max = 4194304
+net.ipv4.tcp_adv_win_scale = 1
+vm.dirty_ratio = 20
+vm.dirty_background_ratio = 10
+vm.swappiness = 60
+vm.min_free_kbytes = 67584
+## HZ
+CONFIG_HZ=1000
+## memcg config
+CONFIG_MEMCG=y
+## rtt to peer
+20 packets transmitted, 20 received, 0% packet loss, time 3817ms
+rtt min/avg/max/mdev = 20.737/22.250/29.381/2.528 ms
+## disk
+/dev/vda1        77G   12G   66G  15% /
+NAME  SIZE ROTA MODEL
+vda    80G    1 
+vdb   490K    1 
+## versions
+Python 3.14.4
+bpftrace v0.25.0
+systemd 259 (259.9-0ubuntu0.1)
+ss utility, iproute2-6.19.0

@@ -92,6 +92,7 @@ export function getSocialImagePath(
     | 'challenges'
     | 'tools'
     | 'learning-paths'
+    | 'data'
 ): string {
   return getExistingImagePath(type, slug, SOCIAL_IMAGE_EXTENSIONS, true) || '/og-image.jpg';
 }
