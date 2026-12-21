@@ -109,7 +109,7 @@ export function SecurityLists({
               <h2 id={s.id} className="text-2xl font-bold">
                 {s.title}
               </h2>
-              <a href={s.more.href} className="text-sm text-primary hover:underline">
+              <a href={s.more.href} className="shrink-0 text-sm text-primary hover:underline">
                 {s.more.label}
               </a>
             </div>
