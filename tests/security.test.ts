@@ -1,0 +1,663 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  apiGet,
+  cveQuery,
+  isCveDetail,
+  normalizeCveId,
+  safeUrl,
+  SecurityApiError,
+} from '@/lib/security/api';
+import {
+  cveIdFromLocation,
+  hasStaticPage,
+  securityFallback,
+  withSecurityFeed,
+} from '@/lib/security/links';
+import {
+  EMPTY_PARAM,
+  getProductPages,
+  getStaticRule,
+  loadSnapshot,
+  KEV_DAYS,
+  MAX_STATIC_CVE_PAGES,
+  parseSnapshot,
+  withPlaceholder,
+} from '@/lib/security/snapshot';
+import { fetchSnapshot, kevDaily, renderSecurityFeed } from '@/scripts/fetch-security-data';
+import { cvssChips, daysBefore, shortTitle } from '@/lib/security/format';
+import { matchesFilter } from '@/components/security/security-lists';
+import type { CveDetail, CveListItem, SecuritySnapshot } from '@/lib/security/types';
+import {
+  stateFromQuery,
+  stateToFilters,
+  stateToQuery,
+} from '@/components/security/security-search';
+import { dropdownNavigation } from '@/components/header/nav-items';
+import { contentSection } from '@/components/footer/footer-data';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push() {}, replace() {}, prefetch() {} }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/security',
+}));
+
+function cve(id: string, over: Partial<CveDetail> = {}): CveDetail {
+  return {
+    id,
+    published: '2026-12-01T10:00:00.000Z',
+    modified: '2026-12-02T10:00:00.000Z',
+    status: 'Analyzed',
+    title: `Command injection in GlobalProtect (${id})`,
+    description: 'A command injection flaw lets an unauthenticated attacker run code as root.',
+    cvss: 10,
+    cvss_version: '3.1',
+    cvss_vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H',
+    severity: 'critical',
+    cwes: ['CWE-77'],
+    kev: {
+      added: '2026-12-15',
+      due: '2027-01-05',
+      action: 'Apply mitigations per vendor instructions.',
+      name: 'PAN-OS',
+      ransomware: false,
+    },
+    epss: { score: 0.94, percentile: 0.99, date: '2026-12-19' },
+    tier: 'A',
+    products: ['pan-os'],
+    refs: [
+      { url: 'https://security.paloaltonetworks.com/CVE-2024-3400', tags: ['Vendor Advisory'] },
+    ],
+    advisories: [],
+    writeup: {
+      tldr: {
+        text: 'Unauthenticated attackers can run code as root on PAN-OS firewalls with GlobalProtect.',
+        sources: [1],
+      },
+      how_scary: {
+        level: 'act-now',
+        reason: { text: 'It is in the CISA KEV catalog.', sources: [2] },
+        adjusted: false,
+      },
+      affected: [{ text: 'PAN-OS 10.2.0 before 10.2.9-h1', sources: [1] }],
+      how_to_check: [
+        {
+          command: 'show system info | match sw-version',
+          note: 'Compare the version with the ranges above.',
+          sources: [1],
+        },
+      ],
+      fix: [{ text: 'Upgrade PAN-OS to 10.2.9-h1 or later.', sources: [1] }],
+      sources: [
+        { n: 1, label: 'NVD record', url: 'https://nvd.nist.gov/vuln/detail/CVE-2024-3400' },
+        { n: 2, label: 'CISA KEV entry', url: 'javascript:alert(1)' },
+      ],
+    },
+    written: '2026-12-16T08:00:00.000Z',
+    ...over,
+  };
+}
+
+function listItem(id: string, over: Partial<CveListItem> = {}): CveListItem {
+  return {
+    id,
+    published: '2026-12-10T00:00:00.000Z',
+    title: `Title ${id}`,
+    cvss: 9.8,
+    severity: 'critical',
+    kev: '2026-12-18',
+    epss: 0.5,
+    tier: 'A',
+    products: ['pan-os'],
+    tldr: null,
+    written: null,
+    ...over,
+  };
+}
+
+const SNAPSHOT: SecuritySnapshot = {
+  fetchedAt: '2026-12-20T05:00:00.000Z',
+  cves: [
+    cve('CVE-2024-3400'),
+    cve('CVE-2024-0012', { kev: null }),
+    cve('CVE-2026-1111', { products: ['nginx'] }),
+  ],
+  products: [
+    {
+      slug: 'pan-os',
+      name: 'PAN-OS',
+      category: 'vpn-edge',
+      category_name: 'VPN, firewall and edge appliances',
+      count: 42,
+    },
+    {
+      slug: 'nginx',
+      name: 'NGINX',
+      category: 'web-server',
+      category_name: 'Web servers and proxies',
+      count: 7,
+    },
+  ],
+  recentKev: [listItem('CVE-2024-3400'), listItem('CVE-2026-9999')],
+  latestCritical: [listItem('CVE-2026-1111', { kev: null })],
+  stats: { cves: 1000, tier_a: 100, written: 3, kev: 20, synced: null, kev_synced: null },
+  kevDaily: Array.from({ length: 30 }, (_, i) => ({
+    date: daysBefore('2026-12-20T00:00:00Z', 29 - i),
+    count: i % 3,
+  })),
+};
+
+function writeSnapshot(data: unknown): string {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'dd-security-')), 'snapshot.json');
+  writeFileSync(file, JSON.stringify(data));
+  return file;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('API client', () => {
+  it('normalizes CVE ids and builds only valid queries', () => {
+    expect(normalizeCveId(' cve-2024-3400 ')).toBe('CVE-2024-3400');
+    expect(normalizeCveId('CVE-24-1')).toBeNull();
+    expect(
+      cveQuery({
+        q: ' ssh ',
+        severity: 'high',
+        product: 'openssh',
+        kev: true,
+        from: '2026-12-01',
+        tierA: true,
+        limit: 500,
+      })
+    ).toBe('q=ssh&severity=high&product=openssh&kev=1&from=2026-12-01&tier=a&limit=50');
+    expect(cveQuery({ severity: 'bogus' as never, product: '../x', from: 'yesterday' })).toBe('');
+  });
+
+  it('keeps only http(s) links', () => {
+    expect(safeUrl('https://nvd.nist.gov/x')).toBe('https://nvd.nist.gov/x');
+    expect(safeUrl('javascript:alert(1)')).toBeNull();
+    expect(safeUrl('not a url')).toBeNull();
+  });
+
+  it('checks the detail shape', () => {
+    expect(isCveDetail(cve('CVE-2024-3400'))).toBe(true);
+    expect(isCveDetail(cve('CVE-2024-3400', { writeup: null }))).toBe(true);
+    expect(isCveDetail({ ...cve('CVE-2024-3400'), writeup: { tldr: 'x' } })).toBe(false);
+    expect(isCveDetail({ id: '<script>' })).toBe(false);
+    const noCwes: Partial<CveDetail> = cve('CVE-2024-3400');
+    delete noCwes.cwes;
+    expect(isCveDetail(noCwes)).toBe(false);
+    expect(isCveDetail(cve('CVE-2024-3400', { kev: { added: 1 } as never }))).toBe(false);
+    const w = cve('CVE-2024-3400').writeup!;
+    expect(
+      isCveDetail(
+        cve('CVE-2024-3400', {
+          writeup: { ...w, how_scary: { ...w.how_scary, level: 'meh' as never } },
+        })
+      )
+    ).toBe(false);
+    expect(
+      isCveDetail(cve('CVE-2024-3400', { writeup: { ...w, sources: [{ n: '1' } as never] } }))
+    ).toBe(false);
+  });
+
+  it('reports the API error message', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response(JSON.stringify({ error: 'Unknown severity' }), { status: 400 })
+      )
+    );
+    await expect(apiGet('/cves?severity=x')).rejects.toMatchObject({
+      status: 400,
+      message: 'Unknown severity',
+    });
+    await expect(apiGet('/cves')).rejects.toBeInstanceOf(SecurityApiError);
+  });
+});
+
+describe('format', () => {
+  it('shortens KEV-style titles to the product and the weakness people search for', () => {
+    expect(
+      shortTitle(
+        'Microsoft Exchange Server Improper Neutralization of Input During Web Page Generation (Cross-site Scripting) Vulnerability'
+      )
+    ).toBe('Microsoft Exchange Server Cross-site Scripting');
+    expect(
+      shortTitle(
+        "F5 BIG-IP APM Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection') Vulnerability"
+      )
+    ).toBe('F5 BIG-IP APM Eval Injection');
+    expect(shortTitle('Mitel MiCollab Use of Hard-coded Credentials Vulnerability')).toBe(
+      'Mitel MiCollab Hard-coded Credentials'
+    );
+    const long = shortTitle('word '.repeat(30), 40);
+    expect(long.length).toBeLessThanOrEqual(40);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('turns a CVSS vector into plain chips and ignores unknown vectors', () => {
+    expect(cvssChips('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H').map((c) => c.label)).toEqual([
+      'Network',
+      'No login needed',
+      'No user action',
+      'High impact',
+      'Reaches other systems',
+    ]);
+    expect(cvssChips('CVSS:3.0/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:N/A:N').map((c) => c.label)).toEqual([
+      'Local access',
+      'Hard to pull off',
+      'Needs a login',
+      'Needs a user action',
+      'Low impact',
+    ]);
+    expect(
+      cvssChips('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N').map(
+        (c) => c.label
+      )
+    ).toEqual(['Network', 'No login needed', 'No user action', 'High impact']);
+    expect(cvssChips('AV:N/AC:L/Au:N/C:P/I:P/A:P')).toEqual([]);
+    expect(cvssChips(null)).toEqual([]);
+  });
+
+  it('filters the lists by pills and product text', () => {
+    const names = { 'pan-os': 'PAN-OS' };
+    const kev = listItem('CVE-1', { written: '2026-12-16T00:00:00Z' });
+    const plain = listItem('CVE-2', {
+      kev: null,
+      severity: 'high',
+      products: [],
+      title: 'Mitel X',
+    });
+    const none = { kev: false, critical: false, written: false, q: '' };
+    expect(matchesFilter(plain, none, names)).toBe(true);
+    expect(matchesFilter(plain, { ...none, kev: true }, names)).toBe(false);
+    expect(matchesFilter(plain, { ...none, critical: true }, names)).toBe(false);
+    expect(matchesFilter(kev, { ...none, written: true, critical: true }, names)).toBe(true);
+    expect(matchesFilter(kev, { ...none, q: 'pan-os' }, names)).toBe(true);
+    expect(matchesFilter(plain, { ...none, q: 'mitel' }, names)).toBe(true);
+    expect(matchesFilter(plain, { ...none, q: 'exchange' }, names)).toBe(false);
+  });
+});
+
+describe('search filters', () => {
+  it('reads only known filter values from the address and maps them to the API', () => {
+    const products = new Set(['nginx']);
+    const s = stateFromQuery('q=ssh&severity=high&product=nginx&kev=1&period=30&x=1', products);
+    expect(s).toEqual({ q: 'ssh', severity: 'high', product: 'nginx', kev: true, period: '30' });
+    expect(stateToQuery(s)).toBe('q=ssh&severity=high&product=nginx&kev=1&period=30');
+    expect(stateToFilters(s, '2026-12-20T12:00:00Z')).toEqual({
+      q: 'ssh',
+      severity: 'high',
+      product: 'nginx',
+      kev: true,
+      from: '2026-11-21',
+    });
+    expect(stateFromQuery('severity=nope&product=evil&period=2', products)).toEqual({
+      q: '',
+      severity: '',
+      product: '',
+      kev: false,
+      period: '',
+    });
+  });
+
+  it('puts Security in the header dropdown and the footer', () => {
+    const dropdownHrefs = Object.values(dropdownNavigation)
+      .flat()
+      .flatMap((section) => section.items.map((item) => item.href));
+    expect(dropdownHrefs).toContain('/security');
+    expect(contentSection.links.map((l) => l.href)).toContain('/security');
+  });
+});
+
+describe('links', () => {
+  it('knows which CVE rows from the API have a static page in this build', () => {
+    const rule = { builtAt: '2026-12-20T05:00:00.000Z', minWritten: null };
+    const written = { tier: 'A' as const, written: '2026-12-16T08:00:00.000Z', kev: null };
+    expect(hasStaticPage(written, rule)).toBe(true);
+    expect(hasStaticPage({ ...written, written: null }, rule)).toBe(false);
+    expect(hasStaticPage({ ...written, tier: 'B' }, rule)).toBe(false);
+    // Written after the build, a build without write-up pages, or past the cap.
+    expect(hasStaticPage({ ...written, written: '2026-12-20T06:00:00.000Z' }, rule)).toBe(false);
+    expect(hasStaticPage(written, { builtAt: null, minWritten: null })).toBe(false);
+    const capped = { ...rule, minWritten: '2026-12-17T00:00:00.000Z' };
+    expect(hasStaticPage(written, capped)).toBe(false);
+    expect(hasStaticPage({ ...written, kev: '2026-12-01' }, capped)).toBe(true);
+  });
+
+  it('reads the CVE from the path, or from ?id= on old links', () => {
+    expect(cveIdFromLocation('/security/cve/CVE-2026-12345', '')).toBe('CVE-2026-12345');
+    expect(cveIdFromLocation('/security/cve/cve-2026-12345/', '')).toBe('CVE-2026-12345');
+    expect(cveIdFromLocation('/security/cve', '?id=cve-2024-3400')).toBe('CVE-2024-3400');
+    expect(cveIdFromLocation('/security/cve', '')).toBeNull();
+    expect(cveIdFromLocation('/security/cve/404', '')).toBeNull();
+    expect(cveIdFromLocation('/security/cve/../../etc', '')).toBeNull();
+  });
+
+  it('lets the 404 page hand missing product pages to the search', () => {
+    expect(securityFallback('/security/products/nginx')).toBe('/security?product=nginx');
+    expect(securityFallback('/security/cve/CVE-2026-12345')).toBeNull();
+    expect(securityFallback('/posts/missing')).toBeNull();
+  });
+
+  it('adds the write-ups feed and keeps the canonical', () => {
+    const meta = withSecurityFeed({ title: 'x', alternates: { canonical: '/security' } });
+    expect(meta.alternates?.canonical).toBe('/security');
+    expect(meta.alternates?.types?.['application/rss+xml']).toEqual([
+      { url: '/security/feed.xml', title: 'DevOps Daily: Security' },
+    ]);
+  });
+});
+
+describe('snapshot', () => {
+  it('drops malformed, duplicate and unwritten CVEs and caps the static pages', () => {
+    const many = Array.from({ length: MAX_STATIC_CVE_PAGES + 50 }, (_, i) =>
+      cve(`CVE-2026-${10000 + i}`)
+    );
+    const parsed = parseSnapshot({
+      ...SNAPSHOT,
+      cves: [
+        cve('CVE-2024-3400'),
+        cve('CVE-2024-3400'),
+        cve('CVE-2024-0001', { writeup: null }),
+        { id: 'bad' },
+        ...many,
+      ],
+    });
+    expect(parsed.cves[0]!.id).toBe('CVE-2024-3400');
+    expect(parsed.cves.filter((c) => c.id === 'CVE-2024-3400')).toHaveLength(1);
+    expect(parsed.cves.some((c) => c.writeup === null)).toBe(false);
+    expect(parsed.cves).toHaveLength(MAX_STATIC_CVE_PAGES);
+    expect(parseSnapshot(null).cves).toEqual([]);
+    const partial = parseSnapshot({
+      ...SNAPSHOT,
+      stats: { cves: 5 },
+      recentKev: undefined,
+      products: [{ slug: 'x', name: 'X' }],
+    });
+    expect(partial.stats).toBeNull();
+    expect(partial.recentKev).toBeNull();
+    expect(partial.products).toEqual([]);
+    expect(parseSnapshot(SNAPSHOT).kevDaily).toHaveLength(KEV_DAYS);
+    expect(
+      parseSnapshot({ ...SNAPSHOT, kevDaily: SNAPSHOT.kevDaily!.slice(1) }).kevDaily
+    ).toBeNull();
+    expect(
+      parseSnapshot({ ...SNAPSHOT, kevDaily: SNAPSHOT.kevDaily!.map((d) => ({ ...d, count: -1 })) })
+        .kevDaily
+    ).toBeNull();
+  });
+
+  it('falls back to no pages when the snapshot is missing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const snap = loadSnapshot('/nonexistent/snapshot.json');
+    expect(snap.cves).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    expect(withPlaceholder('id', [])).toEqual([{ id: EMPTY_PARAM }]);
+    expect(withPlaceholder('id', ['CVE-1'])).toEqual([{ id: 'CVE-1' }]);
+  });
+});
+
+describe('build-time fetch', () => {
+  const page = (items: unknown[], next: string | null = null) => ({ items, next });
+
+  it('takes KEV write-ups first, then the newest others, up to the cap', async () => {
+    const calls: string[] = [];
+    const get = async <T>(p: string): Promise<T> => {
+      calls.push(p);
+      if (p.startsWith('/tier-a?kev=1')) {
+        return (
+          p.includes('cursor')
+            ? page([cve('CVE-2024-0002')])
+            : page([cve('CVE-2024-0001')], '2026-12-16T08:00:00.000Z~1')
+        ) as T;
+      }
+      if (p.startsWith('/tier-a?kev=0'))
+        return page([cve('CVE-2026-0005', { kev: null }), { id: 'broken' }]) as T;
+      if (p === '/products') return { items: SNAPSHOT.products } as T;
+      if (p.startsWith('/kev')) return { items: [listItem('CVE-2024-0001')] } as T;
+      if (p.startsWith('/cves')) return { items: [listItem('CVE-2026-0005')] } as T;
+      return SNAPSHOT.stats as T;
+    };
+    const snap = await fetchSnapshot(get, new Date('2026-12-20T05:00:00Z'));
+    expect(snap.cves.map((c) => c.id)).toEqual(['CVE-2024-0001', 'CVE-2024-0002', 'CVE-2026-0005']);
+    expect(calls).toContain('/kev?since=2026-12-14&limit=20');
+    expect(snap.products).toHaveLength(2);
+    expect(snap.recentKev).toHaveLength(1);
+  });
+
+  it('counts KEV additions per day over every page, or gives up', async () => {
+    const get = async <T>(p: string): Promise<T> =>
+      (p.includes('cursor')
+        ? page([
+            listItem('CVE-2026-0003', { kev: '2026-11-21' }),
+            listItem('CVE-2026-0004', { kev: '2026-11-20' }),
+          ])
+        : page(
+            [
+              listItem('CVE-2026-0001', { kev: '2026-12-20' }),
+              listItem('CVE-2026-0002', { kev: '2026-12-20' }),
+            ],
+            'c1'
+          )) as T;
+    const days = (await kevDaily(get, new Date('2026-12-20T05:00:00Z')))!;
+    expect(days).toHaveLength(KEV_DAYS);
+    expect(days[0]).toEqual({ date: '2026-11-21', count: 1 });
+    expect(days.at(-1)).toEqual({ date: '2026-12-20', count: 2 });
+    expect(days.reduce((n, d) => n + d.count, 0)).toBe(3);
+
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const endless = async <T>(): Promise<T> => page([], 'again') as T;
+    expect(await kevDaily(endless, new Date())).toBeNull();
+  });
+
+  it('never throws when the API is down', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const get = async () => {
+      throw new Error('ECONNREFUSED');
+    };
+    const snap = await fetchSnapshot(get as never);
+    expect(snap).toMatchObject({
+      cves: [],
+      products: [],
+      recentKev: null,
+      latestCritical: null,
+      stats: null,
+      kevDaily: null,
+    });
+  });
+
+  it('keeps the live write-ups when the API is down or answers in part', async () => {
+    const now = new Date('2026-12-20T05:00:00Z');
+    const old: SecuritySnapshot = {
+      ...SNAPSHOT,
+      fetchedAt: '2026-12-19T05:00:00.000Z',
+      cves: [
+        cve('CVE-2026-0101'),
+        cve('CVE-2026-0102', { kev: null }),
+        cve('CVE-2026-0103', { kev: null }),
+      ],
+    };
+    const down = async () => {
+      throw new Error('down');
+    };
+    const snap = await fetchSnapshot(down as never, now, async () => old);
+    expect(snap.cves).toEqual(old.cves);
+    expect(snap.products).toEqual(old.products);
+    expect(snap.fetchedAt).toBe(old.fetchedAt);
+    expect((await fetchSnapshot(down as never, now, async () => null)).cves).toEqual([]);
+
+    // Page 2 of the non-KEV list fails: the fresh copy wins, nothing is lost.
+    const fresh = cve('CVE-2026-0102', { kev: null, title: 'Fresh' });
+    const partial = async <T>(p: string): Promise<T> => {
+      if (p.startsWith('/tier-a?kev=1')) return page([]) as T;
+      if (p.startsWith('/tier-a') && !p.includes('cursor')) return page([fresh], 'c1') as T;
+      throw new Error('limit');
+    };
+    const merged = await fetchSnapshot(partial, now, async () => old);
+    expect(merged.cves.map((c) => c.id)).toEqual([
+      'CVE-2026-0101',
+      'CVE-2026-0102',
+      'CVE-2026-0103',
+    ]);
+    expect(merged.cves[1]!.title).toBe('Fresh');
+  });
+
+  it('writes an escaped RSS feed of the newest write-ups', () => {
+    const feed = renderSecurityFeed(
+      [cve('CVE-2024-3400', { title: 'A <b> & "c"' })],
+      new Date('2026-12-20T00:00:00Z')
+    );
+    expect(feed).toContain('<title>CVE-2024-3400: A &lt;b&gt; &amp; &quot;c&quot;</title>');
+    expect(feed).toContain('<link>https://devops-daily.com/security/cve/CVE-2024-3400</link>');
+    expect(renderSecurityFeed([])).toContain('<channel>');
+  });
+});
+
+describe('pages', () => {
+  beforeAll(() => {
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot(SNAPSHOT);
+  });
+
+  it('builds a static page per write-up with the article sections, badges and JSON-LD', async () => {
+    const mod = await import('@/app/security/cve/[id]/page');
+    expect((await mod.generateStaticParams()).map((p) => p.id)).toEqual([
+      'CVE-2024-3400',
+      'CVE-2024-0012',
+      'CVE-2026-1111',
+    ]);
+    const params = Promise.resolve({ id: 'CVE-2024-3400' });
+    const meta = await mod.generateMetadata({ params });
+    expect(meta.alternates?.canonical).toBe('/security/cve/CVE-2024-3400');
+    expect((meta.title as { absolute: string }).absolute).toBe(
+      'CVE-2024-3400: Command injection in GlobalProtect (CVE-2024-3400) | DevOps Daily'
+    );
+    expect(meta.description).toMatch(/^Critical \(CVSS 10\.0\), exploited in the wild\. /);
+    expect(JSON.stringify(meta.openGraph)).toContain('/images/security/cve.jpg');
+    const html = renderToStaticMarkup(await mod.default({ params }));
+    for (const text of [
+      'TL;DR',
+      'How scary is it?',
+      'Act now',
+      'Are you affected?',
+      'How to check',
+      'What to do',
+      'Sources',
+      'Exploited (KEV)',
+      'CVSS 10.0',
+      'EPSS 94%',
+    ]) {
+      expect(html, text).toContain(text);
+    }
+    expect(html).toContain('show system info | match sw-version');
+    expect(html).toContain('id="src-1"');
+    expect(html).not.toContain('javascript:alert');
+    expect(html).toContain('"@type":"TechArticle"');
+    expect(html).toContain('"identifier":"CVE-2024-3400"');
+    expect(html).toContain('"@type":"BreadcrumbList"');
+    for (const chip of ['Network', 'No login needed', 'No user action', 'High impact']) {
+      expect(html, chip).toContain(`>${chip}</li>`);
+    }
+    for (const step of ['Published', 'Exploited (KEV)', 'Write-up', 'CISA due date']) {
+      expect(html, step).toContain(`>${step}</p>`);
+    }
+    expect(html).toContain('aria-label="Copy command"');
+    expect(html).toContain('Higher than 99% of CVEs');
+    // Each meter segment keeps its own level colour.
+    expect(html).toMatch(
+      /bg-slate-400[^"]*"[^>]*><\/span><span class="h-2.5 rounded-full bg-yellow-400/
+    );
+    expect(html).toContain('https://devops-daily.com/security/cve/CVE-2024-3400');
+  });
+
+  it('links every index row to its /security/cve/<id> path', async () => {
+    const { default: SecurityPage, metadata } = await import('@/app/security/page');
+    const html = renderToStaticMarkup(createElement(SecurityPage));
+    expect(html).toContain('Actively exploited this week');
+    expect(html).toContain('href="/security/cve/CVE-2024-3400"');
+    expect(html).toContain('href="/security/cve/CVE-2026-9999"');
+    expect(html).not.toContain('/security/cve?id=');
+    expect(html).toContain('href="/security/feed.xml"');
+    expect(html).toContain('Browse by product');
+    expect(html).toContain('Search all CVEs');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('added to KEV in 30 days');
+    expect(JSON.stringify(metadata.openGraph)).toContain('/images/security/index.jpg');
+  }, 60_000);
+
+  it('tells the browser which write-ups have static pages', () => {
+    expect(getStaticRule()).toEqual({ builtAt: SNAPSHOT.fetchedAt, minWritten: null });
+  });
+
+  it('makes product pages only for products with enough write-ups', async () => {
+    expect(getProductPages().map((p) => p.slug)).toEqual(['pan-os']);
+    const mod = await import('@/app/security/products/[slug]/page');
+    expect(await mod.generateStaticParams()).toEqual([{ slug: 'pan-os' }]);
+    // Two write-ups: built for the links, kept out of the index.
+    const meta = await mod.generateMetadata({ params: Promise.resolve({ slug: 'pan-os' }) });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    const html = renderToStaticMarkup(
+      await mod.default({ params: Promise.resolve({ slug: 'pan-os' }) })
+    );
+    expect(html).toContain('PAN-OS write-ups');
+    expect(html).toContain('href="/security/cve/CVE-2024-0012"');
+  });
+
+  it('adds the section, write-ups and product pages with 3+ write-ups to the sitemap', async () => {
+    const { default: sitemap } = await import('@/app/sitemap');
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls).toContain('https://devops-daily.com/security');
+    expect(urls).toContain('https://devops-daily.com/security/cve/CVE-2024-3400');
+    expect(urls).not.toContain('https://devops-daily.com/security/products/pan-os');
+    expect(urls).not.toContain(`https://devops-daily.com/security/cve/${EMPTY_PARAM}`);
+
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({
+      ...SNAPSHOT,
+      cves: [...SNAPSHOT.cves, cve('CVE-2026-2222')],
+    });
+    const more = (await sitemap()).map((e) => e.url);
+    expect(more).toContain('https://devops-daily.com/security/products/pan-os');
+    const mod = await import('@/app/security/products/[slug]/page');
+    const meta = await mod.generateMetadata({ params: Promise.resolve({ slug: 'pan-os' }) });
+    expect(meta.robots).toBeUndefined();
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot(SNAPSHOT);
+  }, 60_000);
+
+  it('says so when a list could not be loaded, instead of showing it empty', async () => {
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({ ...SNAPSHOT, recentKev: null });
+    const { default: SecurityPage } = await import('@/app/security/page');
+    const html = renderToStaticMarkup(createElement(SecurityPage));
+    expect(html).toContain('could not be loaded when the page was built');
+    expect(html).not.toContain('CISA added no CVEs');
+  });
+
+  it("shows CISA's required action when the write-up has no fix", async () => {
+    const noFix = cve('CVE-2024-3400');
+    noFix.writeup = { ...noFix.writeup!, fix: [] };
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({ ...SNAPSHOT, cves: [noFix] });
+    const mod = await import('@/app/security/cve/[id]/page');
+    const html = renderToStaticMarkup(
+      await mod.default({ params: Promise.resolve({ id: 'CVE-2024-3400' }) })
+    );
+    expect(html).toContain('required action: Apply mitigations per vendor instructions.');
+  });
+
+  it('builds a noindex placeholder when there is no data', async () => {
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({});
+    const mod = await import('@/app/security/cve/[id]/page');
+    expect(await mod.generateStaticParams()).toEqual([{ id: EMPTY_PARAM }]);
+    const params = Promise.resolve({ id: EMPTY_PARAM });
+    expect((await mod.generateMetadata({ params })).robots).toEqual({ index: false, follow: true });
+    expect(renderToStaticMarkup(await mod.default({ params }))).toContain(
+      'No CVE write-ups in this build'
+    );
+  });
+});

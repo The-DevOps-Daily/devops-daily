@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { readFileSync, readdirSync, statSync } from 'fs'
-import { join } from 'path'
+import { existsSync, readFileSync, readdirSync, statSync } from 'fs'
+import { dirname, join } from 'path'
 import * as cheerio from 'cheerio'
 
 /**
@@ -70,6 +70,12 @@ function urlExists(url: string, outDir: string): boolean {
     } catch {
       // File doesn't exist, continue
     }
+  }
+
+  // Cloudflare Pages serves the closest 404.html for a missing file. One
+  // below the root (security/cve/404.html) is a deliberate catch-all page.
+  for (let dir = dirname(path); dir !== '.' && dir !== '' && dir !== '/'; dir = dirname(dir)) {
+    if (existsSync(join(outDir, dir, '404.html'))) return true
   }
 
   return false

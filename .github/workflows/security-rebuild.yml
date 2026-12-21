@@ -1,0 +1,35 @@
+name: Daily rebuild for security pages
+
+# Cloudflare Pages builds the site on every push to main. CVE write-ups are
+# read from the security API at build time, so a quiet day would leave new
+# write-ups unbuilt; this triggers one build a day through a Pages deploy hook.
+# Needs the repository secret CF_PAGES_DEPLOY_HOOK (Pages project > Settings >
+# Builds > Deploy hooks, branch main). Without it the job only logs a notice.
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-rebuild
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger a Cloudflare Pages build
+        env:
+          HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::CF_PAGES_DEPLOY_HOOK is not set; no rebuild triggered."
+            exit 0
+          fi
+          # The hook URL is a secret: pass it on stdin, not on the command line.
+          printf 'url = "%s"\n' "$HOOK" | curl -fsS -X POST --config - -o /dev/null
+          echo "Build triggered."
