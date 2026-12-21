@@ -2,8 +2,10 @@
 // Reads the CVE data for the /security pages from the devops-daily-security
 // Worker's JSON API and writes .cache/security/snapshot.json (read by the
 // pages at build time) and public/security/feed.xml. Runs before `next build`.
-// Any failure (API down, timeout, odd answer) leaves an empty snapshot and an
-// empty feed: the build goes on with no static CVE pages.
+// The snapshot is also published as /security/snapshot.json. When the API is
+// down or answers in part, the build takes the missing write-ups from the live
+// copy, so pages that are online stay online. With no copy the build goes on
+// with no static CVE pages.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,11 +17,17 @@ import {
   isStats,
   SECURITY_API_URL,
 } from '../lib/security/api';
-import { KEV_DAYS, MAX_STATIC_CVE_PAGES, SNAPSHOT_FILE } from '../lib/security/snapshot';
+import {
+  KEV_DAYS,
+  MAX_STATIC_CVE_PAGES,
+  parseSnapshot,
+  SNAPSHOT_FILE,
+} from '../lib/security/snapshot';
 import { daysBefore } from '../lib/security/format';
 import type { CveDetail, KevDay, SecuritySnapshot } from '../lib/security/types';
 
 const FEED_FILE = path.join(process.cwd(), 'public', 'security', 'feed.xml');
+const PUBLIC_SNAPSHOT_FILE = path.join(process.cwd(), 'public', 'security', 'snapshot.json');
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://devops-daily.com';
 const API = (process.env.SECURITY_API_URL || SECURITY_API_URL).replace(/\/$/, '');
 const FEED_ITEMS = 50;
@@ -30,8 +38,27 @@ type Get = <T>(p: string) => Promise<T>;
 
 const defaultGet: Get = (p) => apiGet(p, { base: API, timeoutMs: 20_000 });
 
-/** Written Tier A CVEs, newest write-up first, until `max` or the end. */
-async function bulk(get: Get, kev: '1' | '0', max: number): Promise<CveDetail[]> {
+/** The snapshot of the live site, or null. */
+async function livePrevious(): Promise<SecuritySnapshot | null> {
+  try {
+    const res = await fetch(`${SITE}/security/snapshot.json`, {
+      signal: AbortSignal.timeout(20_000),
+    });
+    return res.ok ? parseSnapshot(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Written Tier A CVEs, newest write-up first, until `max` or the end.
+ * `complete` is false when a page could not be read.
+ */
+async function bulk(
+  get: Get,
+  kev: '1' | '0',
+  max: number
+): Promise<{ cves: CveDetail[]; complete: boolean }> {
   const out: CveDetail[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_BULK_PAGES && out.length < max; page++) {
@@ -41,19 +68,19 @@ async function bulk(get: Get, kev: '1' | '0', max: number): Promise<CveDetail[]>
     try {
       r = await get(`/tier-a?${qs}`);
     } catch (error) {
-      // Keep the pages already read; the rest waits for the next build.
       console.warn(
         `Security: /tier-a?${qs} failed (${String(error)}); keeping ${out.length} write-ups.`
       );
-      break;
+      return { cves: out, complete: false };
     }
-    for (const item of Array.isArray(r?.items) ? r.items : []) {
+    if (!Array.isArray(r?.items)) return { cves: out, complete: false };
+    for (const item of r.items) {
       if (isCveDetail(item) && item.writeup && out.length < max) out.push(item);
     }
     cursor = typeof r?.next === 'string' ? r.next : null;
     if (!cursor) break;
   }
-  return out;
+  return { cves: out, complete: true };
 }
 
 /** Pages of 50 for the KEV scan; the catalog had about 1,900 CVEs in Dec 2026. */
@@ -94,10 +121,11 @@ export async function kevDaily(get: Get, now: Date): Promise<KevDay[] | null> {
 /** KEV write-ups first (they matter most and stay), then the newest others. */
 export async function fetchSnapshot(
   get: Get = defaultGet,
-  now = new Date()
+  now = new Date(),
+  previous: () => Promise<SecuritySnapshot | null> = async () => null
 ): Promise<SecuritySnapshot> {
   const kev = await bulk(get, '1', MAX_STATIC_CVE_PAGES);
-  const others = await bulk(get, '0', MAX_STATIC_CVE_PAGES - kev.length);
+  const others = await bulk(get, '0', MAX_STATIC_CVE_PAGES - kev.cves.length);
   // null, not [], when a list could not be read: the page then says so
   // instead of claiming there was nothing.
   const items = async (p: string): Promise<unknown[] | null> => {
@@ -121,9 +149,26 @@ export async function fetchSnapshot(
       .catch(() => null),
     kevDaily(get, now),
   ]);
+  let cves = [...kev.cves, ...others.cves];
+  let fetchedAt = now.toISOString();
+  if (!kev.complete || !others.complete || !cves.length || !products.length) {
+    const old = await previous();
+    if (old?.cves.length) {
+      const read = new Set(cves.map((c) => c.id));
+      const all = [...cves, ...old.cves.filter((c) => !read.has(c.id))];
+      cves = [...all.filter((c) => c.kev), ...all.filter((c) => !c.kev)].slice(
+        0,
+        MAX_STATIC_CVE_PAGES
+      );
+      // Write-ups newer than the old copy may have no page: rows must not link to one.
+      fetchedAt = old.fetchedAt;
+      if (!products.length) products.push(...old.products);
+      console.warn(`Security: API answer incomplete; ${cves.length} write-ups with the live copy.`);
+    }
+  }
   return {
-    fetchedAt: now.toISOString(),
-    cves: [...kev, ...others],
+    fetchedAt,
+    cves,
     products,
     recentKev,
     latestCritical,
@@ -180,7 +225,7 @@ function write(file: string, body: string) {
 async function main() {
   let snapshot: SecuritySnapshot;
   try {
-    snapshot = await fetchSnapshot();
+    snapshot = await fetchSnapshot(defaultGet, new Date(), livePrevious);
   } catch (error) {
     console.warn(`Security: could not read ${API} (${String(error)}); building no CVE pages.`);
     snapshot = {
@@ -194,6 +239,7 @@ async function main() {
     };
   }
   write(SNAPSHOT_FILE, JSON.stringify(snapshot));
+  write(PUBLIC_SNAPSHOT_FILE, JSON.stringify(snapshot));
   write(FEED_FILE, renderSecurityFeed(snapshot.cves));
   const kev = snapshot.cves.filter((c) => c.kev).length;
   console.log(

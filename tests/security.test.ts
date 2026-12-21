@@ -475,6 +475,42 @@ describe('build-time fetch', () => {
     });
   });
 
+  it('keeps the live write-ups when the API is down or answers in part', async () => {
+    const now = new Date('2026-12-20T05:00:00Z');
+    const old: SecuritySnapshot = {
+      ...SNAPSHOT,
+      fetchedAt: '2026-12-19T05:00:00.000Z',
+      cves: [
+        cve('CVE-2026-0101'),
+        cve('CVE-2026-0102', { kev: null }),
+        cve('CVE-2026-0103', { kev: null }),
+      ],
+    };
+    const down = async () => {
+      throw new Error('down');
+    };
+    const snap = await fetchSnapshot(down as never, now, async () => old);
+    expect(snap.cves).toEqual(old.cves);
+    expect(snap.products).toEqual(old.products);
+    expect(snap.fetchedAt).toBe(old.fetchedAt);
+    expect((await fetchSnapshot(down as never, now, async () => null)).cves).toEqual([]);
+
+    // Page 2 of the non-KEV list fails: the fresh copy wins, nothing is lost.
+    const fresh = cve('CVE-2026-0102', { kev: null, title: 'Fresh' });
+    const partial = async <T>(p: string): Promise<T> => {
+      if (p.startsWith('/tier-a?kev=1')) return page([]) as T;
+      if (p.startsWith('/tier-a') && !p.includes('cursor')) return page([fresh], 'c1') as T;
+      throw new Error('limit');
+    };
+    const merged = await fetchSnapshot(partial, now, async () => old);
+    expect(merged.cves.map((c) => c.id)).toEqual([
+      'CVE-2026-0101',
+      'CVE-2026-0102',
+      'CVE-2026-0103',
+    ]);
+    expect(merged.cves[1]!.title).toBe('Fresh');
+  });
+
   it('writes an escaped RSS feed of the newest write-ups', () => {
     const feed = renderSecurityFeed(
       [cve('CVE-2024-3400', { title: 'A <b> & "c"' })],
