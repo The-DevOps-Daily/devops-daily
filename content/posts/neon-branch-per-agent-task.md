@@ -238,7 +238,6 @@ If you run more agents than that, split them across projects, or ask Neon to rai
 - The limit on other plans. We saw 20 running agent computes on Scale; we did not test Launch or Free.
 - Real agents. Our tasks are scripted, so they wait on nothing; a real agent spends most of its time thinking, which the cost table assumes but we did not measure.
 - Why the first-pass time drifted over the session.
-- Neon's own meter for the session's compute; the costs above come from our timings and the list prices.
 
 ## Run it yourself
 
