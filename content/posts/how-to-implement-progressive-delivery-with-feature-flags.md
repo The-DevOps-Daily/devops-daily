@@ -151,6 +151,8 @@ For production workloads, you will want a dedicated feature flag service rather 
 | Flagsmith | Both | Flexible deployment with open-source core |
 | OpenFeature | SDK Standard | Vendor-neutral feature flag abstraction |
 
+If you self-host, measure how fast a change reaches your services and what they do when the flag server is down. We did that for [self-hosted Unleash with 100 SDK clients](/posts/unleash-flag-propagation).
+
 Here is an example using **OpenFeature** with the Flagsmith provider, which gives you vendor independence:
 
 ```javascript
