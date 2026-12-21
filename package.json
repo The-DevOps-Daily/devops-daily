@@ -124,7 +124,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "0.5.20",
@@ -136,13 +136,13 @@
     "eslint": "^9.39.2",
     "eslint-config-next": "16.5.1",
     "fast-glob": "^3.3.3",
-    "postcss": "^8.5.34",
-    "prettier": "^3.10.2",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vitest": "^5.1.2"
   },
   "pnpm": {
