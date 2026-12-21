@@ -15,9 +15,9 @@ import {
   isStats,
   SECURITY_API_URL,
 } from '../lib/security/api';
-import { MAX_STATIC_CVE_PAGES, SNAPSHOT_FILE } from '../lib/security/snapshot';
+import { KEV_DAYS, MAX_STATIC_CVE_PAGES, SNAPSHOT_FILE } from '../lib/security/snapshot';
 import { daysBefore } from '../lib/security/format';
-import type { CveDetail, SecuritySnapshot } from '../lib/security/types';
+import type { CveDetail, KevDay, SecuritySnapshot } from '../lib/security/types';
 
 const FEED_FILE = path.join(process.cwd(), 'public', 'security', 'feed.xml');
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://devops-daily.com';
@@ -56,6 +56,41 @@ async function bulk(get: Get, kev: '1' | '0', max: number): Promise<CveDetail[]>
   return out;
 }
 
+/** Pages of 50 for the KEV scan; the catalog had about 1,900 CVEs in Dec 2026. */
+const MAX_KEV_PAGES = 80;
+
+/**
+ * CVEs added to KEV per day for the last KEV_DAYS days, today included. The
+ * API has no per-day count and /kev stops at 50, so this reads every KEV CVE
+ * (sorted by publish date, so an old CVE added today can be on any page).
+ * null when the scan fails or does not finish: no chart beats a wrong one.
+ */
+export async function kevDaily(get: Get, now: Date): Promise<KevDay[] | null> {
+  const days = Array.from({ length: KEV_DAYS }, (_, i) =>
+    daysBefore(now.toISOString(), KEV_DAYS - 1 - i)
+  );
+  const counts = new Map(days.map((d) => [d, 0]));
+  let cursor: string | null = null;
+  try {
+    for (let page = 0; page < MAX_KEV_PAGES; page++) {
+      const qs = new URLSearchParams({ kev: '1', limit: '50' });
+      if (cursor) qs.set('cursor', cursor);
+      const r = await get<{ items?: unknown[]; next?: unknown }>(`/cves?${qs}`);
+      for (const item of Array.isArray(r?.items) ? r.items : []) {
+        if (!isListItem(item) || !item.kev) continue;
+        const day = item.kev.slice(0, 10);
+        if (counts.has(day)) counts.set(day, counts.get(day)! + 1);
+      }
+      cursor = typeof r?.next === 'string' ? r.next : null;
+      if (!cursor) return days.map((date) => ({ date, count: counts.get(date)! }));
+    }
+    console.warn(`Security: KEV scan stopped after ${MAX_KEV_PAGES} pages; no KEV chart.`);
+  } catch (error) {
+    console.warn(`Security: KEV scan failed (${String(error)}); no KEV chart.`);
+  }
+  return null;
+}
+
 /** KEV write-ups first (they matter most and stay), then the newest others. */
 export async function fetchSnapshot(
   get: Get = defaultGet,
@@ -74,7 +109,7 @@ export async function fetchSnapshot(
       return null;
     }
   };
-  const [products, recentKev, latestCritical, stats] = await Promise.all([
+  const [products, recentKev, latestCritical, stats, kevDays] = await Promise.all([
     items('/products').then((l) => (l ?? []).filter(isProduct)),
     // The last 7 calendar days, today included.
     items(`/kev?since=${daysBefore(now.toISOString(), 6)}&limit=20`).then(
@@ -84,6 +119,7 @@ export async function fetchSnapshot(
     get<unknown>('/stats')
       .then((s) => (isStats(s) ? s : null))
       .catch(() => null),
+    kevDaily(get, now),
   ]);
   return {
     fetchedAt: now.toISOString(),
@@ -92,6 +128,7 @@ export async function fetchSnapshot(
     recentKev,
     latestCritical,
     stats,
+    kevDaily: kevDays,
   };
 }
 
@@ -153,6 +190,7 @@ async function main() {
       recentKev: null,
       latestCritical: null,
       stats: null,
+      kevDaily: null,
     };
   }
   write(SNAPSHOT_FILE, JSON.stringify(snapshot));

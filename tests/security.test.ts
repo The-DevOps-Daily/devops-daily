@@ -23,11 +23,14 @@ import {
   getProductPages,
   getStaticRule,
   loadSnapshot,
+  KEV_DAYS,
   MAX_STATIC_CVE_PAGES,
   parseSnapshot,
   withPlaceholder,
 } from '@/lib/security/snapshot';
-import { fetchSnapshot, renderSecurityFeed } from '@/scripts/fetch-security-data';
+import { fetchSnapshot, kevDaily, renderSecurityFeed } from '@/scripts/fetch-security-data';
+import { cvssChips, daysBefore, shortTitle } from '@/lib/security/format';
+import { matchesFilter } from '@/components/security/security-lists';
 import type { CveDetail, CveListItem, SecuritySnapshot } from '@/lib/security/types';
 import {
   stateFromQuery,
@@ -142,6 +145,10 @@ const SNAPSHOT: SecuritySnapshot = {
   recentKev: [listItem('CVE-2024-3400'), listItem('CVE-2026-9999')],
   latestCritical: [listItem('CVE-2026-1111', { kev: null })],
   stats: { cves: 1000, tier_a: 100, written: 3, kev: 20, synced: null, kev_synced: null },
+  kevDaily: Array.from({ length: 30 }, (_, i) => ({
+    date: daysBefore('2026-12-20T00:00:00Z', 29 - i),
+    count: i % 3,
+  })),
 };
 
 function writeSnapshot(data: unknown): string {
@@ -213,6 +220,70 @@ describe('API client', () => {
       message: 'Unknown severity',
     });
     await expect(apiGet('/cves')).rejects.toBeInstanceOf(SecurityApiError);
+  });
+});
+
+describe('format', () => {
+  it('shortens KEV-style titles to the product and the weakness people search for', () => {
+    expect(
+      shortTitle(
+        'Microsoft Exchange Server Improper Neutralization of Input During Web Page Generation (Cross-site Scripting) Vulnerability'
+      )
+    ).toBe('Microsoft Exchange Server Cross-site Scripting');
+    expect(
+      shortTitle(
+        "F5 BIG-IP APM Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection') Vulnerability"
+      )
+    ).toBe('F5 BIG-IP APM Eval Injection');
+    expect(shortTitle('Mitel MiCollab Use of Hard-coded Credentials Vulnerability')).toBe(
+      'Mitel MiCollab Hard-coded Credentials'
+    );
+    const long = shortTitle('word '.repeat(30), 40);
+    expect(long.length).toBeLessThanOrEqual(40);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('turns a CVSS vector into plain chips and ignores unknown vectors', () => {
+    expect(cvssChips('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H').map((c) => c.label)).toEqual([
+      'Network',
+      'No login needed',
+      'No user action',
+      'High impact',
+      'Reaches other systems',
+    ]);
+    expect(cvssChips('CVSS:3.0/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:N/A:N').map((c) => c.label)).toEqual([
+      'Local access',
+      'Hard to pull off',
+      'Needs a login',
+      'Needs a user action',
+      'Low impact',
+    ]);
+    expect(
+      cvssChips('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N').map(
+        (c) => c.label
+      )
+    ).toEqual(['Network', 'No login needed', 'No user action', 'High impact']);
+    expect(cvssChips('AV:N/AC:L/Au:N/C:P/I:P/A:P')).toEqual([]);
+    expect(cvssChips(null)).toEqual([]);
+  });
+
+  it('filters the lists by pills and product text', () => {
+    const names = { 'pan-os': 'PAN-OS' };
+    const kev = listItem('CVE-1', { written: '2026-12-16T00:00:00Z' });
+    const plain = listItem('CVE-2', {
+      kev: null,
+      severity: 'high',
+      products: [],
+      title: 'Mitel X',
+    });
+    const none = { kev: false, critical: false, written: false, q: '' };
+    expect(matchesFilter(plain, none, names)).toBe(true);
+    expect(matchesFilter(plain, { ...none, kev: true }, names)).toBe(false);
+    expect(matchesFilter(plain, { ...none, critical: true }, names)).toBe(false);
+    expect(matchesFilter(kev, { ...none, written: true, critical: true }, names)).toBe(true);
+    expect(matchesFilter(kev, { ...none, q: 'pan-os' }, names)).toBe(true);
+    expect(matchesFilter(plain, { ...none, q: 'mitel' }, names)).toBe(true);
+    expect(matchesFilter(plain, { ...none, q: 'exchange' }, names)).toBe(false);
   });
 });
 
@@ -315,6 +386,14 @@ describe('snapshot', () => {
     expect(partial.stats).toBeNull();
     expect(partial.recentKev).toBeNull();
     expect(partial.products).toEqual([]);
+    expect(parseSnapshot(SNAPSHOT).kevDaily).toHaveLength(KEV_DAYS);
+    expect(
+      parseSnapshot({ ...SNAPSHOT, kevDaily: SNAPSHOT.kevDaily!.slice(1) }).kevDaily
+    ).toBeNull();
+    expect(
+      parseSnapshot({ ...SNAPSHOT, kevDaily: SNAPSHOT.kevDaily!.map((d) => ({ ...d, count: -1 })) })
+        .kevDaily
+    ).toBeNull();
   });
 
   it('falls back to no pages when the snapshot is missing', () => {
@@ -355,6 +434,31 @@ describe('build-time fetch', () => {
     expect(snap.recentKev).toHaveLength(1);
   });
 
+  it('counts KEV additions per day over every page, or gives up', async () => {
+    const get = async <T>(p: string): Promise<T> =>
+      (p.includes('cursor')
+        ? page([
+            listItem('CVE-2026-0003', { kev: '2026-11-21' }),
+            listItem('CVE-2026-0004', { kev: '2026-11-20' }),
+          ])
+        : page(
+            [
+              listItem('CVE-2026-0001', { kev: '2026-12-20' }),
+              listItem('CVE-2026-0002', { kev: '2026-12-20' }),
+            ],
+            'c1'
+          )) as T;
+    const days = (await kevDaily(get, new Date('2026-12-20T05:00:00Z')))!;
+    expect(days).toHaveLength(KEV_DAYS);
+    expect(days[0]).toEqual({ date: '2026-11-21', count: 1 });
+    expect(days.at(-1)).toEqual({ date: '2026-12-20', count: 2 });
+    expect(days.reduce((n, d) => n + d.count, 0)).toBe(3);
+
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const endless = async <T>(): Promise<T> => page([], 'again') as T;
+    expect(await kevDaily(endless, new Date())).toBeNull();
+  });
+
   it('never throws when the API is down', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const get = async () => {
@@ -367,6 +471,7 @@ describe('build-time fetch', () => {
       recentKev: null,
       latestCritical: null,
       stats: null,
+      kevDaily: null,
     });
   });
 
@@ -396,9 +501,11 @@ describe('pages', () => {
     const params = Promise.resolve({ id: 'CVE-2024-3400' });
     const meta = await mod.generateMetadata({ params });
     expect(meta.alternates?.canonical).toBe('/security/cve/CVE-2024-3400');
-    expect(String(meta.title && (meta.title as { absolute: string }).absolute)).toMatch(
-      /^CVE-2024-3400: /
+    expect((meta.title as { absolute: string }).absolute).toBe(
+      'CVE-2024-3400: Command injection in GlobalProtect (CVE-2024-3400) | DevOps Daily'
     );
+    expect(meta.description).toMatch(/^Critical \(CVSS 10\.0\), exploited in the wild\. /);
+    expect(JSON.stringify(meta.openGraph)).toContain('/images/security/cve.jpg');
     const html = renderToStaticMarkup(await mod.default({ params }));
     for (const text of [
       'TL;DR',
@@ -418,11 +525,25 @@ describe('pages', () => {
     expect(html).toContain('id="src-1"');
     expect(html).not.toContain('javascript:alert');
     expect(html).toContain('"@type":"TechArticle"');
+    expect(html).toContain('"identifier":"CVE-2024-3400"');
+    expect(html).toContain('"@type":"BreadcrumbList"');
+    for (const chip of ['Network', 'No login needed', 'No user action', 'High impact']) {
+      expect(html, chip).toContain(`>${chip}</li>`);
+    }
+    for (const step of ['Published', 'Exploited (KEV)', 'Write-up', 'CISA due date']) {
+      expect(html, step).toContain(`>${step}</p>`);
+    }
+    expect(html).toContain('aria-label="Copy command"');
+    expect(html).toContain('Higher than 99% of CVEs');
+    // Each meter segment keeps its own level colour.
+    expect(html).toMatch(
+      /bg-slate-400[^"]*"[^>]*><\/span><span class="h-2.5 rounded-full bg-yellow-400/
+    );
     expect(html).toContain('https://devops-daily.com/security/cve/CVE-2024-3400');
   });
 
   it('links every index row to its /security/cve/<id> path', async () => {
-    const { default: SecurityPage } = await import('@/app/security/page');
+    const { default: SecurityPage, metadata } = await import('@/app/security/page');
     const html = renderToStaticMarkup(createElement(SecurityPage));
     expect(html).toContain('Actively exploited this week');
     expect(html).toContain('href="/security/cve/CVE-2024-3400"');
@@ -431,6 +552,9 @@ describe('pages', () => {
     expect(html).toContain('href="/security/feed.xml"');
     expect(html).toContain('Browse by product');
     expect(html).toContain('Search all CVEs');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('added to KEV in 30 days');
+    expect(JSON.stringify(metadata.openGraph)).toContain('/images/security/index.jpg');
   }, 60_000);
 
   it('tells the browser which write-ups have static pages', () => {
@@ -441,6 +565,9 @@ describe('pages', () => {
     expect(getProductPages().map((p) => p.slug)).toEqual(['pan-os']);
     const mod = await import('@/app/security/products/[slug]/page');
     expect(await mod.generateStaticParams()).toEqual([{ slug: 'pan-os' }]);
+    // Two write-ups: built for the links, kept out of the index.
+    const meta = await mod.generateMetadata({ params: Promise.resolve({ slug: 'pan-os' }) });
+    expect(meta.robots).toEqual({ index: false, follow: true });
     const html = renderToStaticMarkup(
       await mod.default({ params: Promise.resolve({ slug: 'pan-os' }) })
     );
@@ -448,13 +575,24 @@ describe('pages', () => {
     expect(html).toContain('href="/security/cve/CVE-2024-0012"');
   });
 
-  it('adds the section, write-ups and product pages to the sitemap', async () => {
+  it('adds the section, write-ups and product pages with 3+ write-ups to the sitemap', async () => {
     const { default: sitemap } = await import('@/app/sitemap');
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toContain('https://devops-daily.com/security');
     expect(urls).toContain('https://devops-daily.com/security/cve/CVE-2024-3400');
-    expect(urls).toContain('https://devops-daily.com/security/products/pan-os');
+    expect(urls).not.toContain('https://devops-daily.com/security/products/pan-os');
     expect(urls).not.toContain(`https://devops-daily.com/security/cve/${EMPTY_PARAM}`);
+
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({
+      ...SNAPSHOT,
+      cves: [...SNAPSHOT.cves, cve('CVE-2026-2222')],
+    });
+    const more = (await sitemap()).map((e) => e.url);
+    expect(more).toContain('https://devops-daily.com/security/products/pan-os');
+    const mod = await import('@/app/security/products/[slug]/page');
+    const meta = await mod.generateMetadata({ params: Promise.resolve({ slug: 'pan-os' }) });
+    expect(meta.robots).toBeUndefined();
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot(SNAPSHOT);
   }, 60_000);
 
   it('says so when a list could not be loaded, instead of showing it empty', async () => {

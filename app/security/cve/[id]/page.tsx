@@ -9,8 +9,8 @@ import { detailPageMetadata } from '@/lib/metadata-utils';
 import { truncateMetaDescription } from '@/lib/meta-description';
 import { toJsonLd } from '@/lib/json-ld';
 import { safeUrl } from '@/lib/security/api';
-import { cvePath, withSecurityFeed } from '@/lib/security/links';
-import { formatDate } from '@/lib/security/format';
+import { CVE_COVER, cvePath, withSecurityFeed } from '@/lib/security/links';
+import { formatDate, shortTitle } from '@/lib/security/format';
 import {
   EMPTY_PARAM,
   getProductPages,
@@ -32,9 +32,22 @@ export async function generateStaticParams() {
   );
 }
 
-function headline(cve: CveDetail, max = 70): string {
-  const title = cve.title.length > max ? `${cve.title.slice(0, max - 3).trimEnd()}...` : cve.title;
-  return `${cve.id}: ${title}`;
+/** "CVE-2026-1234: Microsoft Exchange Server Cross-site Scripting" */
+function headline(cve: CveDetail, max = 55): string {
+  return `${cve.id}: ${shortTitle(cve.title, max)}`;
+}
+
+/** Severity first, then the TL;DR: what a search result can show. */
+function summary(cve: CveDetail, max = 160): string {
+  const sev = cve.severity ? cve.severity[0]!.toUpperCase() + cve.severity.slice(1) : '';
+  const facts = [
+    sev && cve.cvss !== null ? `${sev} (CVSS ${cve.cvss.toFixed(1)})` : sev,
+    cve.kev ? 'exploited in the wild' : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const text = cve.writeup?.tldr.text ?? cve.description;
+  return truncateMetaDescription(facts ? `${facts}. ${text}` : text, max);
 }
 
 export async function generateMetadata({
@@ -54,10 +67,11 @@ export async function generateMetadata({
   return withSecurityFeed(
     detailPageMetadata({
       path: cvePath(cve.id),
-      title: headline(cve),
-      description: truncateMetaDescription(cve.writeup?.tldr.text ?? cve.description),
-      image: '/og-image.jpg',
-      imageAlt: cve.id,
+      title: `${headline(cve)} | DevOps Daily`,
+      socialTitle: headline(cve),
+      description: summary(cve),
+      image: CVE_COVER,
+      imageAlt: `${cve.id} write-up on DevOps Daily`,
       article: {
         publishedTime: cve.published,
         modifiedTime: cve.written ?? cve.modified,
@@ -74,15 +88,23 @@ function techArticle(cve: CveDetail) {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
     headline: headline(cve, 95),
-    description: truncateMetaDescription(cve.writeup?.tldr.text ?? cve.description, 300),
+    description: summary(cve, 300),
     url,
+    identifier: cve.id,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-    image: `${SITE}/og-image.jpg`,
+    image: `${SITE}${CVE_COVER}`,
     datePublished: cve.written ?? cve.published,
     dateModified: cve.written ?? cve.modified,
     author: { '@id': `${SITE}/#organization` },
     publisher: { '@id': `${SITE}/#organization` },
-    about: { '@type': 'Thing', name: cve.id, sameAs: `https://nvd.nist.gov/vuln/detail/${cve.id}` },
+    about: {
+      '@type': 'Thing',
+      name: cve.id,
+      identifier: cve.id,
+      description: cve.title,
+      sameAs: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
+    },
+    keywords: [cve.id, ...cve.products, ...cve.cwes].join(', '),
     citation: (cve.writeup?.sources ?? []).map((s) => safeUrl(s.url)).filter(Boolean),
     articleSection: 'Security',
     isAccessibleForFree: true,

@@ -24,7 +24,8 @@ formatting checks.
 Every cover comes from `scripts/generate-content-og.ts`, which writes the light
 1200x630 JPEG card. This applies to posts, guides, exercises, news, advent days,
 quizzes, games and simulators, checklists, comparisons, flashcards, tools,
-challenges, learning paths and /data datasets. Interview questions have no
+challenges, learning paths, /data datasets and /security (one section cover
+and one cover shared by all CVE pages). Interview questions have no
 covers: they are sections on their topic page. Generate one cover with:
 
 ```bash
@@ -32,8 +33,8 @@ npx tsx scripts/generate-content-og.ts --only=<type>/<slug>
 ```
 
 `<type>` is singular: `post`, `guide`, `exercise`, `news`, `advent`, `quiz`,
-`game`, `checklist`, `comparison`, `flashcard`, `tool`, `challenge`, `path` or
-`data`. Add `--force` to replace an existing cover. Commit the new `.jpg`; if it
+`game`, `checklist`, `comparison`, `flashcard`, `tool`, `challenge`, `path`,
+`data` or `security`. Add `--force` to replace an existing cover. Commit the new `.jpg`; if it
 replaced a PNG, also commit the PNG removal and the new `public/_redirects`
 line.
 

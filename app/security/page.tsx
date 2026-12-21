@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 import { Rss, ShieldAlert } from 'lucide-react';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
-import { CveRow } from '@/components/security/cve-row';
+import { KevSparkline } from '@/components/security/kev-sparkline';
+import { SecurityLists } from '@/components/security/security-lists';
 import { SecuritySearch, SecuritySearchFallback } from '@/components/security/security-search';
 import {
   getProductPages,
@@ -12,8 +13,7 @@ import {
   loadSnapshot,
   staticCveIds,
 } from '@/lib/security/snapshot';
-import { SECURITY_FEED_PATH, withSecurityFeed } from '@/lib/security/links';
-import type { CveListItem } from '@/lib/security/types';
+import { SECURITY_COVER, SECURITY_FEED_PATH, withSecurityFeed } from '@/lib/security/links';
 
 const DESCRIPTION =
   'New CVEs from NVD, CISA KEV and EPSS, with plain-English write-ups for the ones that matter: are you affected, how to check, and what to do.';
@@ -27,53 +27,15 @@ export const metadata: Metadata = withSecurityFeed({
     description: DESCRIPTION,
     url: '/security',
     type: 'website',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'DevOps Daily security' }],
+    images: [{ url: SECURITY_COVER, width: 1200, height: 630, alt: 'DevOps Daily CVE tracker' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'CVE Tracker: Exploited and Critical Vulnerabilities | DevOps Daily',
     description: DESCRIPTION,
-    images: ['/og-image.jpg'],
+    images: [SECURITY_COVER],
   },
 });
-
-function CveList({
-  items,
-  ids,
-  names,
-  kevDate,
-  empty,
-}: {
-  items: CveListItem[] | null;
-  ids: Set<string>;
-  names: Record<string, string>;
-  kevDate?: boolean;
-  empty: string;
-}) {
-  if (!items)
-    return (
-      <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-        This list could not be loaded when the page was built. The search below has the live data.
-      </p>
-    );
-  if (!items.length)
-    return (
-      <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{empty}</p>
-    );
-  return (
-    <ul className="space-y-3">
-      {items.map((item) => (
-        <CveRow
-          key={item.id}
-          item={item}
-          built={ids.has(item.id)}
-          names={names}
-          kevDate={kevDate}
-        />
-      ))}
-    </ul>
-  );
-}
 
 export default function SecurityPage() {
   const snap = loadSnapshot();
@@ -94,6 +56,8 @@ export default function SecurityPage() {
         description={DESCRIPTION}
         icon={ShieldAlert}
         breadcrumbs={[{ label: 'Security' }]}
+        aside={snap.kevDaily ? <KevSparkline days={snap.kevDaily} /> : undefined}
+        asideOnPhones
         stats={
           stats && stats.cves > 0
             ? [
@@ -116,43 +80,31 @@ export default function SecurityPage() {
 
       <div className="container mx-auto my-8 grid grid-cols-1 gap-8 px-4 lg:grid-cols-12">
         <div className="min-w-0 space-y-12 lg:col-span-9">
-          <section aria-labelledby="kev-week">
-            <div className="mb-4 flex items-baseline justify-between gap-4">
-              <h2 id="kev-week" className="text-2xl font-bold">
-                Actively exploited this week
-              </h2>
-              <a href="/security?kev=1#search" className="text-sm text-primary hover:underline">
-                All exploited CVEs
-              </a>
-            </div>
-            <CveList
-              items={snap.recentKev}
-              ids={ids}
-              names={names}
-              kevDate
-              empty="CISA added no CVEs to its Known Exploited Vulnerabilities catalog in the last 7 days."
-            />
-          </section>
-
-          <section aria-labelledby="latest-critical">
-            <div className="mb-4 flex items-baseline justify-between gap-4">
-              <h2 id="latest-critical" className="text-2xl font-bold">
-                Latest critical CVEs
-              </h2>
-              <a
-                href="/security?severity=critical#search"
-                className="text-sm text-primary hover:underline"
-              >
-                All critical CVEs
-              </a>
-            </div>
-            <CveList
-              items={snap.latestCritical}
-              ids={ids}
-              names={names}
-              empty="No critical CVEs to show right now."
-            />
-          </section>
+          <SecurityLists
+            // Only the rows shown: the full list would ship in the page payload.
+            ids={[...(snap.recentKev ?? []), ...(snap.latestCritical ?? [])]
+              .map((i) => i.id)
+              .filter((id) => ids.has(id))}
+            names={names}
+            sections={[
+              {
+                id: 'kev-week',
+                title: 'Actively exploited this week',
+                more: { href: '/security?kev=1#search', label: 'All exploited CVEs' },
+                items: snap.recentKev,
+                kevDate: true,
+                empty:
+                  'CISA added no CVEs to its Known Exploited Vulnerabilities catalog in the last 7 days.',
+              },
+              {
+                id: 'latest-critical',
+                title: 'Latest critical CVEs',
+                more: { href: '/security?severity=critical#search', label: 'All critical CVEs' },
+                items: snap.latestCritical,
+                empty: 'No critical CVEs to show right now.',
+              },
+            ]}
+          />
 
           {topProducts.length > 0 && (
             <section aria-labelledby="by-product">

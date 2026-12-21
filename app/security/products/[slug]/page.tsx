@@ -5,15 +5,16 @@ import { Package } from 'lucide-react';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { BreadcrumbSchema } from '@/components/schema-markup';
-import { CveRow } from '@/components/security/cve-row';
+import { CVE_LIST_CLASS, CveRow } from '@/components/security/cve-row';
 import { SecuritySearch, SecuritySearchFallback } from '@/components/security/security-search';
 import { detailPageMetadata } from '@/lib/metadata-utils';
-import { withSecurityFeed } from '@/lib/security/links';
+import { SECURITY_COVER, withSecurityFeed } from '@/lib/security/links';
 import {
   EMPTY_PARAM,
   getProductPage,
   getProductPages,
   getStaticRule,
+  isIndexedProduct,
   loadSnapshot,
   toListItem,
   withPlaceholder,
@@ -42,16 +43,19 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  return withSecurityFeed(
+  const meta = withSecurityFeed(
     detailPageMetadata({
       path: `/security/products/${page.slug}`,
-      title: `${page.name} CVEs and Security Vulnerabilities`,
+      title: `${page.name} CVEs and Security Vulnerabilities | DevOps Daily`,
+      socialTitle: `${page.name} CVEs and Security Vulnerabilities`,
       description: `Exploited and critical ${page.name} vulnerabilities with write-ups: who is affected, how to check your version, and how to fix it.`,
-      image: '/og-image.jpg',
+      image: SECURITY_COVER,
       imageAlt: `${page.name} CVEs`,
       ogType: 'website',
     })
   );
+  // Built for the product links, indexed once there is enough to read.
+  return isIndexedProduct(page) ? meta : { ...meta, robots: { index: false, follow: true } };
 }
 
 export default async function SecurityProductPage({
@@ -107,7 +111,7 @@ export default async function SecurityProductPage({
             <h2 id="writeups" className="mb-4 text-2xl font-bold">
               {page.name} write-ups
             </h2>
-            <ul className="space-y-3">
+            <ul className={CVE_LIST_CLASS}>
               {cves.map((c) => (
                 <CveRow key={c.id} item={toListItem(c)} built names={names} />
               ))}

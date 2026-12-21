@@ -19,7 +19,12 @@ import { TOOLS } from '@/lib/tools';
 import { getAllExperts } from '@/lib/experts';
 import { getAllLearningPaths } from '@/lib/learning-paths';
 import { datasetPath, getAllDatasets } from '@/lib/datasets';
-import { getProductPages, getStaticCves, loadSnapshot } from '@/lib/security/snapshot';
+import {
+  getProductPages,
+  getStaticCves,
+  isIndexedProduct,
+  loadSnapshot,
+} from '@/lib/security/snapshot';
 
 export const dynamic = 'force-static';
 
@@ -371,17 +376,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.6,
     })),
-    ...getProductPages().map((product) => ({
-      url: `${baseUrl}/security/products/${product.slug}`,
-      ...withLastModified(
-        product.cves
-          .map((c) => c.written ?? '')
-          .sort()
-          .pop() || undefined
-      ),
-      changeFrequency: 'weekly' as const,
-      priority: 0.5,
-    })),
+    ...getProductPages()
+      .filter(isIndexedProduct)
+      .map((product) => ({
+        url: `${baseUrl}/security/products/${product.slug}`,
+        ...withLastModified(
+          product.cves
+            .map((c) => c.written ?? '')
+            .sort()
+            .pop() || undefined
+        ),
+        changeFrequency: 'weekly' as const,
+        priority: 0.5,
+      })),
   ];
 
   return [

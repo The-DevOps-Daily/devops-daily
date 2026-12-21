@@ -6,7 +6,7 @@ import { AlertTriangle, Loader2, RotateCcw, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CveRow } from '@/components/security/cve-row';
+import { CVE_LIST_CLASS, CveRow } from '@/components/security/cve-row';
 import { getProducts, listCves, normalizeCveId, type CveFilters } from '@/lib/security/api';
 import { cvePath, hasStaticPage, type StaticRule } from '@/lib/security/links';
 import { daysBefore } from '@/lib/security/format';
@@ -307,7 +307,7 @@ export function SecuritySearch({
           <ul className="space-y-3" aria-label="Loading CVEs">
             {Array.from({ length: 5 }, (_, i) => (
               <li key={i}>
-                <Skeleton className="h-[92px] w-full" />
+                <Skeleton className="h-14 w-full" />
               </li>
             ))}
           </ul>
@@ -338,7 +338,7 @@ export function SecuritySearch({
 
         {status === 'ready' && items.length > 0 && (
           <>
-            <ul className="space-y-3">
+            <ul className={CVE_LIST_CLASS}>
               {items.map((item) => (
                 <CveRow key={item.id} item={item} built={hasStaticPage(item, rule)} names={names} />
               ))}
@@ -367,7 +367,7 @@ export function SecuritySearchFallback() {
       <Skeleton className="h-9 w-full" />
       <Skeleton className="h-9 w-2/3" />
       {Array.from({ length: 3 }, (_, i) => (
-        <Skeleton key={i} className="h-[92px] w-full" />
+        <Skeleton key={i} className="h-14 w-full" />
       ))}
     </div>
   );

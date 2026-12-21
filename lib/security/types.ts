@@ -122,4 +122,12 @@ export interface SecuritySnapshot {
   recentKev: CveListItem[] | null;
   latestCritical: CveListItem[] | null;
   stats: SecurityStats | null;
+  /** CVEs CISA added to KEV per day, oldest first; null when not fully read. */
+  kevDaily: KevDay[] | null;
+}
+
+export interface KevDay {
+  /** YYYY-MM-DD (UTC). */
+  date: string;
+  count: number;
 }

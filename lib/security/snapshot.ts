@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isCveDetail, isListItem, isProduct, isStats } from './api';
 import type { StaticRule } from './links';
-import type { CveDetail, CveListItem, SecuritySnapshot } from './types';
+import type { CveDetail, CveListItem, KevDay, SecuritySnapshot } from './types';
 
 export const SNAPSHOT_FILE = path.join(process.cwd(), '.cache', 'security', 'snapshot.json');
 
@@ -23,6 +23,10 @@ export const MAX_STATIC_CVE_PAGES = 1_000;
 export const MAX_STATIC_PRODUCT_PAGES = 60;
 /** A product gets a page from this many static write-ups. */
 export const MIN_PRODUCT_PAGE_CVES = 2;
+/** From this many write-ups a product page is indexed and in the sitemap. */
+export const MIN_INDEXED_PRODUCT_CVES = 3;
+/** Days in the KEV sparkline on /security. */
+export const KEV_DAYS = 30;
 /**
  * Placeholder param for a build with no data: `output: 'export'` fails on a
  * dynamic route whose generateStaticParams returns nothing. The page renders
@@ -37,6 +41,7 @@ const EMPTY: SecuritySnapshot = {
   recentKev: null,
   latestCritical: null,
   stats: null,
+  kevDaily: null,
 };
 
 let cached: { file: string; data: SecuritySnapshot } | null = null;
@@ -58,7 +63,21 @@ export function parseSnapshot(raw: unknown): SecuritySnapshot {
     recentKev: Array.isArray(o.recentKev) ? o.recentKev.filter(isListItem) : null,
     latestCritical: Array.isArray(o.latestCritical) ? o.latestCritical.filter(isListItem) : null,
     stats: isStats(o.stats) ? o.stats : null,
+    kevDaily: parseKevDaily(o.kevDaily),
   };
+}
+
+function parseKevDaily(v: unknown): KevDay[] | null {
+  if (!Array.isArray(v) || v.length !== KEV_DAYS) return null;
+  const ok = v.every(
+    (d) =>
+      d &&
+      typeof d.date === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(d.date) &&
+      Number.isInteger(d.count) &&
+      d.count >= 0
+  );
+  return ok ? v.map((d) => ({ date: d.date, count: d.count })) : null;
 }
 
 export function loadSnapshot(
@@ -129,6 +148,11 @@ export function getProductPages(): ProductPage[] {
     .filter((p) => p.cves.length >= MIN_PRODUCT_PAGE_CVES)
     .sort((a, b) => b.cves.length - a.cves.length || a.name.localeCompare(b.name))
     .slice(0, MAX_STATIC_PRODUCT_PAGES);
+}
+
+/** Thin product pages stay out of search results and the sitemap. */
+export function isIndexedProduct(page: ProductPage): boolean {
+  return page.cves.length >= MIN_INDEXED_PRODUCT_CVES;
 }
 
 export function getProductPage(slug: string): ProductPage | null {

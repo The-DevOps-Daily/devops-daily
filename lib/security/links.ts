@@ -54,6 +54,10 @@ export function securityFallback(pathname: string): string | null {
 
 export const SECURITY_FEED_PATH = '/security/feed.xml';
 
+/** Covers from scripts/generate-content-og.ts: the section, and one shared by all CVE pages. */
+export const SECURITY_COVER = '/images/security/index.jpg';
+export const CVE_COVER = '/images/security/cve.jpg';
+
 /** Adds the write-ups feed to a /security page's metadata, as `<link rel="alternate">`. */
 export function withSecurityFeed(meta: Metadata): Metadata {
   return {
