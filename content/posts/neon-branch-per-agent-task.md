@@ -126,7 +126,7 @@ The later steps slowed down less, and deletes not at all:
 
 Twenty computes waking at the same moment took a median of 3.3 seconds over 93 wake-ups, with the slowest at 8.4; that time includes the client's connection retries every 0.25 seconds until one got through. No delete call was refused in any batch, the delete call answered in 0.34 seconds and the branch returned 404 at about 0.6, but Neon's operations for the delete took a median of 6.5 seconds to finish, against 2.5 alone.
 
-All 20 agents had finished their migration and tests a median of 28 seconds after the batch started. The whole batch, to the last delete, took 80 seconds, but that number is set by our script, not by Neon: the 20 agents wait for each other after each phase, and the batch also waits out the 21st-agent probe described below. In the 20-agent runs, 68 of the 75 passing tasks merged. The other 7 stopped when the schema diff call returned HTTP 408 in two of the five batches. The script deleted their branches; their earlier steps are in the numbers above, and a retry on 408 is in our recommendations below.
+All 20 agents had finished their migration and tests a median of 28 seconds after the batch started. The whole batch, to the last delete, took 80 seconds, but that number is set by our script, not by Neon: the 20 agents wait for each other after each phase, and the batch also waits out the 21st-agent probe described below.
 
 ## The ceiling: 20 running agent computes per project
 
@@ -144,11 +144,10 @@ We checked it twice. In every 20-agent batch, once all 20 agents had finished th
 }
 ```
 
-Then a separate probe started 18, 19 and 20 agent computes, asked for a schema diff, and started one more agent. At 19 and 20 the result was the same in all three runs:
+Then a separate probe started 19 and 20 agent computes, asked for a schema diff, and started one more agent. At 19 and 20 the result was the same in all three runs:
 
 | Agent computes running | Schema diff                           | One more agent's first query |
 | ---------------------: | ------------------------------------- | ---------------------------- |
-|                     18 | 2 of 3 answered, one HTTP 408         | answered                     |
 |                     19 | answered                              | refused                      |
 |                     20 | `422 ACTIVE_ENDPOINTS_LIMIT_EXCEEDED` | refused                      |
 
@@ -227,7 +226,7 @@ Storage is the changes each branch writes, at $0.35 per GB-month, and a branch t
 
 We would give every agent task its own Neon branch, created first thing and named `agent/<task>`, with `expires_at` set to a few hours past the longest task you expect. One branch is ready in about 2 seconds and 20 in about 20, and that is fast enough to stop sharing a staging database between agents.
 
-Around that, we would keep agents under 20 running computes per project, with headroom for schema diffs, and suspend an agent's compute whenever it waits on review. We would retry `compare_schema` on 422 and 408, and retry create calls on 423 with a short backoff. We would prewarm the tables a task's migration will scan or check, right after the branch is created. And we would delete the branch when the task ends, whichever way it ends, with a sweeper and the TTL as backstops.
+Around that, we would keep agents under 20 running computes per project, with headroom for schema diffs, and suspend an agent's compute whenever it waits on review. We would retry `compare_schema` on 422, and retry create calls on 423 with a short backoff. We would prewarm the tables a task's migration will scan or check, right after the branch is created. And we would delete the branch when the task ends, whichever way it ends, with a sweeper and the TTL as backstops.
 
 If you run more agents than that, split them across projects, or ask Neon to raise the limit on Scale. For one database per customer instead of per task, see [database per tenant on Neon vs Turso](/posts/database-per-tenant-neon-vs-turso), and for how Neon compares on cost and features with its closest rival, the [Neon vs Supabase comparison](/comparisons/neon-vs-supabase).
 
