@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isCveDetail, isListItem, isProduct, isStats } from './api';
 import type { StaticRule } from './links';
+import { parsePatchFirst } from './patch-first';
 import type { CveDetail, CveListItem, KevDay, SecuritySnapshot } from './types';
 
 export const SNAPSHOT_FILE = path.join(process.cwd(), '.cache', 'security', 'snapshot.json');
@@ -42,6 +43,7 @@ const EMPTY: SecuritySnapshot = {
   latestCritical: null,
   stats: null,
   kevDaily: null,
+  patchFirst: null,
 };
 
 let cached: { file: string; data: SecuritySnapshot } | null = null;
@@ -64,6 +66,7 @@ export function parseSnapshot(raw: unknown): SecuritySnapshot {
     latestCritical: Array.isArray(o.latestCritical) ? o.latestCritical.filter(isListItem) : null,
     stats: isStats(o.stats) ? o.stats : null,
     kevDaily: parseKevDaily(o.kevDaily),
+    patchFirst: parsePatchFirst(o.patchFirst),
   };
 }
 
@@ -131,7 +134,10 @@ export interface ProductPage {
 
 /** Products with enough static write-ups for a page of their own. */
 export function getProductPages(): ProductPage[] {
-  const snap = loadSnapshot();
+  return productPagesOf(loadSnapshot());
+}
+
+export function productPagesOf(snap: SecuritySnapshot): ProductPage[] {
   const byProduct = new Map<string, CveDetail[]>();
   for (const c of snap.cves) {
     for (const slug of c.products) byProduct.set(slug, [...(byProduct.get(slug) ?? []), c]);

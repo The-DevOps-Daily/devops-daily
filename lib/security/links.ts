@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { normalizeCveId } from './api';
-import type { CveListItem } from './types';
+import { normalizeCveId, safeUrl } from './api';
+import type { CveDetail, CveListItem } from './types';
 
 const CVE_PATH = /^\/security\/cve\/(cve-\d{4}-\d{4,8})\/?$/i;
 const PRODUCT_PATH = /^\/security\/products\/([a-z0-9-]{1,60})\/?$/;
@@ -69,4 +69,54 @@ export function withSecurityFeed(meta: Metadata): Metadata {
       },
     },
   };
+}
+
+const GHSA_ID = /^GHSA(-[a-z0-9]{4}){3}$/i;
+const GHSA_REF =
+  /^https:\/\/github\.com\/(?:advisories|[^/]+\/[^/]+\/security\/advisories)\/(GHSA(?:-[a-z0-9]{4}){3})\/?$/i;
+const OSV_REF = /^https:\/\/osv\.dev\/vulnerability\/([A-Za-z0-9._:-]{3,80})\/?$/;
+
+/** GHSA ids are "GHSA-" and three lowercase groups. */
+const ghsa = (id: string) => `GHSA${id.slice(4).toLowerCase()}`;
+
+export interface AdvisoryLink {
+  id: string;
+  github: string | null;
+  osv: string | null;
+}
+
+/**
+ * GitHub advisory and OSV links for a CVE: every reviewed GitHub advisory
+ * the API has (OSV imports all of them), plus GHSA and OSV links in the NVD
+ * references. A GHSA only seen in the references gets no made-up OSV link.
+ */
+export function advisoryLinks(cve: Pick<CveDetail, 'advisories' | 'refs'>): AdvisoryLink[] {
+  const out = new Map<string, AdvisoryLink>();
+  for (const a of cve.advisories) {
+    if (!GHSA_ID.test(a.ghsa_id)) continue;
+    const id = ghsa(a.ghsa_id);
+    out.set(id, {
+      id,
+      github: safeUrl(a.url) ?? `https://github.com/advisories/${id}`,
+      osv: `https://osv.dev/vulnerability/${id}`,
+    });
+  }
+  for (const r of cve.refs) {
+    const url = safeUrl(r.url);
+    if (!url) continue;
+    const gh = GHSA_REF.exec(url);
+    if (gh) {
+      const id = ghsa(gh[1]!);
+      if (!out.has(id)) out.set(id, { id, github: url, osv: null });
+      continue;
+    }
+    const osv = OSV_REF.exec(url);
+    if (osv) {
+      const id = GHSA_ID.test(osv[1]!) ? ghsa(osv[1]!) : osv[1]!;
+      const seen = out.get(id);
+      if (seen) seen.osv ??= url;
+      else out.set(id, { id, github: null, osv: url });
+    }
+  }
+  return [...out.values()];
 }
