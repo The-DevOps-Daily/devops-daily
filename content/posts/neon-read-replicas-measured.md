@@ -19,7 +19,7 @@ tags:
   - Read Replicas
   - Performance
   - FinOps
-  - Database
+  - Databases
 trackCampaign: 'neon'
 coverArt: blueprint
 ---
