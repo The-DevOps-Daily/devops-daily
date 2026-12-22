@@ -339,6 +339,7 @@ function TabsBlock({ spec }: { spec: TabsSpec }) {
         >
           <code
             className={`hljs language-${current.lang ?? 'plaintext'}`}
+            tabIndex={0}
             dangerouslySetInnerHTML={{ __html: codeHtml }}
           />
         </pre>

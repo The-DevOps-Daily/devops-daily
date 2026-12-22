@@ -726,14 +726,6 @@ function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>)
               y1={cy - 7}
               x2={mx}
               y2={cy + 23}
-              className="stroke-background"
-              strokeWidth={5.5}
-            />
-            <line
-              x1={mx}
-              y1={cy - 7}
-              x2={mx}
-              y2={cy + 23}
               style={{ stroke: CHART_MARK }}
               strokeWidth={2.5}
             />
@@ -744,6 +736,10 @@ function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>)
               style={{ fill: CHART_MARK }}
               fontWeight={600}
               textAnchor={flip ? 'end' : 'start'}
+              className="stroke-background"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              paintOrder="stroke"
             >
               {medLabel}
             </text>
