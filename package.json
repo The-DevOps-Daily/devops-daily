@@ -46,6 +46,7 @@
     "prune:svgs": "tsx scripts/prune-deploy-svgs.ts --execute",
     "generate-search-index": "tsx scripts/generate-search-index.ts",
     "validate:games": "tsx scripts/validate-game-registry.ts",
+    "validate:blocks": "tsx scripts/validate-post-blocks.ts",
     "devops-daily:generate-news": "tsx scripts/devops-daily/index.ts",
     "og:newsletters": "tsx scripts/generate-newsletter-og.ts",
     "og:validate": "tsx scripts/git-hooks/validate-og-data.ts",

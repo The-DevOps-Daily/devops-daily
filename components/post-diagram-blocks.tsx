@@ -5,6 +5,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import {
   parseDiagramSpec,
   type DiagramSpec,
+  type BranchDiagramSpec,
+  type FlowDiagramSpec,
+  type GraphDiagramSpec,
+  type InfraDiagramSpec,
+  type LoopDiagramSpec,
   type DiagramNode,
   type DiagramGroup,
   type DiagramTone,
@@ -122,9 +127,9 @@ function toneColor(tone: string): string {
 /* branch — parent forks into colored paths with drawn connectors      */
 /* ------------------------------------------------------------------ */
 
-function BranchDiagram({ spec }: { spec: DiagramSpec }) {
-  const parents = spec.nodes ?? [];
-  const legs = spec.branch ?? [];
+function BranchDiagram({ spec }: { spec: BranchDiagramSpec }) {
+  const parents = spec.nodes;
+  const legs = spec.branch;
   const wrapRef = useRef<HTMLDivElement>(null);
   const parentRef = useRef<HTMLDivElement>(null);
   const legRefs = useRef<(HTMLElement | null)[]>([]);
@@ -258,8 +263,9 @@ interface FlowGridPath {
   head: string;
 }
 
-function RowDiagram({ spec }: { spec: DiagramSpec }) {
-  const nodes = spec.nodes ?? [];
+function RowDiagram({ spec }: { spec: FlowDiagramSpec | LoopDiagramSpec }) {
+  const nodes = spec.nodes;
+  const loop = spec.type === 'loop' ? spec : undefined;
   const rootRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const loopRef = useRef<HTMLDivElement>(null);
@@ -535,14 +541,14 @@ function RowDiagram({ spec }: { spec: DiagramSpec }) {
       ) : (
         spec.title && <div className="pd-title">{spec.title}</div>
       )}
-      {spec.goal && <div className="pd-goal">{spec.goal}</div>}
+      {loop?.goal && <div className="pd-goal">{loop?.goal}</div>}
       {spec.type === 'loop' ? (
         <div className="pd-gscroll pd-loopscroll">
         <div className="pd-loopwrap">
-          {spec.loopTop && <div className="pd-toplabel">{spec.loopTop}</div>}
+          {loop?.loopTop && <div className="pd-toplabel">{loop?.loopTop}</div>}
           <div className="pd-loopwide">
             {row}
-            <div className="pd-loopback" ref={loopRef} aria-label={spec.loopBack ?? 'Return to the first step'}>
+            <div className="pd-loopback" ref={loopRef} aria-label={loop?.loopBack ?? 'Return to the first step'}>
               <svg viewBox={`0 0 ${loopGeometry.width} 54`} preserveAspectRatio="none" aria-hidden="true">
                 <path
                   className="track"
@@ -558,7 +564,7 @@ function RowDiagram({ spec }: { spec: DiagramSpec }) {
                   d={`M ${loopGeometry.left - 6} 8 L ${loopGeometry.left} 0 L ${loopGeometry.left + 6} 8`}
                 />
               </svg>
-              {spec.loopBack && <span className="pd-lb-label">{spec.loopBack}</span>}
+              {loop?.loopBack && <span className="pd-lb-label">{loop?.loopBack}</span>}
             </div>
           </div>
           <div className="pd-loopcompact">
@@ -574,9 +580,9 @@ function RowDiagram({ spec }: { spec: DiagramSpec }) {
                 );
               })}
             </div>
-            {spec.loopBack && (
-              <div className="pd-loopfeedback" aria-label={spec.loopBack}>
-                <span className="pd-lb-label">{spec.loopBack}</span>
+            {loop?.loopBack && (
+              <div className="pd-loopfeedback" aria-label={loop?.loopBack}>
+                <span className="pd-lb-label">{loop?.loopBack}</span>
               </div>
             )}
           </div>
@@ -620,7 +626,7 @@ function GroupBox({ group }: { group: DiagramGroup }) {
   );
 }
 
-function InfraDiagram({ spec }: { spec: DiagramSpec }) {
+function InfraDiagram({ spec }: { spec: InfraDiagramSpec }) {
   return (
     <div className="pdiag">
       {spec.title && <div className="pd-title">{spec.title}</div>}
@@ -675,9 +681,9 @@ function wrapLabel(label: string, maxChars: number): string[] {
   return lines;
 }
 
-function GraphDiagram({ spec }: { spec: DiagramSpec }) {
-  const columns = spec.columns ?? [];
-  const edges = spec.edges ?? [];
+function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
+  const columns = spec.columns;
+  const edges = spec.edges;
   const wrapRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const flowRefs = useRef<Record<string, SVGPathElement | null>>({});

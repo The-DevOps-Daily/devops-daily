@@ -112,23 +112,42 @@ Check every draft against these rules before the PR.
 
 ## Charts
 
-Posts can embed interactive charts with a ` ```chart ` fenced code block whose body is JSON. Use them for comparisons, before/after numbers, distributions, or anything quantitative. A malformed spec falls back to a plain code block, so it never breaks the build, but always validate the JSON.
+Posts can embed charts with a ` ```chart ` fenced code block whose body is JSON. Use them for comparisons, before/after numbers, distributions, or anything quantitative. A spec the renderer cannot draw falls back to a plain code block on the site. Run `pnpm validate:blocks` before the PR: it checks every chart and diagram in `content/` and prints `file:line`, the property path and the problem (series length vs `x`, unknown fields, non-finite numbers, log scale with values at or below 0, a median outside its samples, a p95 tick below its bar). CI fails on any of them. To check one post: `npx tsx scripts/validate-post-blocks.ts content/posts/<slug>.md`.
 
-Four `type` values are supported:
+### Which chart to use
 
-- **`bar`** — categorical comparison. `rows: [{ label, value, series?, tick? }]`. `series` groups bars by color and legend; optional `tick` draws a secondary marker (e.g. p95).
-- **`line`** — trend over an ordered axis. `x: [...]` labels plus `series: [{ name, data: [...], color? }]`. `data` aligns to `x` by index.
-- **`dots`** — every raw sample as a strip/beeswarm. `series: [{ name, samples: [...], median?, color? }]`.
-- **`cdf`** — cumulative percentile curves from raw samples. `series: [{ name, samples: [...], dash?, color? }]`.
+Pick the chart from the shape of the data:
 
-Common optional fields: `title`, `caption` (use it to cite sources and state assumptions), `unit` (`'$'`, `'%'`, `'ms'`, `'s'`, or a free-form suffix). Colors auto-assign from a theme-safe palette; set `color` per series only when you need specific brand colors (e.g. amber `#f59e0b` for the site accent).
+- Repeated independent measurements: `dots`.
+- Raw latency distribution: `cdf`.
+- Measurements over time or another ordered axis: `line`.
+- One number per category: `bar`. For published percentiles, use the p50 as the bar and the p95 as its `tick`.
+- Infrastructure boundaries: `infra` diagram.
+- Service dependencies: `graph` diagram.
 
-More options:
+Not available yet, so use a table or the nearest type above: paired repetitions (slope chart), published percentiles with p99 and max (interval chart), additive costs (stacked bars), alternative scenarios (grouped bars; for now a `bar` with `series`), several workloads (small multiples), dated events (timeline), and requests and responses (sequence diagram; for now a `flow`).
 
-- **`refs`** (bar and line): labeled reference lines for thresholds, e.g. `"refs": [{ "value": 200, "label": "SLO" }]`. On line charts they draw horizontally on the value axis; on bar charts, vertically. Optional `color` and `dash` per ref.
-- **`dash`** on a line series (e.g. `"dash": "6 5"`) distinguishes projected/experimental series from solid actuals; the legend shows the pattern.
-- Bar rows accept **negative values** (cost deltas, regressions); bars extend left of an automatic zero baseline.
-- Line/dot points carry hover tooltips with the exact value automatically.
+### Chart fields
+
+Every type takes `type`, `title`, `caption` (use it to cite sources and state assumptions), `unit`, `precision` and `displayUnit`. Any other field fails validation.
+
+| Type | Required | Optional |
+| --- | --- | --- |
+| `bar` | `rows: [{ label, value, tick?, series? }]` | `tickLabel`, `refs`, `series: [{ name, color }]` |
+| `line` | `series: [{ name, data, color?, dash? }]` | `x`, `log`, `refs` |
+| `dots` | `series: [{ name, samples, median?, color? }]` | `log` |
+| `cdf` | `series: [{ name, samples, color?, dash? }]` | `log` |
+
+- `unit`: `$` or `USD` print as a prefix (`$19.90`), `%` as a suffix, and the time units `us`, `ms`, `s`, `min` and `h` are converted as one unit for the whole chart. Anything else is a suffix written as given; start it with a space for a gap (`" MiB"`, `" cores"`).
+- `precision`: decimals for the displayed values (0 to 6). Leave it out and the chart uses as many decimals as the data has, so 0.12 stays 0.12; currency with cents gets 2. Tooltips always show the value as written in the JSON.
+- `displayUnit` (time units only): `auto` (default) moves from us to ms to s only when every value stays at 1 or more. Set `"s"` or `"min"` to force one unit.
+- `log: true` (line, dots, cdf): a log10 axis, labelled "log scale". Every value and ref must be above 0.
+- `refs` (bar and line): reference lines, e.g. `"refs": [{ "value": 200, "label": "SLO" }]`, with optional `color` and `dash`. Horizontal on line charts, vertical on bar charts.
+- Line `data` has one value per `x` label. Use `null` where a series has no value, for example a line that stops when a model runs out of context.
+- `dash` on a line or cdf series (e.g. `"6 5"`) marks projected or experimental series; the legend shows the pattern.
+- `series` names must be unique. Bar `series` colors must match a `rows[].series` name. Colors are CSS colors; leave them out to use the theme-safe palette.
+- Bar rows accept negative values (cost deltas, regressions); bars extend left of a zero baseline.
+- `dots` mark each median (computed from the samples, or `median`, which must lie within them). `cdf` draws the empirical step curve and marks p95 with the nearest-rank definition, the same one the tables in our repos use.
 
 Example, a grouped bar comparison:
 
@@ -166,7 +185,7 @@ Example, a trend line:
 }
 ```
 
-Guidance: prefer real, cited numbers over invented ones; keep charts to a handful of bars/series so they stay readable; always validate the fence is parseable JSON before finishing (a quick `node -e` JSON.parse over each ` ```chart ` block).
+Use real, cited numbers, and keep charts to a handful of bars or series so they stay readable.
 
 ## Interactive blocks
 
@@ -258,7 +277,16 @@ Example, a Docker-on-a-Pi infra diagram:
 }
 ```
 
-Keep diagrams to a handful of nodes so they stay readable, and validate the JSON before finishing (a quick `node -e` JSON.parse over each ` ```diagram ` block). For a sprawling topology that needs auto-routing, a plain image is still the better choice.
+Diagram fields are strict too, and `pnpm validate:blocks` fails on anything the renderer would drop or ignore:
+
+- `trace` works on `flow`, `branch` and `graph`; `goal`, `loopTop` and `loopBack` only on `loop`.
+- Node fields: `label` (required), `sub`, `icon`, `tone`, `variant`, `status`, `id`, and `detail` in a `graph` only. Put short visible text in `sub`.
+- `icon` is a built-in name or an emoji. `tone`, `variant` and `status` must be one of the values above.
+- An `infra` group has either `nodes` or child `groups`, not both.
+- A `branch` needs at least one outcome in `branch`.
+- In a `graph`, every node needs a unique `id`, and every edge must name existing ids.
+
+Keep diagrams to a handful of nodes so they stay readable. For a sprawling topology that needs auto-routing, a plain image is still the better choice.
 
 ## Internal links
 
@@ -322,6 +350,7 @@ Before finishing, verify:
 - [ ] Frontmatter has all required fields
 - [ ] Category slug matches an existing category in `content/categories/`
 - [ ] Code blocks have language identifiers
+- [ ] `pnpm validate:blocks` reports no problems
 - [ ] Post has a Prerequisites section
 - [ ] Content is practical with real examples
 - [ ] Reading time estimate is reasonable
