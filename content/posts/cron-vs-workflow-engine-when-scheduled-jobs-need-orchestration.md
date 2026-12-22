@@ -117,9 +117,7 @@ Setup 3b exists for one reason: to show what Kubernetes retries do to a write th
         { "label": "cron", "sub": "naive + hardened", "icon": "gear", "tone": "slate" },
         { "label": "k3s", "sub": "2 CronJobs", "icon": "k8s", "tone": "blue" },
         { "label": "Kestra", "sub": "server + Postgres", "icon": "branch", "tone": "green" },
-        { "label": "Prefect", "sub": "server + Postgres + serve", "icon": "branch", "tone": "amber" }
-      ],
-      "nodes": [
+        { "label": "Prefect", "sub": "server + Postgres + serve", "icon": "branch", "tone": "amber" },
         { "label": "upstream", "sub": "API, report sink, dead-man, event log", "icon": "globe", "tone": "slate" },
         { "label": "warehouse", "sub": "one schema per setup", "icon": "database", "tone": "violet" }
       ]

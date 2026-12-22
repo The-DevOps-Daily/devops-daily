@@ -64,10 +64,10 @@ The gap between the two is that a POST is an event and a delivery is a *state ma
   "loopTop": "each attempt is a separate scheduled job, not a retry loop inside a request",
   "loopBack": "wait out the backoff, then attempt again",
   "nodes": [
-    { "label": "Event created", "detail": "your app writes the event and returns to the user immediately", "tone": "blue" },
-    { "label": "Queued", "detail": "durable: it survives a process restart", "tone": "violet" },
-    { "label": "Attempt", "detail": "POST with a signature, a timeout, and a per-endpoint rate limit", "tone": "amber" },
-    { "label": "2xx?", "detail": "success ends the chain; 5xx, 429 and timeouts schedule the next attempt", "tone": "green" }
+    { "label": "Event created", "sub": "your app writes the event and returns to the user immediately", "tone": "blue" },
+    { "label": "Queued", "sub": "durable: it survives a process restart", "tone": "violet" },
+    { "label": "Attempt", "sub": "POST with a signature, a timeout, and a per-endpoint rate limit", "tone": "amber" },
+    { "label": "2xx?", "sub": "success ends the chain; 5xx, 429 and timeouts schedule the next attempt", "tone": "green" }
   ]
 }
 ```

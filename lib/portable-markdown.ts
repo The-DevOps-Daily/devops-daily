@@ -15,7 +15,7 @@
  * animation and keeps the information.
  */
 
-import { median, percentile } from './post-charts';
+import { chartFormat, chartSource, median, percentile } from './post-charts';
 
 /** Runs `fn` over the body of every fence with the given language. */
 function replaceFence(
@@ -159,12 +159,16 @@ interface ChartSpec {
   tickLabel?: string;
   rows?: Array<{ label?: string; value?: number; tick?: number; series?: string }>;
   x?: Array<string | number>;
-  series?: Array<{ name?: string; data?: number[]; samples?: number[] }>;
+  series?: Array<{ name?: string; data?: Array<number | null>; samples?: number[]; median?: number }>;
   refs?: Array<{ value?: number; label?: string }>;
+  method?: string;
+  source?: { label?: string; url?: string };
 }
 
+/** The value as authored, with its unit ($19.9 becomes $19.90, not 19.9$). */
 function withUnit(value: unknown, unit?: string): string {
-  return value === undefined || value === null ? '' : `${value}${unit ?? ''}`;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '';
+  return chartFormat({ unit }, []).exact(value);
 }
 
 /**
@@ -202,7 +206,7 @@ function chartToMarkdown(body: string): string {
       if (samples.length === 0) continue;
       const stats = [
         Math.min(...samples),
-        median(samples),
+        typeof s.median === 'number' ? s.median : median(samples),
         percentile(samples, 95),
         Math.max(...samples),
       ].map((v) => cell(withUnit(v, unit)));
@@ -227,6 +231,13 @@ function chartToMarkdown(body: string): string {
   }
 
   if (spec.caption) out.push('', `*${spec.caption}*`);
+  if (spec.method) out.push('', `*Method: ${spec.method}*`);
+  const source = chartSource(spec);
+  if (source) {
+    const label = source.label.replace(/[[\]\\]/g, '\\$&');
+    const url = source.url.replace(/[()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+    out.push('', `Source: [${label}](${url})`);
+  }
   return out.join('\n').trim();
 }
 
