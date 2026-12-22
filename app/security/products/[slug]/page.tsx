@@ -1,14 +1,15 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Package } from 'lucide-react';
+import { Package, Rss } from 'lucide-react';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { CVE_LIST_CLASS, CveRow } from '@/components/security/cve-row';
 import { SecuritySearch, SecuritySearchFallback } from '@/components/security/security-search';
 import { detailPageMetadata } from '@/lib/metadata-utils';
-import { SECURITY_COVER, withSecurityFeed } from '@/lib/security/links';
+import { SECURITY_COVER, SECURITY_FEED_PATH } from '@/lib/security/links';
+import { productFeedPath } from '@/lib/security/feeds';
 import {
   EMPTY_PARAM,
   getProductPage,
@@ -43,17 +44,27 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  const meta = withSecurityFeed(
-    detailPageMetadata({
-      path: `/security/products/${page.slug}`,
-      title: `${page.name} CVEs and Security Vulnerabilities | DevOps Daily`,
-      socialTitle: `${page.name} CVEs and Security Vulnerabilities`,
-      description: `Exploited and critical ${page.name} vulnerabilities with write-ups: who is affected, how to check your version, and how to fix it.`,
-      image: SECURITY_COVER,
-      imageAlt: `${page.name} CVEs`,
-      ogType: 'website',
-    })
-  );
+  const base = detailPageMetadata({
+    path: `/security/products/${page.slug}`,
+    title: `${page.name} CVEs and Security Vulnerabilities | DevOps Daily`,
+    socialTitle: `${page.name} CVEs and Security Vulnerabilities`,
+    description: `Exploited and critical ${page.name} vulnerabilities with write-ups: who is affected, how to check your version, and how to fix it.`,
+    image: SECURITY_COVER,
+    imageAlt: `${page.name} CVEs`,
+    ogType: 'website',
+  });
+  const meta: Metadata = {
+    ...base,
+    alternates: {
+      ...base.alternates,
+      types: {
+        'application/rss+xml': [
+          { url: productFeedPath(page.slug), title: `${page.name} CVEs: DevOps Daily` },
+          { url: SECURITY_FEED_PATH, title: 'DevOps Daily: Security' },
+        ],
+      },
+    },
+  };
   // Built for the product links, indexed once there is enough to read.
   return isIndexedProduct(page) ? meta : { ...meta, robots: { index: false, follow: true } };
 }
@@ -103,7 +114,16 @@ export default async function SecurityProductPage({
           { label: 'write-ups', value: cves.length },
           ...(exploited ? [{ label: 'exploited (KEV)', value: exploited }] : []),
         ]}
-      />
+      >
+        {/* Lines up with the title, right of the 3rem icon. */}
+        <a
+          href={productFeedPath(page.slug)}
+          className="ml-16 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary"
+        >
+          <Rss className="h-4 w-4" aria-hidden="true" />
+          Watch via RSS
+        </a>
+      </PageHero>
 
       <div className="container mx-auto my-8 grid grid-cols-1 gap-8 px-4 lg:grid-cols-12">
         <div className="min-w-0 space-y-12 lg:col-span-9">

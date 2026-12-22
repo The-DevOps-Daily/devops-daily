@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Rss, ShieldAlert } from 'lucide-react';
+import { ListOrdered, Rss, ShieldAlert } from 'lucide-react';
 import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
@@ -15,6 +15,7 @@ import {
   staticCveIds,
 } from '@/lib/security/snapshot';
 import { SECURITY_COVER, SECURITY_FEED_PATH, withSecurityFeed } from '@/lib/security/links';
+import { PATCH_FIRST_PATH } from '@/lib/security/patch-first';
 
 const DESCRIPTION =
   'New CVEs from NVD, CISA KEV and EPSS, with plain-English write-ups for the ones that matter: are you affected, how to check, and what to do.';
@@ -132,13 +133,22 @@ export default function SecurityPage() {
         }
       >
         {/* Lines up with the title, right of the 3rem icon. */}
-        <a
-          href={SECURITY_FEED_PATH}
-          className="ml-16 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary"
-        >
-          <Rss className="h-4 w-4" aria-hidden="true" />
-          RSS feed
-        </a>
+        <div className="ml-16 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <Link
+            href={PATCH_FIRST_PATH}
+            className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+          >
+            <ListOrdered className="h-4 w-4" aria-hidden="true" />
+            Patch this first
+          </Link>
+          <a
+            href={SECURITY_FEED_PATH}
+            className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
+          >
+            <Rss className="h-4 w-4" aria-hidden="true" />
+            RSS feed
+          </a>
+        </div>
       </PageHero>
 
       <div className="container mx-auto my-8 grid grid-cols-1 gap-8 px-4 lg:grid-cols-12">

@@ -6,6 +6,7 @@ import type {
   CveDetail,
   CveList,
   CveListItem,
+  PatchItem,
   SecurityProduct,
   SecurityStats,
   Severity,
@@ -160,6 +161,20 @@ export function isListItem(v: unknown): v is CveListItem {
   );
 }
 
+const GROUPS = new Set(['kev', 'epss', 'critical']);
+
+export function isPatchItem(v: unknown): v is PatchItem {
+  if (!isListItem(v)) return false;
+  const o = v as unknown as Record<string, unknown>;
+  return (
+    strOrNull(o.cvss_vector) &&
+    strOrNull(o.kev_due) &&
+    typeof o.ransomware === 'boolean' &&
+    numOrNull(o.epss_pct) &&
+    GROUPS.has(o.group as string)
+  );
+}
+
 export function isProduct(v: unknown): v is SecurityProduct {
   return (
     obj(v) &&
@@ -210,7 +225,7 @@ function isKev(v: unknown): boolean {
 }
 
 function isEpss(v: unknown): boolean {
-  return v === null || (obj(v) && num(v.score) && numOrNull(v.percentile));
+  return v === null || (obj(v) && num(v.score) && numOrNull(v.percentile) && strOrNull(v.date));
 }
 
 function isAdvisory(v: unknown): boolean {
