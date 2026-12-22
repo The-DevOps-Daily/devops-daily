@@ -191,9 +191,8 @@ export function ChartFrame({
     }
     if (NAV_KEYS.includes(e.key) || ((e.key === 'Enter' || e.key === ' ') && active === null)) {
       e.preventDefault();
-      setActive(
-        stepPoint(points, current ? active : null, NAV_KEYS.includes(e.key) ? e.key : 'Home')
-      );
+      const key = NAV_KEYS.includes(e.key) ? e.key : 'Home';
+      setActive((prev) => stepPoint(points, prev, key));
       setPinned(true);
     }
   };
