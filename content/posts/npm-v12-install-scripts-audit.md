@@ -20,6 +20,10 @@ tags:
   - nodejs
 ---
 
+:::note
+npm v12 shipped on 8 July 2026 ([changelog](https://github.blog/changelog/2026-07-08-npm-install-time-security-and-gat-bypass2fa-deprecation/)). For how it fits with the rest of the year's supply chain attacks, see [2026 in DevOps: the incidents, CVEs and releases that mattered](/posts/2026-in-devops-year-in-review).
+:::
+
 On June 9, GitHub [announced the breaking changes coming in npm v12](https://github.blog/changelog/2026-06-09-upcoming-breaking-changes-for-npm-v12/), estimated to ship in July 2026. The headline change: `npm install` will no longer execute `preinstall`, `install`, or `postinstall` scripts from your dependencies unless you have explicitly approved them. Not as an option you can turn on. As the default, for everyone.
 
 If you have followed the npm worm coverage on this site over the past months ([TanStack](https://devops-daily.com/posts/tanstack-npm-worm-dead-mans-switch), [PyTorch Lightning's mini Shai-Hulud](https://devops-daily.com/posts/mini-shai-hulud-pytorch-lightning-supply-chain-attack), [axios](https://devops-daily.com/posts/axios-supply-chain-attack-what-happened-and-what-to-do), [the AntV wave](https://devops-daily.com/posts/antv-npm-shai-hulud-wave-may-2026)), you already know why. Every one of those campaigns used the same beachhead: a script that runs automatically, with your credentials, the moment you install a package. GitHub calls lifecycle scripts the single largest code-execution surface in the npm ecosystem, and after the June 1 Red Hat compromise shipped credential stealers with valid SLSA provenance, the argument for keeping that surface open by default ran out.
