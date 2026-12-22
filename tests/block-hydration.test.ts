@@ -37,10 +37,10 @@ describe('hydrateBlocks', () => {
     const { roots, create } = fakeRoots();
     const render = (n: FakeNode) => `chart-${nodes.indexOf(n)}`;
 
-    const cleanup = hydrateBlocks(nodes, create, render);
+    const cleanup = hydrateBlocks(() => nodes, create, render);
     cleanup();
     // The second setup runs before the deferred unmount of the first.
-    const cleanup2 = hydrateBlocks(nodes, create, render);
+    const cleanup2 = hydrateBlocks(() => nodes, create, render);
     vi.runAllTimers();
 
     expect(roots).toHaveLength(2);
@@ -57,9 +57,17 @@ describe('hydrateBlocks', () => {
     vi.useFakeTimers();
     const node = new FakeNode();
     const { roots, create } = fakeRoots();
-    hydrateBlocks([node], create, () => 'x')();
+    hydrateBlocks(
+      () => [node],
+      create,
+      () => 'x'
+    )();
     vi.runAllTimers();
-    hydrateBlocks([node], create, () => 'y');
+    hydrateBlocks(
+      () => [node],
+      create,
+      () => 'y'
+    );
     expect(roots).toHaveLength(2);
     expect(roots[1].rendered).toEqual(['y']);
     expect(roots[1].unmounted).toBe(false);
@@ -69,9 +77,40 @@ describe('hydrateBlocks', () => {
     const owned = new FakeNode();
     const invalid = new FakeNode();
     const { roots, create } = fakeRoots();
-    hydrateBlocks([owned], create, () => 'a');
-    hydrateBlocks([owned, invalid], create, (n) => (n === invalid ? null : 'b'));
+    hydrateBlocks(
+      () => [owned],
+      create,
+      () => 'a'
+    );
+    hydrateBlocks(
+      () => [owned, invalid],
+      create,
+      (n) => (n === invalid ? null : 'b')
+    );
     expect(roots).toHaveLength(1);
     expect(invalid.attrs.has('data-mounted')).toBe(false);
+  });
+
+  it('hands a node to a wrapper that is still mounted when its owner unmounts', () => {
+    vi.useFakeTimers();
+    const node = new FakeNode();
+    const { roots, create } = fakeRoots();
+    const first = hydrateBlocks(
+      () => [node],
+      create,
+      () => 'first'
+    );
+    hydrateBlocks(
+      () => [node],
+      create,
+      () => 'second'
+    );
+    expect(roots).toHaveLength(1);
+    first();
+    vi.runAllTimers();
+    expect(roots).toHaveLength(2);
+    expect(roots[0].unmounted).toBe(true);
+    expect(roots[1].rendered).toEqual(['second']);
+    expect(node.attrs.get('data-mounted')).toBe('true');
   });
 });

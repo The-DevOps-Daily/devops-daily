@@ -122,6 +122,48 @@ describe('chart data', () => {
   });
 });
 
+describe('robustness', () => {
+  it('builds static HTML for specs with non-fatal gaps', () => {
+    const spec = {
+      type: 'line',
+      series: [{ data: [1, 2] }],
+      source: { url: 'https://example.com' },
+    } as unknown as ChartSpec;
+    expect(() => chartStaticHtml(spec)).not.toThrow();
+    expect(chartStaticHtml(spec)).not.toContain('example.com');
+    expect(parseMarkdown('```chart\n' + JSON.stringify(spec) + '\n```')).toContain(
+      'post-chart-static'
+    );
+  });
+
+  it('defuses formulas in any non-number CSV cell', () => {
+    const spec = {
+      type: 'line',
+      x: [['=1+1']],
+      series: [{ name: 's', data: [1] }],
+    } as unknown as ChartSpec;
+    expect(chartCsv(spec)).toContain("'=1+1");
+  });
+
+  it('ignores a stale index after the points change', () => {
+    const pts: ChartPoint[] = [0, 1].map((x) => ({ x, y: 0, group: x, title: '', lines: [] }));
+    expect(stepPoint(pts, 7, 'ArrowUp')).toBe(1);
+    expect(stepPoint(pts, 7, 'ArrowDown')).toBe(0);
+  });
+
+  it('escapes brackets and parentheses in portable source links', () => {
+    const md = toPortableMarkdown(
+      '```chart\n' +
+        JSON.stringify({
+          ...BAR,
+          source: { label: 'Data [v2]', url: 'https://example.com/data)2026' },
+        }) +
+        '\n```'
+    );
+    expect(md).toContain('Source: [Data \\[v2\\]](https://example.com/data%292026)');
+  });
+});
+
 describe('method, source and summary fields', () => {
   it('carry over to the portable markdown', () => {
     const md = toPortableMarkdown('```chart\n' + JSON.stringify(BAR) + '\n```');
@@ -162,9 +204,20 @@ describe('chart colors', () => {
   });
 
   it('keeps author colors at 3:1 against both themes', () => {
-    for (const c of ['#94a3b8', '#ffffff', '#181717', '#ff9900', '#ef4444', '#fdba74']) {
+    for (const c of [
+      '#94a3b8',
+      '#ffffff',
+      '#181717',
+      '#ff9900',
+      '#ef4444',
+      '#fdba74',
+      '#c0c0c0',
+      '#fff8',
+      '#fdba74cc',
+    ]) {
       const out = chartColor(c, 0);
-      expect(contrastRatio(out, '#ffffff'), `${c} -> ${out} on white`).toBeGreaterThanOrEqual(3);
+      expect(out).toMatch(/^#[0-9a-f]{6}$/);
+      expect(contrastRatio(out, '#fdfdfd'), `${c} -> ${out} on white`).toBeGreaterThanOrEqual(3);
       expect(contrastRatio(out, '#09090b'), `${c} -> ${out} on black`).toBeGreaterThanOrEqual(3);
     }
     expect(chartColor('#0080ff', 0)).toBe('#0080ff');
@@ -227,9 +280,16 @@ describe('every chart and diagram in content/', () => {
 
   it('renders each chart on desktop and phone widths without NaN or undefined', () => {
     for (const { file, line, spec } of charts) {
-      for (const width of [720, 340]) {
+      for (const width of [720, 500, 340]) {
         const html = renderToStaticMarkup(createElement(PostChart, { spec, initialWidth: width }));
         expect(html, `${file}:${line} at ${width}px`).not.toMatch(BROKEN);
+        if (spec.type === 'bar' && spec.rows.every((r) => r.value >= 0 && (r.tick ?? 0) >= 0)) {
+          // Positive bars all start at the zero baseline, right of their labels.
+          const starts = new Set(
+            [...html.matchAll(/<rect x="([^"]+)"[^>]*rx="3"/g)].map((m) => m[1])
+          );
+          expect(starts.size, `${file}:${line} bar starts at ${width}px`).toBe(1);
+        }
       }
       const statics = chartStaticHtml(spec) + chartCsv(spec) + chartSummary(spec);
       expect(statics, `${file}:${line} static`).not.toMatch(/\b(NaN|undefined|Infinity)\b/);

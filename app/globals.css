@@ -1337,4 +1337,8 @@ html {
     white-space: nowrap;
     border: 0;
   }
+  /* No invisible focus stop before the chart mounts; its footer has the link. */
+  .post-chart > .post-chart-static a {
+    visibility: hidden;
+  }
 }

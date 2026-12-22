@@ -13,7 +13,7 @@ export function useHydrateBlocks(
   useEffect(
     () =>
       hydrateBlocks(
-        document.querySelectorAll<HTMLElement>(selector),
+        () => document.querySelectorAll<HTMLElement>(selector),
         (node) => createRoot(node),
         render
       ),

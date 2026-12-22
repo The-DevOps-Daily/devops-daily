@@ -13,7 +13,7 @@ import {
   chartFormat,
   chartColor,
   barValueColumnWidth,
-  isHttpUrl,
+  chartSource,
   niceAxisTicks,
   logAxisTicks,
   logSubTicks,
@@ -32,8 +32,8 @@ const NARROW = 480;
 const LOG_LABEL = 'log scale';
 
 /** Marker shapes and dash patterns that tell compared series apart without color. */
-type Shape = 'circle' | 'square' | 'triangle' | 'diamond';
-const SHAPES: Shape[] = ['circle', 'square', 'triangle', 'diamond'];
+type Shape = 'circle' | 'square' | 'triangle' | 'diamond' | 'down' | 'cross';
+const SHAPES: Shape[] = ['circle', 'square', 'triangle', 'diamond', 'down', 'cross'];
 const DASHES: Array<string | undefined> = [undefined, '7 4', '2 3', '10 3 2 3'];
 
 function Mark({
@@ -64,6 +64,24 @@ function Mark({
     return (
       <path
         d={`M${x} ${y - s * 1.15}L${x + s * 1.1} ${y + s * 0.8}L${x - s * 1.1} ${y + s * 0.8}Z`}
+        style={{ fill: color }}
+      />
+    );
+  }
+  if (shape === 'down') {
+    return (
+      <path
+        d={`M${x} ${y + s * 1.15}L${x + s * 1.1} ${y - s * 0.8}L${x - s * 1.1} ${y - s * 0.8}Z`}
+        style={{ fill: color }}
+      />
+    );
+  }
+  if (shape === 'cross') {
+    const a = s * 1.15;
+    const b = s * 0.4;
+    return (
+      <path
+        d={`M${x - b} ${y - a}H${x + b}V${y - b}H${x + a}V${y + b}H${x + b}V${y + a}H${x - b}V${y + b}H${x - a}V${y - b}H${x - b}Z`}
         style={{ fill: color }}
       />
     );
@@ -125,7 +143,8 @@ interface ChartProps<S> {
 
 function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>) {
   const rows = spec.rows;
-  const narrow = width < NARROW;
+  // Phone layout below NARROW, or when the value columns leave the bars too little room.
+  let narrow = width < NARROW;
   // Bars and ticks are often different statistics (a count and a mean), so
   // each gets its own decimals; they share one display unit.
   const barValues = rows.map((r) => r.value);
@@ -162,8 +181,18 @@ function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>)
   const rowTop: number[] = [];
   const rowH: number[] = [];
   const barY: number[] = [];
+  const wideMaxChars = Math.max(
+    12,
+    Math.min(28, Math.floor((Math.min(width * 0.34, 240) - glyphW - 12) / 7.5))
+  );
+  const wideLabels = rows.map((r) => wrapChartLabel(r.label, wideMaxChars));
+  const longest = Math.max(...wideLabels.flatMap((l) => l.map((line) => Array.from(line).length)));
+  const wideLeft = glyphW + Math.min(Math.round(width * 0.34), Math.max(110, longest * 7.5 + 18));
+  const valueW = barValueColumnWidth(valueLabels, 13, 72);
+  const tickLabels = tickTexts.filter(Boolean);
+  const tickValueW = tickLabels.length ? barValueColumnWidth(tickLabels, 11.5, 64) : 0;
+  if (width - valueW - tickValueW - wideLeft < Math.max(120, width * 0.3)) narrow = true;
   const barH = narrow ? 12 : 14;
-  let valueW = 0;
 
   if (narrow) {
     // Phone: the label sits above its bar, the value right-aligned beside it.
@@ -183,17 +212,9 @@ function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>)
       y += rowH[i];
     });
   } else {
-    const maxChars = Math.max(
-      12,
-      Math.min(28, Math.floor((Math.min(width * 0.34, 240) - glyphW - 12) / 7.5))
-    );
-    labels = rows.map((r) => wrapChartLabel(r.label, maxChars));
+    labels = wideLabels;
     const wrapped = labels.some((l) => l.length > 1);
-    const longest = Math.max(...labels.flatMap((l) => l.map((line) => Array.from(line).length)));
-    plotLeft = glyphW + Math.min(Math.round(width * 0.34), Math.max(110, longest * 7.5 + 18));
-    valueW = barValueColumnWidth(valueLabels, 13, 72);
-    const tickLabels = tickTexts.filter(Boolean);
-    const tickValueW = tickLabels.length ? barValueColumnWidth(tickLabels, 11.5, 64) : 0;
+    plotLeft = wideLeft;
     plotEnd = width - valueW - tickValueW;
     const h = wrapped ? 50 : 42;
     rows.forEach((_, i) => {
@@ -275,14 +296,24 @@ function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>)
         const bx = Math.min(zeroX, xPos(r.value));
         const bw = Math.max(2, Math.abs(xPos(r.value) - zeroX));
         const tickLine = r.tick != null && (
-          <line
-            x1={xPos(r.tick)}
-            y1={barY[i] - 4}
-            x2={xPos(r.tick)}
-            y2={barY[i] + barH + 4}
-            style={{ stroke: CHART_MARK }}
-            strokeWidth={2}
-          />
+          <g>
+            <line
+              x1={xPos(r.tick)}
+              y1={barY[i] - 4}
+              x2={xPos(r.tick)}
+              y2={barY[i] + barH + 4}
+              className="stroke-background"
+              strokeWidth={5}
+            />
+            <line
+              x1={xPos(r.tick)}
+              y1={barY[i] - 4}
+              x2={xPos(r.tick)}
+              y2={barY[i] + barH + 4}
+              style={{ stroke: CHART_MARK }}
+              strokeWidth={2}
+            />
+          </g>
         );
         if (narrow) {
           const ty = rowTop[i] + 12;
@@ -695,6 +726,14 @@ function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>)
               y1={cy - 7}
               x2={mx}
               y2={cy + 23}
+              className="stroke-background"
+              strokeWidth={5.5}
+            />
+            <line
+              x1={mx}
+              y1={cy - 7}
+              x2={mx}
+              y2={cy + 23}
               style={{ stroke: CHART_MARK }}
               strokeWidth={2.5}
             />
@@ -742,14 +781,18 @@ function CdfChart({ spec, width, label, describedBy }: ChartProps<CdfChartSpec>)
   const points: ChartPoint[] = series.flatMap((s, si) => {
     const sorted = [...s.samples].sort((a, b) => a - b);
     const n = sorted.length;
-    // Every sample on short series; every percentile on long ones.
-    const stops =
+    // Each distinct value up to 100 samples, else the value at each percentile;
+    // the readout is the true share at or below it, so ties report once.
+    const idx =
       n <= 100
-        ? sorted.map((v, k) => ({ v, pct: ((k + 1) / n) * 100 }))
-        : Array.from({ length: 100 }, (_, i) => ({
-            v: sorted[Math.min(n - 1, Math.ceil(((i + 1) / 100) * n) - 1)],
-            pct: i + 1,
-          }));
+        ? sorted.map((_, k) => k)
+        : Array.from({ length: 100 }, (_, i) =>
+            Math.min(n - 1, Math.ceil(((i + 1) / 100) * n) - 1)
+          );
+    const stops = [...new Set(idx.map((k) => sorted[k]))].map((v) => {
+      const hi = sorted.lastIndexOf(v);
+      return { v, pct: ((hi + 1) / n) * 100 };
+    });
     return stops.map(({ v, pct }) => {
       const share = Number(pct.toFixed(1));
       return {
@@ -758,7 +801,7 @@ function CdfChart({ spec, width, label, describedBy }: ChartProps<CdfChartSpec>)
         group: si,
         title: s.name,
         lines: [
-          { name: `p${share}`, value: fmt.exact(v) },
+          { value: fmt.exact(v) },
           { value: `${share}% of ${n.toLocaleString('en-US')} at or below` },
         ],
         guide: 'xy' as const,
@@ -1034,12 +1077,12 @@ function DataTable({ spec, id }: { spec: ChartSpec; id: string }) {
 const FOOTER_LINK =
   'inline-flex min-h-8 items-center rounded-sm px-1 underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-function ChartFooter({ spec }: { spec: ChartSpec }) {
+function ChartFooter({ spec, sourceRel }: { spec: ChartSpec; sourceRel?: string }) {
   const [showData, setShowData] = useState(false);
   const [showMethod, setShowMethod] = useState(false);
   const dataId = useId();
   const methodId = useId();
-  const source = spec.source && isHttpUrl(spec.source.url) ? spec.source : undefined;
+  const source = chartSource(spec);
 
   const download = () => {
     const blob = new Blob([chartCsv(spec)], { type: 'text/csv;charset=utf-8' });
@@ -1086,9 +1129,9 @@ function ChartFooter({ spec }: { spec: ChartSpec }) {
     links.push(
       <a
         key="source"
-        href={source.url.trim()}
+        href={source.url}
         target="_blank"
-        rel="noopener noreferrer"
+        rel={sourceRel ?? 'noopener noreferrer'}
         className={FOOTER_LINK}
         title={source.label}
         aria-label={`Source: ${source.label}`}
@@ -1154,10 +1197,13 @@ export function PostChart({
   spec,
   footer = true,
   initialWidth = 720,
+  sourceRel,
 }: {
   spec: ChartSpec;
   /** View data, CSV, Method and Source links; off where the page shows the tables itself */
   footer?: boolean;
+  /** rel of the Source link; the markdown renderer's choice for sponsored and referral links */
+  sourceRel?: string;
   /** Width before the container is measured (server render, tests) */
   initialWidth?: number;
 }) {
@@ -1183,7 +1229,7 @@ export function PostChart({
       </div>
       <Legend spec={spec} />
       {spec.caption && <p className="mt-3 text-xs text-muted-foreground">{spec.caption}</p>}
-      {footer && <ChartFooter spec={spec} />}
+      {footer && <ChartFooter spec={spec} sourceRel={sourceRel} />}
     </figure>
   );
 }
@@ -1196,7 +1242,8 @@ export function PostChart({
 export function ChartBlockWrapper({ children }: { children: React.ReactNode }) {
   useHydrateBlocks('.post-chart[data-chart]', (node) => {
     const spec = parseChartSpec(node.dataset.chart ?? '');
-    return spec ? <PostChart spec={spec} /> : null;
+    const rel = node.querySelector('.post-chart-static a[rel]')?.getAttribute('rel') ?? undefined;
+    return spec ? <PostChart spec={spec} sourceRel={rel} /> : null;
   });
   return <>{children}</>;
 }

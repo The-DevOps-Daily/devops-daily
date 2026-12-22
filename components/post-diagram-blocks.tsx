@@ -905,7 +905,7 @@ function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
             </marker>
           </defs>
           {paths.map((p) => {
-            const hot = hi && (hi.has(p.from) && hi.has(p.to) && (p.from === hovered || p.to === hovered));
+            const hot = hi && (hi.has(p.from) && hi.has(p.to) && (p.from === active || p.to === active));
             return (
               <g key={p.id}>
                 <path className={'pd-edge' + (hot ? ' hot' : '')} d={p.d} markerEnd={`url(#${arrowId})`} />

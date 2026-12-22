@@ -15,7 +15,7 @@
  * animation and keeps the information.
  */
 
-import { chartFormat, isHttpUrl, median, percentile } from './post-charts';
+import { chartFormat, chartSource, median, percentile } from './post-charts';
 
 /** Runs `fn` over the body of every fence with the given language. */
 function replaceFence(
@@ -232,7 +232,12 @@ function chartToMarkdown(body: string): string {
 
   if (spec.caption) out.push('', `*${spec.caption}*`);
   if (spec.method) out.push('', `*Method: ${spec.method}*`);
-  if (spec.source?.label && isHttpUrl(spec.source.url)) out.push('', `Source: [${spec.source.label}](${spec.source.url.trim()})`);
+  const source = chartSource(spec);
+  if (source) {
+    const label = source.label.replace(/[[\]\\]/g, '\\$&');
+    const url = source.url.replace(/[()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+    out.push('', `Source: [${label}](${url})`);
+  }
   return out.join('\n').trim();
 }
 

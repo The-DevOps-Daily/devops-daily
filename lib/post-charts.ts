@@ -242,6 +242,13 @@ function checkSource(source: unknown, list: IssueList) {
   }
 }
 
+/** The spec's source when it has a label and an http(s) url, trimmed. */
+export function chartSource(spec: { source?: unknown }): ChartSource | undefined {
+  const src = spec.source;
+  if (!isObj(src) || typeof src.label !== 'string' || !src.label.trim() || !isHttpUrl(src.url)) return undefined;
+  return { label: src.label.trim(), url: src.url.trim() };
+}
+
 export function isHttpUrl(url: unknown): url is string {
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) return false;
   try {
@@ -686,10 +693,11 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/** RGB of a 3, 4, 6 or 8 digit hex color; any alpha is dropped. */
 function hexRgb(hex: string): number[] | null {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  const m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
   if (!m) return null;
-  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  const h = m[1].length <= 4 ? [...m[1].slice(0, 3)].map((c) => c + c).join('') : m[1].slice(0, 6);
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 }
 
@@ -698,7 +706,8 @@ const toHex = (rgb: number[]) => '#' + rgb.map((c) => Math.round(c).toString(16)
 /**
  * An author color that keeps 3:1 against both the light and the dark page:
  * hex colors are darkened or lightened until their luminance sits between
- * 0.11 and 0.30. Old palette colors map to the theme tokens.
+ * 0.12 and 0.28, which leaves room for rounding and the tinted chart
+ * background. Old palette colors map to the theme tokens.
  */
 export function chartColor(color: string | undefined, index: number): string {
   if (typeof color !== 'string' || !color.trim()) return seriesColor(index);
@@ -707,9 +716,10 @@ export function chartColor(color: string | undefined, index: number): string {
   const rgb = hexRgb(color);
   if (!rgb) return color;
   let out = rgb;
-  for (let i = 0; i < 40 && relativeLuminance(out) > 0.3; i++) out = out.map((c) => c * 0.95);
-  for (let i = 0; i < 40 && relativeLuminance(out) < 0.11; i++) out = out.map((c) => c + (255 - c) * 0.06);
-  return out === rgb ? color : toHex(out);
+  for (let i = 0; i < 60 && relativeLuminance(out) > 0.28; i++) out = out.map((c) => c * 0.95);
+  for (let i = 0; i < 60 && relativeLuminance(out) < 0.12; i++) out = out.map((c) => c + (255 - c) * 0.06);
+  if (out === rgb && /^#[0-9a-f]{6}$/i.test(color.trim())) return color;
+  return toHex(out.map((c) => Math.round(c)));
 }
 
 /**

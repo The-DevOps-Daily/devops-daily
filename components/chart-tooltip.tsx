@@ -59,6 +59,7 @@ export function stepPoint(points: ChartPoint[], from: number | null, key: string
   const last = points.length - 1;
   if (key === 'Home') return 0;
   if (key === 'End') return last;
+  if (from !== null && (from < 0 || from > last)) from = null;
   if (from === null) return ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(key) ? last : 0;
   const groups = new Set(points.map((p) => p.group)).size;
   if (key === 'ArrowRight' || (groups === 1 && key === 'ArrowDown'))
@@ -131,6 +132,7 @@ export function ChartFrame({
   const [active, setActive] = useState<number | null>(null);
   const [pinned, setPinned] = useState(false);
   const current = active !== null && active < points.length ? points[active] : null;
+  const pointerType = useRef('mouse');
 
   const clear = () => {
     setActive(null);
@@ -142,8 +144,15 @@ export function ChartFrame({
     const onDown = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) clear();
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') clear();
+    };
     document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [pinned]);
 
   const locate = (e: React.PointerEvent | React.MouseEvent) => {
@@ -153,11 +162,11 @@ export function ChartFrame({
     if (r.width === 0 || r.height === 0) return null;
     const x = ((e.clientX - r.left) * width) / r.width;
     const y = ((e.clientY - r.top) * height) / r.height;
-    const touch = 'pointerType' in e && e.pointerType !== 'mouse';
-    return nearest(points, x, y, hit, touch ? 44 : 28);
+    return nearest(points, x, y, hit, pointerType.current === 'mouse' ? 28 : 44);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    pointerType.current = e.pointerType;
     if (pinned || e.pointerType !== 'mouse') return;
     setActive(locate(e));
   };
@@ -182,7 +191,9 @@ export function ChartFrame({
     }
     if (NAV_KEYS.includes(e.key) || ((e.key === 'Enter' || e.key === ' ') && active === null)) {
       e.preventDefault();
-      setActive(stepPoint(points, active, NAV_KEYS.includes(e.key) ? e.key : 'Home'));
+      setActive(
+        stepPoint(points, current ? active : null, NAV_KEYS.includes(e.key) ? e.key : 'Home')
+      );
       setPinned(true);
     }
   };
@@ -203,6 +214,9 @@ export function ChartFrame({
         aria-label={label}
         aria-describedby={describedBy}
         tabIndex={0}
+        onPointerDown={(e) => {
+          pointerType.current = e.pointerType;
+        }}
         onPointerMove={onPointerMove}
         onPointerLeave={() => !pinned && setActive(null)}
         onClick={onClick}

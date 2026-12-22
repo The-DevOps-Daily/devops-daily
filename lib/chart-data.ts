@@ -8,7 +8,7 @@ import {
   type DotsChartSpec,
   type CdfChartSpec,
   chartFormat,
-  isHttpUrl,
+  chartSource,
   median,
   percentile,
 } from './post-charts';
@@ -34,7 +34,7 @@ export interface SampleStats {
 
 export function sampleStats(spec: DotsChartSpec | CdfChartSpec): SampleStats[] {
   return spec.series.map((s) => ({
-    name: s.name,
+    name: s.name ?? '',
     n: s.samples.length,
     min: Math.min(...s.samples),
     max: Math.max(...s.samples),
@@ -95,7 +95,7 @@ export function chartTable(spec: ChartSpec): ChartTable {
     const points = Math.max(...spec.series.map((s) => s.data.length));
     const x = Array.from({ length: points }, (_, i) => String(spec.x?.[i] ?? i + 1));
     return {
-      columns: [text(spec.x ? 'X' : 'Point'), ...spec.series.map((s) => num(s.name))],
+      columns: [text(spec.x ? 'X' : 'Point'), ...spec.series.map((s) => num(s.name ?? ''))],
       rows: x.map((label, i) => [
         label,
         ...spec.series.map((s) => (s.data[i] == null ? '' : exact(s.data[i] as number))),
@@ -131,21 +131,20 @@ export function chartTable(spec: ChartSpec): ChartTable {
   };
 }
 
-function csvCell(value: string | number | null | undefined): string {
+function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
   let text = String(value);
   // A text cell that starts like a formula opens as one in a spreadsheet.
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 /** RFC 4180 CSV of the raw numbers, one row per bar, point or sample. */
 export function chartCsv(spec: ChartSpec): string {
   const unit = typeof spec.unit === 'string' && spec.unit.trim() ? spec.unit.trim() : '';
-  const withUnit = (cells: Array<string | number | null | undefined>, value = unit) =>
-    unit ? [...cells, value] : cells;
+  const withUnit = (cells: unknown[], value = unit) => (unit ? [...cells, value] : cells);
   let header: string[];
-  let rows: Array<Array<string | number | null | undefined>>;
+  let rows: unknown[][];
   if (spec.type === 'bar') {
     const hasSeries = spec.rows.some((r) => r.series);
     const hasTick = spec.rows.some((r) => r.tick != null);
@@ -226,7 +225,7 @@ export function chartSummary(spec: ChartSpec): string {
         first
       );
       parts.push(
-        `${s.name}: ${exact(s.data[first] as number)} at ${xAt(first)} to ${exact(s.data[last] as number)} at ${xAt(last)}, peak ${exact(s.data[peak] as number)} at ${xAt(peak)}.`
+        `${s.name ?? 'Series'}: ${exact(s.data[first] as number)} at ${xAt(first)} to ${exact(s.data[last] as number)} at ${xAt(last)}, peak ${exact(s.data[peak] as number)} at ${xAt(peak)}.`
       );
     }
   } else {
@@ -241,8 +240,8 @@ export function chartSummary(spec: ChartSpec): string {
   return `${KIND[spec.type]}${'log' in spec && spec.log ? ', log scale' : ''}. ${parts.join(' ')}`;
 }
 
-export function escapeHtml(value: string): string {
-  return value
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -256,6 +255,7 @@ export function escapeHtml(value: string): string {
  */
 export function chartStaticHtml(spec: ChartSpec): string {
   const table = chartTable(spec);
+  const source = chartSource(spec);
   const e = escapeHtml;
   const head = table.columns
     .map((c) => `<th scope="col"${c.numeric ? ' class="num"' : ''}>${e(c.label)}</th>`)
@@ -279,9 +279,7 @@ export function chartStaticHtml(spec: ChartSpec): string {
     ...table.notes.map((n) => `<p>${e(n)}</p>`),
     spec.caption ? `<p>${e(spec.caption)}</p>` : '',
     spec.method ? `<p>Method: ${e(spec.method)}</p>` : '',
-    spec.source && isHttpUrl(spec.source.url)
-      ? `<p>Source: <a href="${e(spec.source.url.trim())}">${e(spec.source.label)}</a></p>`
-      : '',
+    source ? `<p>Source: <a href="${e(source.url)}">${e(source.label)}</a></p>` : '',
     '</figure>',
   ];
   return out.filter(Boolean).join('');
