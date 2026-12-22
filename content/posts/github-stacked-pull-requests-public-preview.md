@@ -67,11 +67,11 @@ The second problem is the one stacking fixes directly. Each PR targets the branc
   "type": "flow",
   "title": "A four-layer stack, each PR targeting the one below",
   "nodes": [
-    { "label": "main", "detail": "the trunk everything eventually lands on", "tone": "slate" },
-    { "label": "PR #1 redis-client", "detail": "base: main. Diff: the client and its config, nothing else", "tone": "blue" },
-    { "label": "PR #2 token-bucket", "detail": "base: redis-client. Diff: only the algorithm and its tests", "tone": "violet" },
-    { "label": "PR #3 middleware", "detail": "base: token-bucket. Diff: only the wiring", "tone": "amber" },
-    { "label": "PR #4 enable-routes", "detail": "base: middleware. Diff: three route registrations", "tone": "green" }
+    { "label": "main", "sub": "the trunk everything eventually lands on", "tone": "slate" },
+    { "label": "PR #1 redis-client", "sub": "base: main. Diff: the client and its config, nothing else", "tone": "blue" },
+    { "label": "PR #2 token-bucket", "sub": "base: redis-client. Diff: only the algorithm and its tests", "tone": "violet" },
+    { "label": "PR #3 middleware", "sub": "base: token-bucket. Diff: only the wiring", "tone": "amber" },
+    { "label": "PR #4 enable-routes", "sub": "base: middleware. Diff: three route registrations", "tone": "green" }
   ]
 }
 ```
@@ -130,10 +130,10 @@ This is the cascade that automation exists to handle:
   "loopTop": "the reason stacks need tooling rather than discipline",
   "loopBack": "repeat for every layer above the change",
   "nodes": [
-    { "label": "Amend layer 2", "detail": "review feedback on the token bucket rewrites its commit", "tone": "amber" },
-    { "label": "Layer 3 is orphaned", "detail": "it was built on the old commit, which no longer exists", "tone": "red" },
-    { "label": "Rebase and force-push", "detail": "onto the new layer 2, being careful about --force-with-lease", "tone": "blue" },
-    { "label": "Layer 4 is now orphaned", "detail": "same problem, one level up", "tone": "red" }
+    { "label": "Amend layer 2", "sub": "review feedback on the token bucket rewrites its commit", "tone": "amber" },
+    { "label": "Layer 3 is orphaned", "sub": "it was built on the old commit, which no longer exists", "tone": "red" },
+    { "label": "Rebase and force-push", "sub": "onto the new layer 2, being careful about --force-with-lease", "tone": "blue" },
+    { "label": "Layer 4 is now orphaned", "sub": "same problem, one level up", "tone": "red" }
   ]
 }
 ```

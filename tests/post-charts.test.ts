@@ -3,9 +3,11 @@ import { parseMarkdown } from '@/lib/markdown';
 import {
   parseChartSpec,
   paddedDomain,
-  formatValue,
+  chartFormat,
+  chartIssues,
+  empiricalCdf,
+  logSubTicks,
   barValueColumnWidth,
-  formatAxisValue,
   niceAxisTicks,
   logAxisTicks,
   wrapChartLabel,
@@ -13,6 +15,7 @@ import {
   percentile,
   barSeriesColors,
   seriesColor,
+  type BarChartSpec,
 } from '@/lib/post-charts';
 
 const BAR_SPEC = {
@@ -47,8 +50,8 @@ describe('post chart embeds', () => {
       .replace(/&amp;/g, '&');
     const spec = parseChartSpec(decoded);
     expect(spec?.type).toBe('bar');
-    expect(spec?.rows).toHaveLength(2);
-    expect(spec?.rows?.[0].value).toBe(25.1);
+    expect(spec?.type === 'bar' && spec.rows).toHaveLength(2);
+    expect(spec?.type === 'bar' && spec.rows[0].value).toBe(25.1);
   });
 
   it('renders malformed chart JSON as a visible code block instead of a blank hole', () => {
@@ -79,17 +82,9 @@ describe('post chart embeds', () => {
     expect(parseChartSpec('{"type":"dots","series":[{"name":"a","samples":[1,2]}]}')).not.toBeNull();
   });
 
-  it('formats values by unit', () => {
-    expect(formatValue(25.14, 'ms')).toBe('25.1ms');
-    expect(formatValue(2176, 'ms')).toBe('2.18s');
-    expect(formatValue(13558, 'ms')).toBe('13.6s');
-    expect(formatValue(42, '%')).toBe('42%');
-    expect(formatAxisValue(500, 'min')).toBe('8.3h');
-    expect(formatAxisValue(30, 'min')).toBe('30min');
-  });
-
   it('reserves enough width for bar values and their units', () => {
-    const labels = [formatValue(1.4, 'B commits'), formatValue(2.9, 'B commits')];
+    const fmt = chartFormat({ unit: 'B commits' }, [1.4, 2.9]);
+    const labels = [fmt.value(1.4), fmt.value(2.9)];
     expect(labels).toEqual(['1.4B commits', '2.9B commits']);
     expect(barValueColumnWidth(labels, 13, 90)).toBeGreaterThan(90);
   });
@@ -165,7 +160,7 @@ describe('stricter spec validation (2026-08 upgrade)', () => {
     ).toBeNull();
     expect(parseChartSpec(JSON.stringify({ type: 'line', series: [{ name: 's' }] }))).toBeNull();
     expect(
-      parseChartSpec(JSON.stringify({ type: 'line', series: [{ name: 's', data: [1, null] }] }))
+      parseChartSpec(JSON.stringify({ type: 'line', series: [{ name: 's', data: [1, 'x'] }] }))
     ).toBeNull();
   });
 
@@ -206,10 +201,10 @@ describe('barSeriesColors', () => {
           { name: 'Before', color: '#f43f5e' },
         ],
       })
-    )!;
+    ) as BarChartSpec;
     expect([...barSeriesColors(spec)]).toEqual([
       ['Before', '#f43f5e'],
-      ['After', '#38bdf8'],
+      ['After', seriesColor(1)],
       ['Other', seriesColor(2)],
     ]);
   });
@@ -303,5 +298,201 @@ describe('logAxisTicks', () => {
 
   it('accepts a wide but drawable range', () => {
     expect(logAxisTicks([1e-3, 1e5])?.ticks).toHaveLength(9);
+  });
+});
+
+describe('chartFormat', () => {
+  it('keeps the precision of the data (neon backfill: 0.12 s stays 0.12 s)', () => {
+    const fmt = chartFormat({ unit: 's' }, [0.12, 10.11, 3.13]);
+    expect([0.12, 10.11, 3.13].map(fmt.value)).toEqual(['0.12s', '10.11s', '3.13s']);
+  });
+
+  it('uses fixed precision when the spec sets it', () => {
+    expect(chartFormat({ unit: 's', precision: 1 }, [0.12]).value(0.12)).toBe('0.1s');
+  });
+
+  it('keeps small CPU differences apart', () => {
+    const fmt = chartFormat({ unit: ' cores' }, [0.01, 0.04, 1.2]);
+    expect([0.01, 0.04, 1.2].map(fmt.value)).toEqual(['0.01 cores', '0.04 cores', '1.20 cores']);
+  });
+
+  it('puts currency first with cents', () => {
+    for (const unit of ['$', 'USD', ' USD']) {
+      const fmt = chartFormat({ unit }, [19.9, 0.3]);
+      expect(fmt.value(19.9)).toBe('$19.90');
+      expect(fmt.value(-5)).toBe('-$5.00');
+      expect(fmt.exact(19.9)).toBe('$19.90');
+    }
+    expect(chartFormat({ unit: '$' }, [46, 63]).value(1213)).toBe('$1,213');
+    expect(chartFormat({ unit: 'USD', precision: 2 }, [1]).value(-0.001)).toBe('$0.00');
+    expect(chartFormat({ unit: '$' }, [2.4451, 0.06]).value(2.4451)).toBe('$2.45');
+    expect(chartFormat({ unit: '$' }, [0.005, 0.062]).value(0.062)).toBe('$0.062');
+    expect(chartFormat({ unit: '$', precision: 4 }, [0.0407]).value(0.0407)).toBe('$0.0407');
+    expect(chartFormat({ unit: 'USD' }, []).exact(12345678.01)).toBe('$12,345,678.01');
+  });
+
+  it('shows one time unit per chart, stepping up only when every value stays >= 1', () => {
+    const mixed = chartFormat({ unit: 'ms' }, [25.14, 2176]);
+    expect([mixed.value(25.14), mixed.value(2176)]).toEqual(['25.14ms', '2,176.00ms']);
+    const slow = chartFormat({ unit: 'ms' }, [1200, 13558]);
+    expect([slow.value(1200), slow.value(13558)]).toEqual(['1.200s', '13.558s']);
+    expect(slow.ticks([0, 5000, 10000, 15000])).toEqual(['0s', '5s', '10s', '15s']);
+    expect(slow.exact(13558)).toBe('13,558ms');
+    expect(chartFormat({ unit: 'us' }, [1500, 2500]).value(1500)).toBe('1.5ms');
+    expect(chartFormat({ unit: 'min' }, [30, 500]).ticks([0, 250, 500])).toEqual(['0min', '250min', '500min']);
+  });
+
+  it('caps automatic decimals at 3 for other units', () => {
+    expect(chartFormat({ unit: 's' }, [1.12345]).value(1.12345)).toBe('1.123s');
+    expect(chartFormat({ unit: 's', precision: 5 }, [1.12345]).value(1.12345)).toBe('1.12345s');
+    expect(chartFormat({ unit: 's' }, [1.12345]).exact(1.12345)).toBe('1.12345s');
+  });
+
+  it('picks the axis unit from the round tick values', () => {
+    const fmt = chartFormat({ unit: 'ms' }, [8045.1, 181673.65]);
+    expect(fmt.value(181673.65)).toBe('181,673.65ms');
+    expect(fmt.ticks([0, 50000, 100000, 150000])).toEqual(['0s', '50s', '100s', '150s']);
+    expect(fmt.ticks([0, 500, 1000])).toEqual(['0ms', '500ms', '1,000ms']);
+  });
+
+  it('converts to an explicit display unit', () => {
+    const fmt = chartFormat({ unit: 's', displayUnit: 'min' }, [90, 300]);
+    expect([fmt.value(90), fmt.value(300)]).toEqual(['1.5min', '5.0min']);
+  });
+
+  it('formats percent and free-form suffixes', () => {
+    expect(chartFormat({ unit: '%' }, [42]).value(42)).toBe('42%');
+    expect(chartFormat({ unit: '%' }, [0.5, 42]).value(42)).toBe('42.0%');
+    expect(chartFormat({ unit: ' MB/s' }, [1234]).value(1234)).toBe('1,234 MB/s');
+    expect(chartFormat({}, [3]).value(3)).toBe('3');
+  });
+
+  it('chooses tick decimals from the ticks, not the data', () => {
+    expect(chartFormat({ unit: 's' }, [0.123]).ticks([0, 0.05, 0.1, 0.15])).toEqual(['0.00s', '0.05s', '0.10s', '0.15s']);
+  });
+});
+
+describe('logSubTicks', () => {
+  it('adds 2x and 5x ticks to short log axes only', () => {
+    expect(logSubTicks([1, 10])).toEqual([1, 2, 5, 10]);
+    expect(logSubTicks([0.1, 1, 10])).toEqual([0.1, 0.2, 0.5, 1, 2, 5, 10]);
+    expect(logSubTicks([1, 10, 100, 1000])).toEqual([1, 10, 100, 1000]);
+  });
+});
+
+describe('empirical CDF', () => {
+  // falco-vs-tetragon-runtime-security-measured.md, kernel event to disk (ms)
+  const tetragon = [0.21, 0.26, 0.32, 0.34, 0.37, 0.38, 0.39, 0.4, 0.42, 0.42, 0.44, 0.45, 0.46, 0.46, 0.47, 0.47, 0.52, 0.52, 0.52, 0.53, 0.54, 0.55, 0.56, 0.59, 0.6, 0.6, 0.62, 0.63, 0.63, 0.63, 0.66, 0.67, 0.69, 0.69, 0.72, 0.73, 0.76, 0.83, 0.84, 0.87, 0.88, 0.88, 0.88, 0.89, 0.91, 0.94, 0.97, 0.97, 0.97, 0.98, 1.0, 1.02, 1.05, 1.06, 1.06, 1.09, 1.11, 1.17, 1.2, 1.23, 1.26, 1.31, 1.31, 1.33, 1.34, 1.38, 1.4, 1.41, 2.12, 2.98];
+  const falco = [0.51, 0.57, 0.74, 0.76, 0.77, 0.78, 0.8, 0.81, 0.83, 0.88, 0.89, 0.91, 0.98, 0.99, 1.04, 1.15, 1.15, 1.2, 1.35, 1.41, 1.63, 1.78, 1.79, 1.88, 1.93, 1.94, 1.95, 2.18, 2.44, 3.01, 3.13, 4.49, 5.96, 8.83, 9.59, 12.58, 20.95, 21.04, 21.23, 24.35];
+
+  const stepAt = (samples: number[], v: number) => {
+    const ys = empiricalCdf(samples).filter(([x]) => x === v).map(([, y]) => y);
+    return [Math.min(...ys), Math.max(...ys)];
+  };
+
+  it('draws the p95 marker on the curve for the falco-vs-tetragon data', () => {
+    for (const [samples, p95] of [[tetragon, 1.4], [falco, 21.04]] as const) {
+      expect(percentile([...samples], 95)).toBe(p95);
+      const [lower, upper] = stepAt([...samples], p95);
+      expect(lower).toBeLessThan(0.95);
+      expect(upper).toBeGreaterThanOrEqual(0.95);
+    }
+  });
+
+  it('uses nearest rank for every percentile the chart can mark', () => {
+    for (const p of [50, 90, 95, 99]) {
+      const v = percentile(tetragon, p);
+      const [lower, upper] = stepAt(tetragon, v);
+      expect(lower).toBeLessThan(p / 100);
+      expect(upper).toBeGreaterThanOrEqual(p / 100);
+    }
+  });
+
+  it('rises from 0 to 1 without going down', () => {
+    const pts = empiricalCdf([3, 1, 2, 2]);
+    expect(pts[0]).toEqual([1, 0]);
+    expect(pts.at(-1)).toEqual([3, 1]);
+    for (let i = 1; i < pts.length; i++) {
+      expect(pts[i][0]).toBeGreaterThanOrEqual(pts[i - 1][0]);
+      expect(pts[i][1]).toBeGreaterThanOrEqual(pts[i - 1][1]);
+    }
+  });
+});
+
+describe('chartIssues', () => {
+  const messages = (spec: unknown) => chartIssues(spec).map((i) => `${i.path}: ${i.message}`);
+
+  it('reports series that do not match x', () => {
+    expect(messages({ type: 'line', x: [25, 50, 100], series: [{ name: 'p95', data: [11, 18.1] }] })).toEqual([
+      'series[0].data: has 2 values, expected 3 to match x; use null where the series has no value',
+    ]);
+    expect(messages({ type: 'line', series: [{ name: 'a', data: [1, 2] }, { name: 'b', data: [1] }] })[0]).toMatch(
+      /^series\[1\]\.data: has 1 values, expected 2 to match series\[0\]/
+    );
+  });
+
+  it('accepts null gaps that keep a line aligned with x', () => {
+    expect(chartIssues({ type: 'line', x: ['a', 'b', 'c'], series: [{ name: 's', data: [1, 2, null] }] })).toEqual([]);
+    expect(parseChartSpec('{"type":"line","series":[{"name":"s","data":[null]}]}')).toBeNull();
+  });
+
+  it('reports unknown fields, bad colors and duplicate names', () => {
+    const out = messages({
+      type: 'dots',
+      refs: [],
+      series: [
+        { name: 'a', samples: [1], colour: 'red' },
+        { name: 'a', samples: [2], color: 'not a color!' },
+      ],
+    });
+    expect(out).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^refs: unknown field/),
+        expect.stringMatching(/^series\[0\]\.colour: unknown field/),
+        expect.stringMatching(/^series\[1\]\.color: must be a CSS color/),
+        expect.stringMatching(/^series\[1\]\.name: duplicates series\[0\]\.name/),
+      ])
+    );
+  });
+
+  it('rejects an invalid median override and flags one outside the samples', () => {
+    expect(parseChartSpec('{"type":"dots","series":[{"name":"a","samples":[1,2],"median":"x"}]}')).toBeNull();
+    expect(messages({ type: 'dots', series: [{ name: 'a', samples: [1, 2], median: 9 }] })).toEqual([
+      'series[0].median: 9 is outside the samples (1 to 2)',
+    ]);
+  });
+
+  it('reports values a log scale cannot show', () => {
+    expect(messages({ type: 'line', log: true, series: [{ name: 'a', data: [1, 0] }], refs: [{ value: -1 }] })).toEqual([
+      'refs[0].value: is -1; a log scale needs values above 0',
+      'series[0].data[1]: is 0; a log scale needs values above 0',
+    ]);
+    expect(messages({ type: 'cdf', log: true, series: [{ name: 'a', samples: [-2, 3] }] })).toHaveLength(1);
+  });
+
+  it('reports a percentile tick below its bar and bar series that match no row', () => {
+    expect(
+      messages({
+        type: 'bar',
+        tickLabel: 'p95',
+        rows: [{ label: 'a', value: 10, tick: 8, series: 'x' }],
+        series: [{ name: 'y', color: '#fff' }],
+      })
+    ).toEqual(['rows[0].tick: p95 8 is below the bar value 10', 'series[0].name: "y" matches no rows[].series']);
+  });
+
+  it('rejects shapes the renderer would crash on', () => {
+    expect(parseChartSpec('{"type":"bar","rows":[{"label":"a","value":1}],"series":{}}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","x":3,"series":[{"name":"a","data":[1]}]}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","title":{},"series":[{"name":"a","data":[1]}]}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","series":[{"name":"a","data":[-1e308,1e308]}]}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","series":[{"data":[1]}]}')).not.toBeNull();
+  });
+
+  it('checks precision and displayUnit', () => {
+    expect(messages({ type: 'bar', unit: '%', precision: 1.5, displayUnit: 's', rows: [{ label: 'a', value: 1 }] })).toEqual([
+      'precision: must be an integer from 0 to 6',
+      'displayUnit: needs a time unit (us, ms, s, min, h)',
+    ]);
   });
 });

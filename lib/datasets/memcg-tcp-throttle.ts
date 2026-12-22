@@ -266,8 +266,8 @@ export const memcgTcpThrottle: DatasetDefinition = {
             series: (r.clamped_pct as number) >= 50 ? 'clamped' : 'not clamped',
           })),
         series: [
-          { name: 'clamped', samples: [0], color: '#f472b6' },
-          { name: 'not clamped', samples: [0], color: '#10b981' },
+          { name: 'clamped', color: '#f472b6' },
+          { name: 'not clamped', color: '#10b981' },
         ],
         caption:
           'Bars: median MB/s during the workload. Tick: median before it. "Clamped": the receive window sat at 4 x MSS in at least half of the samples.',

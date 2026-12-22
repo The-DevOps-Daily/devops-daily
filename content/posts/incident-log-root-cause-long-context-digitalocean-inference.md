@@ -222,11 +222,11 @@ All prices are list prices times the tokens the API reported, with every prompt 
   "x": ["10k", "25k", "50k", "100k", "200k"],
   "caption": "List prices from DigitalOcean's pricing page (last verified 17 Nov 2026) times the tokens each API call reported, with all prompt tokens at the input rate. Means over 15 logs per length (10 for DeepSeek V4 Pro). Lines stop where the log no longer fits the model. Log scale.",
   "series": [
-    { "name": "gpt-oss-120b", "data": [1.39, 2.93, 5.54, 10.73] },
+    { "name": "gpt-oss-120b", "data": [1.39, 2.93, 5.54, 10.73, null] },
     { "name": "DeepSeek V4 Flash", "data": [1.65, 3.76, 7.28, 14.48, 28.86] },
     { "name": "GLM-5.3 Flash", "data": [1.98, 4.4, 8.96, 17.19, 33.02] },
-    { "name": "Ministral 3 14B", "data": [2.96, 7.12, 14.07, 28.22] },
-    { "name": "Nemotron 3.5 Super VL", "data": [5.59, 11.32, 21.76] },
+    { "name": "Ministral 3 14B", "data": [2.96, 7.12, 14.07, 28.22, null] },
+    { "name": "Nemotron 3.5 Super VL", "data": [5.59, 11.32, 21.76, null, null] },
     { "name": "DeepSeek V4 Pro", "data": [19.1, 39.89, 71.15, 141.66, 275.65] }
   ]
 }
@@ -240,11 +240,11 @@ All prices are list prices times the tokens the API reported, with every prompt 
   "x": ["10k", "25k", "50k", "100k", "200k"],
   "caption": "Time to the first streamed token of any kind, reasoning or answer, measured by our client on 18 November 2026. Eight calls served from the prompt cache are left out (see below).",
   "series": [
-    { "name": "gpt-oss-120b", "data": [1.0, 1.8, 3.4, 8.7] },
+    { "name": "gpt-oss-120b", "data": [1.0, 1.8, 3.4, 8.7, null] },
     { "name": "DeepSeek V4 Flash", "data": [0.8, 1.2, 1.9, 3.6, 7.6] },
     { "name": "GLM-5.3 Flash", "data": [0.9, 1.5, 2.5, 4.5, 8.7] },
-    { "name": "Ministral 3 14B", "data": [1.4, 3.8, 11.5, 40.6] },
-    { "name": "Nemotron 3.5 Super VL", "data": [0.8, 1.2, 2.0] },
+    { "name": "Ministral 3 14B", "data": [1.4, 3.8, 11.5, 40.6, null] },
+    { "name": "Nemotron 3.5 Super VL", "data": [0.8, 1.2, 2.0, null, null] },
     { "name": "DeepSeek V4 Pro", "data": [1.3, 2.1, 3.6, 6.1, 11.9] }
   ]
 }

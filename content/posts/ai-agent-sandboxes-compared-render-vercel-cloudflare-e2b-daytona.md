@@ -237,6 +237,7 @@ Assume the agent actively uses both vCPUs for 30 minutes, pauses or stops for 8 
   "type": "bar",
   "title": "Known compute cost for the review-pause scenario",
   "unit": "$",
+  "precision": 4,
   "caption": "40 active minutes at 2 vCPU and 4 GiB (4 GB at DigitalOcean), then 8 hours paused or stopped. Values exclude snapshot and disk storage, which depend on size (under one cent per 10 GB for 8 hours at Render and Vercel). Render and DigitalOcean assume both vCPUs are fully active. E2B excludes its $150/month Pro base fee. Official list prices checked November 24, 2026.",
   "rows": [
     { "label": "DigitalOcean CPU + memory", "value": 0.084, "series": "known compute" },

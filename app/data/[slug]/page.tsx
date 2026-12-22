@@ -116,7 +116,7 @@ export default async function DatasetPage({ params }: { params: Promise<{ slug: 
               </p>
               {dataset.charts.map((chart) => (
                 <div key={chart.spec.title}>
-                  <PostChart spec={chart.spec} />
+                  <PostChart spec={chart.spec} footer={false} />
                   <p className="-mt-6 mb-8 text-xs text-muted-foreground">
                     Data:{' '}
                     <a href={`#${chart.tableId}`} className="underline underline-offset-2">

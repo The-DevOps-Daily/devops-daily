@@ -453,7 +453,8 @@ This is the section that should actually drive your decision for side projects, 
         571.7,
         583.1,
         1061.9
-      ]
+      ],
+      "median": 567.7
     }
   ]
 }
