@@ -156,7 +156,7 @@ describe('grouped bars', () => {
     ).toEqual([
       'rows[1]: duplicates rows[0]: label "a" already has series "A"',
       'rows[2].series: is required on grouped bars',
-      'grouped: needs rows with at least 2 different series',
+      'grouped: needs at least one label with rows of 2 or more series',
     ]);
   });
 
@@ -232,6 +232,72 @@ describe('facets', () => {
       '3s',
       '3s',
     ]);
+  });
+});
+
+describe('edge cases from review', () => {
+  const render = (spec: unknown, width = 720) =>
+    renderToStaticMarkup(
+      createElement(PostChart, { spec: spec as ChartSpec, initialWidth: width })
+    );
+
+  it('makes names the renderers print required', () => {
+    expect(msgs({ ...FACETS_DOTS, panels: [{ title: 'a', series: [{ samples: [1] }] }] })).toEqual([
+      'panels[0].series[0].name: must be a non-empty string (fatal)',
+    ]);
+    expect(msgs({ ...FACETS, panels: [{ rows: [{ label: 'x', value: 1 }] }] })).toEqual([
+      'panels[0].title: must be a non-empty string (fatal)',
+    ]);
+    expect(msgs({ ...STACKED, series: [{ data: [1, 2] }] })).toEqual([
+      'series[0].name: must be a non-empty string (fatal)',
+    ]);
+  });
+
+  it('draws a bar panel that also carries an unknown series field', () => {
+    const spec = { ...FACETS, panels: [{ ...FACETS.panels[0], series: {} }] };
+    expect(msgs(spec)).toEqual(['panels[0].series: unknown field "series"; allowed: title, rows']);
+    expect(() => render(parseChartSpec(JSON.stringify(spec)))).not.toThrow();
+  });
+
+  it('prints interval values as written and small slope changes in full', () => {
+    const interval = render({
+      ...INTERVAL,
+      rows: [{ label: 'a', n: 2, p50: 1.2345, p95: 1.2346 }],
+    });
+    expect(interval).toContain('p50 1.2345s');
+    expect(interval).toContain('p95 1.2346s');
+    const slope = render({ ...SLOPE, series: [{ name: 'a', data: [1, 1.0001] }] });
+    expect(slope).toContain('+0.0001 cores');
+  });
+
+  it('keeps slope end labels inside the chart', () => {
+    const html = render(
+      {
+        type: 'slope',
+        x: ['a', 'b', 'c'],
+        showDelta: true,
+        series: [10, 0, 0, 0].map((v, i) => ({ name: `s${i}`, data: [5, 5, v] })),
+      },
+      340
+    );
+    const ys = [...html.matchAll(/<text x="[^"]+" y="([-\d.]+)" font-size="11.5">/g)].map((m) =>
+      Number(m[1])
+    );
+    expect(ys).toHaveLength(4);
+    expect(Math.min(...ys)).toBeGreaterThan(10);
+  });
+
+  it('adds stacked totals without losing small parts', () => {
+    const spec = {
+      ...STACKED,
+      precision: 0,
+      x: ['a'],
+      series: [
+        { name: 'a', data: [1e12] },
+        { name: 'b', data: [1] },
+      ],
+    };
+    expect(chartTable(spec as unknown as ChartSpec).rows[0][3]).toBe('$1,000,000,000,001');
   });
 });
 

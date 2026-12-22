@@ -23,7 +23,7 @@ import {
   shareOf,
   wrapChartLabel,
 } from '@/lib/post-charts';
-import { intervalKeys, slopeSummary, stackTotals } from '@/lib/chart-data';
+import { intervalKeys, pairChange, slopeSummary, stackTotals } from '@/lib/chart-data';
 import { ChartFrame, type ChartPoint } from '@/components/chart-tooltip';
 import {
   type ChartProps,
@@ -142,7 +142,7 @@ export function IntervalChart({ spec, width, label, describedBy }: ChartProps<In
 
   // Exact values under each interval, wrapped to the plot width.
   const valueItems = rows.map((r) =>
-    intervalKeys([r]).map((k) => ({ key: k, text: `${k} ${fmt.value(r[k] as number)}` }))
+    intervalKeys([r]).map((k) => ({ key: k, text: `${k} ${fmt.exact(r[k] as number)}` }))
   );
   const valueFlows = valueItems.map((items) =>
     flow(
@@ -152,12 +152,20 @@ export function IntervalChart({ spec, width, label, describedBy }: ChartProps<In
     )
   );
 
+  // Phone: the label wraps beside its sample count.
+  const narrowLabels = rows.map((r) =>
+    wrapChartLabel(
+      r.label,
+      Math.max(8, Math.floor((width - textWidth(countText(r.n), 11.5) - 12) / (13 * 0.58)))
+    )
+  );
   const rowTop: number[] = [];
   const gy: number[] = [];
   const valuesY: number[] = [];
   let y = 4;
   rows.forEach((r, i) => {
     const lines = Math.max(...valueFlows[i].map(([, l]) => l)) + 1;
+    const extra = (narrowLabels[i].length - 1) * 15;
     rowTop.push(y);
     if (wide) {
       const headH = Math.max(wide.lines[i].length * 15, 15) + 16;
@@ -165,9 +173,9 @@ export function IntervalChart({ spec, width, label, describedBy }: ChartProps<In
       valuesY.push(y + 38);
       y += Math.max(headH, 32 + lines * 15) + 14;
     } else {
-      gy.push(y + 30);
-      valuesY.push(y + 56);
-      y += 50 + lines * 15 + 12;
+      gy.push(y + 30 + extra);
+      valuesY.push(y + 56 + extra);
+      y += 50 + extra + lines * 15 + 12;
     }
   });
   const plotBottom = y;
@@ -175,7 +183,8 @@ export function IntervalChart({ spec, width, label, describedBy }: ChartProps<In
 
   const points: ChartPoint[] = rows.map((r, i) => ({
     x: x(r.p50),
-    y: gy[i],
+    // The middle of the row, so hovering its values picks this row.
+    y: (rowTop[i] + (rowTop[i + 1] ?? plotBottom)) / 2,
     group: 0,
     title: r.label,
     lines: [
@@ -242,7 +251,11 @@ export function IntervalChart({ spec, width, label, describedBy }: ChartProps<In
             ) : (
               <>
                 <text x={0} y={rowTop[i] + 12} fontSize={13} className="fill-foreground">
-                  {r.label}
+                  {narrowLabels[i].map((line, li) => (
+                    <tspan x={0} dy={li === 0 ? 0 : 15} key={li}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
                 <text
                   x={width}
@@ -346,14 +359,14 @@ export function SlopeChart({ spec, width, label, describedBy }: ChartProps<Slope
   const stat = spec.summaryStatistic ? slopeSummary(spec, spec.summaryStatistic) : null;
   const statName = spec.summaryStatistic === 'median' ? 'median' : 'mean';
   const fmt = chartFormat(spec, data);
-  const deltaFmt = chartFormat(
-    spec,
-    [
-      ...spec.series.map((s) => s.data[last] - s.data[0]),
-      ...(stat ? [stat[last] - stat[0]] : []),
-    ].map((v) => Number(v.toPrecision(12))),
-    data
-  );
+  const statChange = stat ? Number((stat[last] - stat[0]).toPrecision(12)) : 0;
+  const changes = spec.series.map((s) => pairChange(s.data));
+  const deltaFmt = chartFormat(spec, [...changes, ...(stat ? [statChange] : [])], data);
+  // A change that rounds to zero at the display precision is printed in full.
+  const deltaText = (d: number) => {
+    const t = deltaFmt.value(d);
+    return signed(d, d !== 0 && !/[1-9]/.test(t) ? deltaFmt.exact(d) : t);
+  };
 
   const logAxis = spec.log ? logAxisTicks(data) : null;
   let yTicks: number[];
@@ -375,24 +388,14 @@ export function SlopeChart({ spec, width, label, describedBy }: ChartProps<Slope
   type EndLabel = { name: string; delta?: string; v: number; summary?: boolean; si: number };
   const ends: EndLabel[] = spec.series.map((s, si) => ({
     name: s.name,
-    delta: spec.showDelta
-      ? signed(
-          s.data[last] - s.data[0],
-          deltaFmt.value(Number((s.data[last] - s.data[0]).toPrecision(12)))
-        )
-      : undefined,
+    delta: spec.showDelta ? deltaText(changes[si]) : undefined,
     v: s.data[last],
     si,
   }));
   if (stat) {
     ends.push({
       name: statName,
-      delta: spec.showDelta
-        ? signed(
-            stat[last] - stat[0],
-            deltaFmt.value(Number((stat[last] - stat[0]).toPrecision(12)))
-          )
-        : undefined,
+      delta: spec.showDelta ? deltaText(statChange) : undefined,
       v: stat[last],
       summary: true,
       si: -1,
@@ -421,20 +424,24 @@ export function SlopeChart({ spec, width, label, describedBy }: ChartProps<Slope
     .map((e, i) => ({ i, want: y(e.v) }))
     .sort((a, b) => a.want - b.want || a.i - b.i);
   const placedY = new Array<number>(ends.length);
+  const minY = plotTop + 4;
+  const maxY = plotBottom + 4;
   let prev = -Infinity;
   for (const o of order) {
-    prev = Math.max(o.want, prev + gap);
+    prev = Math.max(o.want, prev + gap, minY);
     placedY[o.i] = prev;
   }
-  const overflow = prev - (plotBottom + 4);
-  if (overflow > 0) for (let i = 0; i < placedY.length; i++) placedY[i] -= overflow;
+  // Too low: push back up from the bottom. The height leaves room for every label.
+  let next = Infinity;
+  for (const o of [...order].reverse()) {
+    next = Math.min(placedY[o.i], next - gap, maxY);
+    placedY[o.i] = next;
+  }
 
   const lineColor = (si: number) => chartColor(spec.series[si].color, 0);
   const valueLines = (vals: number[], delta?: number) => [
     ...spec.x.map((xl, i) => ({ name: String(xl), value: fmt.exact(vals[i]) })),
-    ...(delta !== undefined
-      ? [{ name: 'change', value: signed(delta, fmt.exact(Number(delta.toPrecision(12)))) }]
-      : []),
+    ...(delta !== undefined ? [{ name: 'change', value: signed(delta, fmt.exact(delta)) }] : []),
   ];
 
   const points: ChartPoint[] = [
@@ -444,7 +451,7 @@ export function SlopeChart({ spec, width, label, describedBy }: ChartProps<Slope
         y: y(v),
         group: si,
         title: s.name,
-        lines: valueLines(s.data, s.data[last] - s.data[0]),
+        lines: valueLines(s.data, changes[si]),
         marks: s.data.map((w, k) => ({ x: cx(k), y: y(w) })),
       }))
     ),
@@ -454,7 +461,7 @@ export function SlopeChart({ spec, width, label, describedBy }: ChartProps<Slope
           y: y(v),
           group: spec.series.length,
           title: statName,
-          lines: valueLines(stat, stat[last] - stat[0]),
+          lines: valueLines(stat, statChange),
           marks: stat.map((w, k) => ({ x: cx(k), y: y(w) })),
         }))
       : []),
@@ -597,7 +604,7 @@ export function StackedBarChart({
   const values = spec.series.flatMap((s) => s.data);
   const fmt = chartFormat(spec, [...values, ...totals]);
   const showTotals = spec.showTotals !== false;
-  const totalText = totals.map((t) => fmt.value(Number(t.toPrecision(12))));
+  const totalText = totals.map((t) => fmt.value(t));
   const valueW = showTotals ? barValueColumnWidth(totalText, 13, 64) : 8;
   const segValue = (si: number, i: number) => Math.max(0, spec.series[si].data[i]);
   const share = (si: number, i: number) => shareOf(segValue(si, i), totals[i]);
@@ -645,8 +652,9 @@ export function StackedBarChart({
   const height = y;
 
   const points: ChartPoint[] = spec.x.map((_, i) => ({
-    x: xPos(spec.normalized ? totals[i] : totals[i], i),
-    y: barY[i],
+    x: xPos(totals[i], i),
+    // The middle of the row, so hovering its breakdown picks this row.
+    y: (rowTop[i] + (rowTop[i + 1] ?? height)) / 2,
     group: 0,
     title: labels[i],
     lines: [
@@ -655,7 +663,7 @@ export function StackedBarChart({
         value: `${fmt.exact(s.data[i])} · ${formatShare(share(si, i))}`,
         color: colors[si],
       })),
-      { name: 'total', value: fmt.exact(Number(totals[i].toPrecision(12))) },
+      { name: 'total', value: fmt.exact(totals[i]) },
     ],
     marks: [],
     band: { x: 0, y: rowTop[i], width, height: (rowTop[i + 1] ?? height) - rowTop[i] - 4 },
@@ -807,7 +815,7 @@ export function GroupedBarChart({ spec, width, label, describedBy }: ChartProps<
 
   const points: ChartPoint[] = groups.map((g, gi) => ({
     x: Math.max(...g.rows.map((r) => xPos(r.value))),
-    y: barYs[gi][0],
+    y: (groupTop[gi] + (groupTop[gi + 1] ?? height)) / 2,
     group: 0,
     title: g.label,
     lines: g.rows.map((r) => ({
@@ -978,7 +986,7 @@ export function FacetsChart({ spec, width, label, describedBy }: ChartProps<Face
   const fmt = chartFormat(spec, all);
   const valueText = (v: number) => (spec.precision !== undefined ? fmt.value(v) : fmt.exact(v));
   const medians = spec.panels.map((p) =>
-    (p.series ?? []).map((s) => s.median ?? median(s.samples))
+    isBar ? [] : (p.series ?? []).map((s) => s.median ?? median(s.samples))
   );
 
   const rowLabels = spec.panels.flatMap((p) =>

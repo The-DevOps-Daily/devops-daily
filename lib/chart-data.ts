@@ -10,6 +10,7 @@ import {
   type StackedBarChartSpec,
   chartFormat,
   chartSource,
+  decimalsOf,
   formatShare,
   mean,
   median,
@@ -61,9 +62,21 @@ export function intervalKeys(rows: IntervalRow[]) {
   return INTERVAL_KEYS.filter((k) => rows.some((r) => typeof r[k] === 'number'));
 }
 
+/** a + b or a - b without float noise: rounded to the decimals of the inputs. */
+export function exactSum(values: number[], sign: 1 | -1 = 1): number {
+  const d = Math.max(0, ...values.map((v) => decimalsOf(v, 10)));
+  const sum = values.reduce((acc, v, i) => acc + (i === 0 ? v : sign * v), 0);
+  return Number(sum.toFixed(d));
+}
+
 /** Totals per x of a stacked bar, from its segments. */
 export function stackTotals(spec: StackedBarChartSpec): number[] {
-  return spec.x.map((_, i) => spec.series.reduce((sum, s) => sum + Math.max(0, s.data[i] ?? 0), 0));
+  return spec.x.map((_, i) => exactSum(spec.series.map((s) => Math.max(0, s.data[i] ?? 0))));
+}
+
+/** Last value minus first, without float noise. */
+export function pairChange(data: number[]): number {
+  return exactSum([data[data.length - 1], data[0]], -1);
 }
 
 /** The summary line of a slope chart at each x: mean or median of the series. */
@@ -167,15 +180,13 @@ export function chartTable(spec: ChartSpec): ChartTable {
   }
 
   if (spec.type === 'slope') {
-    const first = 0;
-    const last = spec.x.length - 1;
     const change = (data: number[]) => {
-      const d = data[last] - data[first];
+      const d = pairChange(data);
       const pct =
-        data[first] !== 0
-          ? ` (${d > 0 ? '+' : ''}${formatShare((d / Math.abs(data[first])) * 100)})`
+        data[0] !== 0
+          ? ` (${d > 0 ? '+' : ''}${formatShare((d / Math.abs(data[0])) * 100)})`
           : '';
-      return `${d > 0 ? '+' : ''}${exact(Number(d.toPrecision(12)))}${pct}`;
+      return `${d > 0 ? '+' : ''}${exact(d)}${pct}`;
     };
     const rows = spec.series.map((s) => [s.name, ...s.data.map(exact), change(s.data)]);
     if (spec.summaryStatistic) {
@@ -199,7 +210,7 @@ export function chartTable(spec: ChartSpec): ChartTable {
         ...spec.series.map(
           (s) => `${exact(s.data[i])} (${formatShare(shareOf(s.data[i], totals[i]))})`
         ),
-        exact(Number(totals[i].toPrecision(12))),
+        exact(totals[i]),
       ]),
       notes,
     };
@@ -393,7 +404,7 @@ export function chartSummary(spec: ChartSpec): string {
       const segs = spec.series.map(
         (s) => `${s.name} ${exact(s.data[i])} (${formatShare(shareOf(s.data[i], totals[i]))})`
       );
-      parts.push(`${x}: total ${exact(Number(totals[i].toPrecision(12)))}; ${segs.join(', ')}.`);
+      parts.push(`${x}: total ${exact(totals[i])}; ${segs.join(', ')}.`);
     });
   } else if (spec.type === 'facets') {
     parts.push(`${spec.panels.length} panels${spec.sharedScale === false ? '' : ' on one scale'}.`);

@@ -291,11 +291,16 @@ function checkNumbers(v: unknown, path: string, list: IssueList, log: boolean, g
   return true;
 }
 
-function checkNames(series: unknown[], list: IssueList, base = 'series', key = 'name') {
+/** Unique non-empty names; `required` makes a missing one fatal, for renderers that print it. */
+function checkNames(series: unknown[], list: IssueList, base = 'series', key = 'name', required = false) {
   const seen = new Map<string, number>();
   series.forEach((s, i) => {
     if (!isObj(s)) return;
     const path = joinPath(base, i);
+    if (required && (typeof s[key] !== 'string' || !(s[key] as string).trim())) {
+      list.fatal(joinPath(path, key), 'must be a non-empty string');
+      return;
+    }
     list.string(s, key, path, true);
     const name = s[key];
     if (typeof name !== 'string' || !name) return;
@@ -420,22 +425,25 @@ function checkBar(o: Obj, list: IssueList) {
 
 function checkGrouped(rows: unknown[], list: IssueList) {
   const seen = new Map<string, number>();
-  const names = new Set<string>();
+  const names = new Map<string, Set<string>>();
   rows.forEach((r, i) => {
     if (!isObj(r)) return;
     const path = joinPath('rows', i);
-    if (typeof r.series !== 'string' || !r.series) {
+    if (typeof r.series !== 'string' || !r.series.trim()) {
       list.error(joinPath(path, 'series'), 'is required on grouped bars');
       return;
     }
-    names.add(r.series);
     if (r.tick !== undefined) list.error(joinPath(path, 'tick'), 'is not drawn on grouped bars');
     const key = `${String(r.label)}\u0000${r.series}`;
     if (seen.has(key)) {
       list.error(path, `duplicates rows[${seen.get(key)}]: label "${String(r.label)}" already has series "${r.series}"`);
     } else seen.set(key, i);
+    const group = names.get(String(r.label)) ?? new Set<string>();
+    names.set(String(r.label), group.add(r.series));
   });
-  if (names.size < 2) list.error('grouped', 'needs rows with at least 2 different series');
+  if (![...names.values()].some((g) => g.size >= 2)) {
+    list.error('grouped', 'needs at least one label with rows of 2 or more series');
+  }
 }
 
 function checkLine(o: Obj, list: IssueList, log: boolean) {
@@ -479,7 +487,7 @@ function checkLine(o: Obj, list: IssueList, log: boolean) {
   checkNames(series, list);
 }
 
-function checkSamples(series: unknown, list: IssueList, log: boolean, dots: boolean, base = 'series') {
+function checkSamples(series: unknown, list: IssueList, log: boolean, dots: boolean, base = 'series', namesRequired = false) {
   if (!Array.isArray(series) || series.length === 0) {
     list.fatal(base, 'must be a non-empty array of { name, samples }');
     return;
@@ -506,7 +514,7 @@ function checkSamples(series: unknown, list: IssueList, log: boolean, dots: bool
       }
     }
   });
-  checkNames(series, list, base);
+  checkNames(series, list, base, 'name', namesRequired);
 }
 
 const INTERVAL_ORDER = ['min', 'p50', 'p95', 'p99', 'max'] as const;
@@ -584,7 +592,7 @@ function checkMatrix(o: Obj, list: IssueList, opts: { minX: number; log: boolean
       if (neg >= 0) list.error(joinPath(joinPath(path, 'data'), neg), `is ${data[neg]}; stacked segments must be 0 or more`);
     }
   });
-  checkNames(series, list);
+  checkNames(series, list, 'series', 'name', true);
 }
 
 function checkSlope(o: Obj, list: IssueList, log: boolean) {
@@ -620,7 +628,7 @@ function checkFacets(o: Obj, list: IssueList, log: boolean) {
     }
     if (o.chart === 'dots') {
       list.known(p, ['title', 'series'], path);
-      checkSamples(p.series, list, log, true, joinPath(path, 'series'));
+      checkSamples(p.series, list, log, true, joinPath(path, 'series'), true);
       if (Array.isArray(p.series)) p.series.forEach((s) => isObj(s) && typeof s.name === 'string' && keys.add(s.name));
       return;
     }
@@ -645,7 +653,7 @@ function checkFacets(o: Obj, list: IssueList, log: boolean) {
     });
     checkNames(rows, list, rowsPath, 'label');
   });
-  checkNames(panels, list, 'panels', 'title');
+  checkNames(panels, list, 'panels', 'title', true);
   if (o.colors !== undefined) {
     if (!Array.isArray(o.colors)) {
       list.fatal('colors', 'must be an array of { name, color }');
@@ -1068,12 +1076,12 @@ export function beeswarm(xs: number[], r: number, gap = 0.75): number[] {
 
 /**
  * Radius and offsets for one beeswarm row: starts from a size that suits the
- * sample count and shrinks the dots until the swarm fits within maxHalf
+ * sample count (at most startR) and shrinks the dots until the swarm fits within maxHalf
  * pixels of its axis (or the dots reach minR).
  */
 export function beeswarmRow(xs: number[], maxHalf: number, startR?: number, minR = 1.5) {
   const n = xs.length;
-  let r = startR ?? (n <= 30 ? 4.5 : n <= 80 ? 3.75 : n <= 200 ? 3 : 2.25);
+  let r = Math.min(startR ?? Infinity, n <= 30 ? 4.5 : n <= 80 ? 3.75 : n <= 200 ? 3 : 2.25);
   for (;;) {
     const offsets = beeswarm(xs, r);
     const half = Math.max(0, ...offsets.map(Math.abs)) + r;
