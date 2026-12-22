@@ -13,6 +13,7 @@ import {
 import { Bit } from '@/components/bit';
 import { pickLostPose, type BitState } from '@/lib/bit';
 import { cutOffPrefix, matchCutOffPath } from '@/lib/cut-off-links';
+import { securityFallback } from '@/lib/security/links';
 import {
   complete,
   needsIndex,
@@ -187,6 +188,12 @@ export function NotFoundClient({ santa = false }: { santa?: boolean }) {
 
   // Load the index; a cut-off link with one match goes straight there.
   useEffect(() => {
+    // A CVE or product page newer than this build: the API-backed view has it.
+    const security = securityFallback(window.location.pathname || '/');
+    if (security) {
+      window.location.replace(security + window.location.hash);
+      return;
+    }
     let cancelled = false;
     fetch('/search-index.json')
       .then((res) => (res.ok ? (res.json() as Promise<SearchItem[]>) : []))
