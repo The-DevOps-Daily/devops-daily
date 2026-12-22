@@ -52,6 +52,9 @@ jobs:
       - name: Check the README sponsor block is current
         run: pnpm generate:readme-sponsors --check
 
+      - name: Validate chart and diagram blocks
+        run: pnpm validate:blocks
+
       - name: Run tests
         run: pnpm test
 

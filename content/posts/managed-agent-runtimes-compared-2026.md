@@ -260,6 +260,7 @@ To put the price lists side by side, take the example from DigitalOcean's launch
   "type": "bar",
   "title": "One hour at 2 vCPU and about 4 GB, 25% average CPU",
   "unit": "$",
+  "precision": 3,
   "caption": "Derived from list prices on 28 September 2026, not quotes. Cloudflare uses its predefined standard-3 type (2 vCPU / 8 GiB). Google counts the whole hour as active; its runtime does not bill idle time between turns, so a chatty agent can cost much less. Microsoft is left out because its billing basis is not confirmed.",
   "rows": [
     { "label": "DigitalOcean", "value": 0.06, "series": "DigitalOcean" },

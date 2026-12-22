@@ -143,6 +143,7 @@ Costs are estimates: recorded token usage times DigitalOcean's list prices on 20
   "type": "bar",
   "title": "Estimated cost per 1,000 alerts",
   "unit": "$",
+  "precision": 3,
   "caption": "Recorded token usage times DigitalOcean list prices checked 2026-10-14.",
   "rows": [
     { "label": "gpt-oss-20b", "value": 0.144, "series": "direct" },

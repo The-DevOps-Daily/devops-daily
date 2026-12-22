@@ -119,7 +119,7 @@ describe('toPortableMarkdown', () => {
       '```',
     ].join('\n');
     const out = toPortableMarkdown(md);
-    expect(out).toContain('| A | 5$ | x |');
+    expect(out).toContain('| A | $5 | x |');
     expect(out).toContain('*June 2026.*');
   });
 
@@ -144,6 +144,13 @@ describe('toPortableMarkdown', () => {
     expect(out).toContain('| | Value | p95 |');
     expect(out).toContain('| A | 5ms | 9ms |');
     expect(out).toContain('*SLO: 8ms*');
+  });
+
+  it('writes currency with a prefix and cents, and leaves line gaps empty', () => {
+    const out = toPortableMarkdown(
+      '```chart\n{ "type": "line", "unit": "USD", "x": ["a","b","c"], "series": [ { "name": "One", "data": [19.9, 0.3, null] } ] }\n```',
+    );
+    expect(out).toContain('| One | $19.90 | $0.30 |  |');
   });
 
   it('numbers the points of a line chart that has no x labels', () => {
