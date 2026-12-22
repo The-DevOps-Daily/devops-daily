@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { useHydrateBlocks } from '@/components/use-hydrate-blocks';
 import { Star, GitFork, Scale } from 'lucide-react';
 
 interface RepoData {
@@ -195,24 +195,9 @@ function GithubCard({ repo }: { repo: string }) {
 }
 
 export function GithubEmbedWrapper({ children }: { children: React.ReactNode }) {
-  const rootsRef = React.useRef<Root[]>([]);
-  useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>(
-      '.post-github[data-repo]:not([data-mounted])'
-    );
-    nodes.forEach((node) => {
-      const repo = node.dataset.repo;
-      if (!repo) return;
-      node.setAttribute('data-mounted', 'true');
-      const root = createRoot(node);
-      root.render(<GithubCard repo={repo} />);
-      rootsRef.current.push(root);
-    });
-    const roots = rootsRef.current;
-    return () => {
-      setTimeout(() => roots.forEach((root) => root.unmount()), 0);
-      rootsRef.current = [];
-    };
-  }, []);
+  useHydrateBlocks('.post-github[data-repo]', (node) => {
+    const repo = node.dataset.repo;
+    return repo ? <GithubCard repo={repo} /> : null;
+  });
   return <>{children}</>;
 }

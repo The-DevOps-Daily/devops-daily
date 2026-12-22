@@ -30,7 +30,8 @@ describe('parseMarkdown sanitization', () => {
     expect(html).toContain('<h2 id="h2-hello-world"');
     expect(html).toContain('data-heading-id="h2-hello-world"');
     expect(html).toContain('viewBox="0 0 24 24"');
-    expect(html).toMatch(/<div class="post-chart not-prose" data-chart="[^"]+"><\/div>/);
+    expect(html).toMatch(/<div class="post-chart not-prose" data-chart="[^"]+"><figure class="post-chart-static">/);
+    expect(html).toContain('<th scope="row">a</th>');
   });
 
   it('escapes markup mentioned in headings and slugs from the plain text', () => {

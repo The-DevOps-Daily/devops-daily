@@ -129,7 +129,7 @@ Not available yet, so use a table or the nearest type above: paired repetitions 
 
 ### Chart fields
 
-Every type takes `type`, `title`, `caption` (use it to cite sources and state assumptions), `unit`, `precision` and `displayUnit`. Any other field fails validation.
+Every type takes `type`, `title`, `caption`, `summary`, `method`, `source`, `unit`, `precision` and `displayUnit`. Any other field fails validation.
 
 | Type | Required | Optional |
 | --- | --- | --- |
@@ -138,6 +138,11 @@ Every type takes `type`, `title`, `caption` (use it to cite sources and state as
 | `dots` | `series: [{ name, samples, median?, color? }]` | `log` |
 | `cdf` | `series: [{ name, samples, color?, dash? }]` | `log` |
 
+- `caption`: editorial commentary under the chart: what to notice, assumptions, caveats.
+- `method`: how the numbers were measured, in one or two sentences (`"30M lines, 10,000 per request, 8 concurrent requests, 1 run"`). Readers open it from the Method link under the chart. Set it on every chart of measured results.
+- `source`: `{ "label": "Benchmark repository", "url": "https://github.com/..." }`, the repo, results file or page the numbers come from. `url` must be http(s). It becomes the Source link under the chart.
+- `summary`: one sentence for screen readers that states the finding (`"Beyla added more latency than Coroot in all five runs."`). Leave it out and the chart describes its data (highest and lowest bar, medians, p95).
+- Every chart gets a footer with View data (a table of the exact values, units, sample counts, medians and p95) and Download CSV (raw values; every sample for `dots` and `cdf`), plus Method and Source when set. The same table is in the page HTML, so the numbers are readable without JavaScript.
 - `unit`: `$` or `USD` print as a prefix (`$19.90`), `%` as a suffix, and the time units `us`, `ms`, `s`, `min` and `h` are converted as one unit for the whole chart. Anything else is a suffix written as given; start it with a space for a gap (`" MiB"`, `" cores"`).
 - `precision`: decimals for the displayed values (0 to 6). Leave it out and the chart uses as many decimals as the data has, up to 3, so 0.12 stays 0.12. Currency gets 2 decimals ($2.45), or up to 4 when a value is below one cent. Set `precision` when the post quotes more decimals (`"precision": 4` for $0.0407). Tooltips always show the value as written in the JSON.
 - `displayUnit` (time units only): `auto` (default) moves values from us to ms to s only when every value stays at 1 or more. Axis ticks pick their own unit, so a 0 to 150,000 ms axis reads 0 s to 150 s. Set `"s"` or `"min"` to force one unit everywhere.
@@ -145,7 +150,7 @@ Every type takes `type`, `title`, `caption` (use it to cite sources and state as
 - `refs` (bar and line): reference lines, e.g. `"refs": [{ "value": 200, "label": "SLO" }]`, with optional `color` and `dash`. Horizontal on line charts, vertical on bar charts.
 - Line `data` has one value per `x` label. Use `null` where a series has no value, for example a line that stops when a model runs out of context.
 - `dash` on a line or cdf series (e.g. `"6 5"`) marks projected or experimental series; the legend shows the pattern.
-- `series` names must be unique. Bar `series` colors must match a `rows[].series` name. Colors are CSS colors; leave them out to use the theme-safe palette.
+- `series` names must be unique. Bar `series` colors must match a `rows[].series` name. Colors are CSS colors; leave them out to use the palette, which has light and dark theme values. A hex color you set is darkened or lightened until it keeps 3:1 contrast on both themes. Compared series also get distinct marker shapes (and dashes on `cdf`), so the chart still reads without color.
 - Bar rows accept negative values (cost deltas, regressions); bars extend left of a zero baseline.
 - `dots` mark each median (computed from the samples, or `median`, which must lie within them). `cdf` draws the empirical step curve and marks p95 with the nearest-rank definition, the same one the tables in our repos use.
 
@@ -156,7 +161,9 @@ Example, a grouped bar comparison:
   "type": "bar",
   "title": "Monthly price for a ~2 vCPU / 8 GB instance",
   "unit": "$",
-  "caption": "List on-demand prices, USD, June 2026. State sources and assumptions here.",
+  "caption": "List on-demand prices, USD, June 2026. State assumptions here.",
+  "method": "Cheapest on-demand instance with at least 2 vCPU and 8 GB in each provider's EU region.",
+  "source": { "label": "Provider pricing pages", "url": "https://github.com/The-DevOps-Daily" },
   "rows": [
     { "label": "Provider A", "value": 46, "series": "A" },
     { "label": "Provider B", "value": 63, "series": "B" },
@@ -239,7 +246,7 @@ https://github.com/The-DevOps-Daily/devops-daily
 
 The body can be a full `https://github.com/owner/repo` URL or just `owner/repo`. Data is fetched at view time (the site is statically exported), cached per session, and degrades to a simple link card if the GitHub API is unreachable or rate-limited. Use it once where the repo matters rather than after every mention.
 
-**Diagram** — ` ```diagram ` renders a clean, theme-aware, lightly animated diagram from JSON: step flows, loops, branches, infrastructure groups, and small node/edge graphs. Connectors flow, nodes lift on hover, and flow/graph diagrams get a Trace button; all of it respects `prefers-reduced-motion` and falls back to a code block on a bad spec. Use it for architecture, request paths, and process loops instead of an ASCII diagram or a screenshot.
+**Diagram**: ` ```diagram ` renders a clean, theme-aware diagram from JSON: step flows, loops, branches, infrastructure groups, and small node/edge graphs. Connectors stay still, nodes lift on hover, and flow, branch and graph diagrams get a Trace button that animates the path, or highlights it without motion under `prefers-reduced-motion`. A bad spec falls back to a code block. Use it for architecture, request paths, and process loops instead of an ASCII diagram or a screenshot.
 
 Pick a `type`:
 

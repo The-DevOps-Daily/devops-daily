@@ -5,6 +5,7 @@ import hljs, { type HLJSApi, type Language } from 'highlight.js';
 import sanitizeHtml from 'sanitize-html';
 import { AFFILIATE_LINK_PATTERNS } from './affiliate-links';
 import { parseChartSpec } from './post-charts';
+import { chartStaticHtml } from './chart-data';
 import { parseTerminalSpec, parseTabsSpec } from './post-interactive';
 import { parseDiagramSpec } from './post-diagram';
 
@@ -235,7 +236,10 @@ marked.use({
       const fence = lang && Object.prototype.hasOwnProperty.call(INTERACTIVE_FENCES, lang) ? INTERACTIVE_FENCES[lang] : undefined;
       if (fence) {
         if (fence.valid(text)) {
-          return `<div class="${fence.className} not-prose" ${fence.attr}="${escapeHtml(JSON.stringify(JSON.parse(text)))}"></div>`;
+          const data = JSON.parse(text);
+          // Charts carry their data table, readable before (or without) JavaScript.
+          const inner = lang === 'chart' ? chartStaticHtml(data) : '';
+          return `<div class="${fence.className} not-prose" ${fence.attr}="${escapeHtml(JSON.stringify(data))}">${inner}</div>`;
         }
         // malformed or incomplete spec: a visible code block makes the
         // mistake obvious in the rendered post instead of a blank hole
