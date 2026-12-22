@@ -12,7 +12,7 @@ export function KevSparkline({ days }: { days: KevDay[] }) {
   const width = days.length * (BAR + GAP) - GAP;
   const busiest = days.reduce((a, b) => (b.count > a.count ? b : a), days[0]!);
   return (
-    <figure className="w-full rounded-lg border bg-background/70 p-4 sm:w-72">
+    <figure className="mb-4 rounded-lg border bg-card p-5">
       <figcaption className="flex items-baseline gap-1.5">
         <span className="text-xl font-bold tabular-nums text-primary">
           {total.toLocaleString('en-US')}
@@ -22,7 +22,7 @@ export function KevSparkline({ days }: { days: KevDay[] }) {
       <svg
         viewBox={`0 0 ${width} ${HEIGHT}`}
         preserveAspectRatio="none"
-        className="mt-3 h-12 w-full"
+        className="mt-4 h-16 w-full"
         role="img"
         aria-label={`CVEs added to the CISA KEV catalog per day from ${formatDate(days[0]!.date)} to ${formatDate(days.at(-1)!.date)}: ${total} in all, most on ${formatDate(busiest.date)} (${busiest.count}).`}
       >

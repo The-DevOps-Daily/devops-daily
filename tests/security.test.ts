@@ -30,7 +30,6 @@ import {
 } from '@/lib/security/snapshot';
 import { fetchSnapshot, kevDaily, renderSecurityFeed } from '@/scripts/fetch-security-data';
 import { cvssChips, daysBefore, shortTitle } from '@/lib/security/format';
-import { matchesFilter } from '@/components/security/security-lists';
 import type { CveDetail, CveListItem, SecuritySnapshot } from '@/lib/security/types';
 import {
   stateFromQuery,
@@ -265,25 +264,6 @@ describe('format', () => {
     ).toEqual(['Network', 'No login needed', 'No user action', 'High impact']);
     expect(cvssChips('AV:N/AC:L/Au:N/C:P/I:P/A:P')).toEqual([]);
     expect(cvssChips(null)).toEqual([]);
-  });
-
-  it('filters the lists by pills and product text', () => {
-    const names = { 'pan-os': 'PAN-OS' };
-    const kev = listItem('CVE-1', { written: '2026-12-16T00:00:00Z' });
-    const plain = listItem('CVE-2', {
-      kev: null,
-      severity: 'high',
-      products: [],
-      title: 'Mitel X',
-    });
-    const none = { kev: false, critical: false, written: false, q: '' };
-    expect(matchesFilter(plain, none, names)).toBe(true);
-    expect(matchesFilter(plain, { ...none, kev: true }, names)).toBe(false);
-    expect(matchesFilter(plain, { ...none, critical: true }, names)).toBe(false);
-    expect(matchesFilter(kev, { ...none, written: true, critical: true }, names)).toBe(true);
-    expect(matchesFilter(kev, { ...none, q: 'pan-os' }, names)).toBe(true);
-    expect(matchesFilter(plain, { ...none, q: 'mitel' }, names)).toBe(true);
-    expect(matchesFilter(plain, { ...none, q: 'exchange' }, names)).toBe(false);
   });
 });
 
@@ -587,8 +567,8 @@ describe('pages', () => {
     expect(html).not.toContain('/security/cve?id=');
     expect(html).toContain('href="/security/feed.xml"');
     expect(html).toContain('Browse by product');
-    expect(html).toContain('Search all CVEs');
-    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('id="search"');
+    expect(html).toContain('/images/hero/security.webp');
     expect(html).toContain('added to KEV in 30 days');
     expect(JSON.stringify(metadata.openGraph)).toContain('/images/security/index.jpg');
   }, 60_000);

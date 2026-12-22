@@ -29,6 +29,7 @@ export const HERO_ART = [
   'advent-of-devops',
   'advent-of-postgres',
   'pro',
+  'security',
 ] as const;
 
 export type HeroArtName = (typeof HERO_ART)[number];
