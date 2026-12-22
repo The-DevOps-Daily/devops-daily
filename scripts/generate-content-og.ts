@@ -338,6 +338,31 @@ async function collectItems(): Promise<CoverItem[]> {
     ogSuffix: false,
   });
 
+  // /security has two covers, not one per CVE: up to 1,000 CVE pages would
+  // mean 1,000 JPEGs in the repo or a render step in every build. `index` is
+  // the section and product pages, `cve` is shared by every CVE page.
+  items.push(
+    {
+      type: 'security',
+      slug: 'index',
+      title: 'CVE Tracker: Exploited and Critical Vulnerabilities',
+      category: 'CVEs',
+      topicCategory: 'Security',
+      directory: 'security',
+      ogSuffix: false,
+    },
+    {
+      type: 'security',
+      slug: 'cve',
+      title: 'CVE Write-ups: Are You Affected, How to Check, What to Do',
+      category: 'CVEs',
+      topicCategory: 'Security',
+      coverArt: 'blueprint',
+      directory: 'security',
+      ogSuffix: false,
+    }
+  );
+
   return items;
 }
 

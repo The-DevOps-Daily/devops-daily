@@ -97,6 +97,7 @@ export const contentSection: FooterSection = {
   links: [
     { href: '/posts', label: 'All Posts' },
     { href: '/guides', label: 'Guides' },
+    { href: '/security', label: 'Security (CVEs)' },
     { href: '/newsletters', label: 'Newsletter Archive' },
     { href: '/data', label: 'Measured Data' },
     { href: '/categories', label: 'Categories' },

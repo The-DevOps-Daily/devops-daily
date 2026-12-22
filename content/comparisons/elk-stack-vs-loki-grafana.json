@@ -4,16 +4,9 @@
   "title": "ELK Stack vs Loki + Grafana",
   "description": "A detailed comparison of the ELK Stack (Elasticsearch, Logstash, Kibana) and Loki + Grafana for log management. Covers architecture, storage costs, query capabilities, scalability, and real-world use cases to help you choose the right logging stack.",
   "category": "Log Management",
-  "tags": [
-    "ELK Stack",
-    "Loki",
-    "Grafana",
-    "Elasticsearch",
-    "Logging",
-    "DevOps"
-  ],
+  "tags": ["ELK Stack", "Loki", "Grafana", "Elasticsearch", "Logging", "DevOps"],
   "createdDate": "2026-04-28T10:00:00Z",
-  "updatedDate": "2026-04-28T10:00:00Z",
+  "updatedDate": "2026-12-22T07:07:00Z",
   "estimatedReadTime": "14 min read",
   "introduction": "Log management is one of those problems that seems simple until you are dealing with terabytes of logs per day from hundreds of services. You need to collect, store, search, and alert on log data reliably - and the infrastructure cost of doing this at scale can be staggering. In 2026, two stacks dominate the self-hosted log management space: the ELK Stack and the newer Loki + Grafana combination.\n\nThe ELK Stack - Elasticsearch, Logstash, and Kibana - has been the default choice for centralized logging since the early 2010s. Elasticsearch's full-text search engine indexes every word in every log line, making it possible to search across millions of log entries in milliseconds. Logstash (or its lighter alternative, Filebeat) handles log collection and parsing, while Kibana provides the visualization and exploration layer. The stack is powerful, mature, and well-understood, but it comes with significant operational overhead and storage costs because indexing everything is expensive.\n\nLoki, created by Grafana Labs in 2018 and inspired by Prometheus, takes a fundamentally different approach. Instead of indexing log content, Loki indexes only metadata labels (like service name, environment, and pod name) and stores log lines as compressed chunks in object storage like S3 or GCS. This design makes Loki dramatically cheaper to run at scale but means you cannot do arbitrary full-text search - you filter by labels first, then grep through the matching log streams.\n\nThis architectural difference is the crux of the comparison. ELK gives you Google-like search across all your logs but costs more to run. Loki gives you label-based filtering with grep-style search at a fraction of the cost. Neither approach is universally better - it depends on how your team actually uses logs in practice.\n\nWe break down 12 key dimensions below, from storage costs to query speed to operational complexity, to help you choose the right logging stack for your environment and budget.",
   "toolA": {
@@ -32,7 +25,7 @@
       "Wide adoption means most engineers have experience running or querying ELK"
     ],
     "cons": [
-      "High storage costs - Elasticsearch indexes every field, requiring 1.5-3x raw log size in disk",
+      "Higher storage than Loki - Elasticsearch indexes every mapped field; in our 30M-line test one 9.6 node with logsdb used 0.39x the raw size, against 0.16x for Loki, and a replica doubles it",
       "Operationally complex - managing Elasticsearch clusters requires dedicated expertise",
       "Memory-hungry - Elasticsearch needs substantial heap memory for indexing and queries",
       "Scaling requires careful shard management, index lifecycle policies, and capacity planning",
@@ -81,7 +74,7 @@
       "name": "Storage Cost",
       "category": "Architecture",
       "toolA": {
-        "value": "High - full-text indexing requires 1.5-3x raw log size; needs fast SSD storage",
+        "value": "Medium to high - depends on mappings, index mode and replicas; one Elasticsearch 9.6 node with logsdb used 0.39x the raw log size in our test, plus a replica in production; fast SSD storage recommended",
         "rating": "bad"
       },
       "toolB": {
@@ -308,18 +301,15 @@
     "toolBScore": 4.3,
     "recommendation": "Choose ELK if you need full-text search, security analytics, or complex log aggregations. Choose Loki + Grafana if you want lower costs, simpler operations, and native integration with the Prometheus and Grafana ecosystem."
   },
-  "relatedTags": [
-    "ELK Stack",
-    "Loki",
-    "Grafana",
-    "Elasticsearch",
-    "Logging",
-    "Log Management"
-  ],
+  "relatedTags": ["ELK Stack", "Loki", "Grafana", "Elasticsearch", "Logging", "Log Management"],
   "relatedLinks": [
     {
       "label": "Kubernetes Monitoring, Logging and Troubleshooting",
       "href": "/guides/introduction-to-kubernetes/09-monitoring-and-logging-in-kubernetes"
+    },
+    {
+      "label": "OpenObserve vs Loki vs Elasticsearch: 30M Logs, Measured",
+      "href": "/posts/openobserve-vs-loki-vs-elasticsearch"
     },
     {
       "label": "Your Logs Cost More Than the Service That Emits Them",

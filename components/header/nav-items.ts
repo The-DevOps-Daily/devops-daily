@@ -26,6 +26,7 @@ import {
   Swords,
   FlaskConical,
   Route,
+  ShieldAlert,
 } from 'lucide-react';
 import { proNavBadge } from '@/lib/pro/pricing';
 
@@ -230,6 +231,12 @@ export const dropdownNavigation: Record<string, NavSection[]> = {
       description: 'Discover by topic and author',
       color: 'purple',
       items: [
+        {
+          label: 'Security',
+          href: '/security',
+          description: 'New CVEs and what to patch',
+          icon: ShieldAlert,
+        },
         {
           label: 'News',
           href: '/news',

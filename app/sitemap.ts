@@ -19,6 +19,13 @@ import { TOOLS } from '@/lib/tools';
 import { getAllExperts } from '@/lib/experts';
 import { getAllLearningPaths } from '@/lib/learning-paths';
 import { datasetPath, getAllDatasets } from '@/lib/datasets';
+import {
+  getProductPages,
+  getStaticCves,
+  isIndexedProduct,
+  loadSnapshot,
+} from '@/lib/security/snapshot';
+import { PATCH_FIRST_PATH } from '@/lib/security/patch-first';
 
 export const dynamic = 'force-static';
 
@@ -355,8 +362,49 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
+  // CVE write-ups built from the security API snapshot (none when it was down).
+  const securityCves = getStaticCves();
+  const securityRoutes = [
+    {
+      url: `${baseUrl}/security`,
+      ...withLastModified(loadSnapshot().fetchedAt || undefined),
+      changeFrequency: 'daily' as const,
+      priority: 0.7,
+    },
+    ...(loadSnapshot().patchFirst?.items.length
+      ? [
+          {
+            url: `${baseUrl}${PATCH_FIRST_PATH}`,
+            ...withLastModified(loadSnapshot().patchFirst!.generated),
+            changeFrequency: 'daily' as const,
+            priority: 0.6,
+          },
+        ]
+      : []),
+    ...securityCves.map((cve) => ({
+      url: `${baseUrl}/security/cve/${cve.id}`,
+      ...withLastModified(cve.written ?? cve.modified),
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+    })),
+    ...getProductPages()
+      .filter(isIndexedProduct)
+      .map((product) => ({
+        url: `${baseUrl}/security/products/${product.slug}`,
+        ...withLastModified(
+          product.cves
+            .map((c) => c.written ?? '')
+            .sort()
+            .pop() || undefined
+        ),
+        changeFrequency: 'weekly' as const,
+        priority: 0.5,
+      })),
+  ];
+
   return [
     ...routes,
+    ...securityRoutes,
     ...expertRoutes,
     ...tierRoutes,
     ...postRoutes,
