@@ -204,7 +204,7 @@ describe('barSeriesColors', () => {
     ) as BarChartSpec;
     expect([...barSeriesColors(spec)]).toEqual([
       ['Before', '#f43f5e'],
-      ['After', '#38bdf8'],
+      ['After', seriesColor(1)],
       ['Other', seriesColor(2)],
     ]);
   });

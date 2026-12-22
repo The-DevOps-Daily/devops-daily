@@ -1,18 +1,19 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   type ChartSpec,
   type BarChartSpec,
   type LineChartSpec,
   type DotsChartSpec,
   type CdfChartSpec,
-  type BarRow,
+  CHART_MARK,
   paddedDomain,
   parseChartSpec,
   chartFormat,
+  chartColor,
   barValueColumnWidth,
+  isHttpUrl,
   niceAxisTicks,
   logAxisTicks,
   logSubTicks,
@@ -20,21 +21,85 @@ import {
   wrapChartLabel,
   median,
   percentile,
-  seriesColor,
   barSeriesColors,
 } from '@/lib/post-charts';
+import { chartCsv, chartSummary, chartTable, csvFileName } from '@/lib/chart-data';
+import { ChartFrame, type ChartPoint } from '@/components/chart-tooltip';
+import { useHydrateBlocks } from '@/components/use-hydrate-blocks';
+
+/** Below this container width charts switch to their phone layout. */
+const NARROW = 480;
+const LOG_LABEL = 'log scale';
+
+/** Marker shapes and dash patterns that tell compared series apart without color. */
+type Shape = 'circle' | 'square' | 'triangle' | 'diamond';
+const SHAPES: Shape[] = ['circle', 'square', 'triangle', 'diamond'];
+const DASHES: Array<string | undefined> = [undefined, '7 4', '2 3', '10 3 2 3'];
+
+function Mark({
+  shape,
+  x,
+  y,
+  size,
+  color,
+}: {
+  shape: Shape;
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+}) {
+  const s = size;
+  if (shape === 'square')
+    return (
+      <rect
+        x={x - s * 0.85}
+        y={y - s * 0.85}
+        width={s * 1.7}
+        height={s * 1.7}
+        style={{ fill: color }}
+      />
+    );
+  if (shape === 'triangle') {
+    return (
+      <path
+        d={`M${x} ${y - s * 1.15}L${x + s * 1.1} ${y + s * 0.8}L${x - s * 1.1} ${y + s * 0.8}Z`}
+        style={{ fill: color }}
+      />
+    );
+  }
+  if (shape === 'diamond') {
+    return (
+      <path
+        d={`M${x} ${y - s * 1.2}L${x + s * 1.2} ${y}L${x} ${y + s * 1.2}L${x - s * 1.2} ${y}Z`}
+        style={{ fill: color }}
+      />
+    );
+  }
+  return <circle cx={x} cy={y} r={s} style={{ fill: color }} />;
+}
+
+const textWidth = (text: string, fontSize: number) => Array.from(text).length * fontSize * 0.58;
 
 /** A horizontal value axis: linear with round ticks inside the padded data
  *  range, or log10 when asked for and every value is above 0. */
-function horizontalAxis(values: number[], log: boolean | undefined, pad: number) {
+function horizontalAxis(values: number[], log: boolean | undefined, pad: number, target: number) {
   const logAxis = log ? logAxisTicks(values) : null;
   if (logAxis) {
     const { lo, hi } = logAxis;
-    const frac = (v: number) => (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
-    return { frac, ticks: logSubTicks(logAxis.ticks), log: true };
+    const frac = (v: number) =>
+      (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
+    const ticks = logSubTicks(logAxis.ticks);
+    // Thin a crowded log axis on a narrow chart, keeping both ends.
+    const step = Math.ceil(ticks.length / Math.max(2, target + 1));
+    return {
+      frac,
+      ticks: ticks.filter((_, i) => i % step === 0 || i === ticks.length - 1),
+      log: true,
+    };
   }
   const [min, max] = paddedDomain(Math.min(...values), Math.max(...values), pad);
-  const inside = niceAxisTicks(min, max, 6).filter((t) => t >= min && t <= max);
+  const inside = niceAxisTicks(min, max, target).filter((t) => t >= min && t <= max);
   return {
     frac: (v: number) => (v - min) / (max - min),
     ticks: inside.length >= 2 ? inside : [min, max],
@@ -42,123 +107,255 @@ function horizontalAxis(values: number[], log: boolean | undefined, pad: number)
   };
 }
 
-const LOG_LABEL = 'log scale';
+/** Keeps edge tick labels inside the SVG. */
+function tickAnchor(px: number, width: number): 'start' | 'middle' | 'end' {
+  return px < 28 ? 'start' : px > width - 28 ? 'end' : 'middle';
+}
+
+interface ChartProps<S> {
+  spec: S;
+  width: number;
+  label: string;
+  describedBy?: string;
+}
 
 /* ------------------------------------------------------------------ */
-/* Chart primitives: hand-rolled SVG, theme-aware via currentColor     */
+/* bar                                                                 */
 /* ------------------------------------------------------------------ */
 
-function BarChart({ spec }: { spec: BarChartSpec }) {
+function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>) {
   const rows = spec.rows;
-  const width = 720;
-  const labels = rows.map((row) => wrapChartLabel(row.label));
-  const hasWrappedLabel = labels.some((lines) => lines.length > 1);
-  const rowH = hasWrappedLabel ? 50 : 42;
-  const longestLabelLine = Math.max(
-    ...labels.flatMap((lines) => lines.map((line) => Array.from(line).length))
-  );
-  const labelW = Math.min(240, Math.max(150, longestLabelLine * 7.5 + 18));
+  const narrow = width < NARROW;
   // Bars and ticks are often different statistics (a count and a mean), so
   // each gets its own decimals; they share one display unit.
   const barValues = rows.map((r) => r.value);
   const tickValues = rows.flatMap((r) => (r.tick != null ? [r.tick] : []));
   const fmt = chartFormat(spec, barValues, [...barValues, ...tickValues]);
   const tickFmt = chartFormat(spec, tickValues, [...barValues, ...tickValues]);
-  const valueLabels = rows.map((row) => fmt.value(row.value));
-  const valueW = barValueColumnWidth(valueLabels, 13, 90);
-  const tickLabels = rows
-    .filter((row) => row.tick != null)
-    .map((row) => `${spec.tickLabel ?? 'tick'} ${tickFmt.value(row.tick!)}`);
-  const tickValueW = tickLabels.length ? barValueColumnWidth(tickLabels, 11.5, 72) : 0;
-  const valuesW = valueW + tickValueW;
-  const plotEnd = width - valuesW;
-  const pad = 6;
-  const height = rows.length * rowH + pad * 2;
-  // Sign-safe domain with a zero baseline, so negative deltas render as bars
-  // extending left instead of being clamped to a sliver.
+  const exact = fmt.exact;
+  const tickName = spec.tickLabel ?? 'tick';
+  const valueLabels = rows.map((r) => fmt.value(r.value));
+  const tickTexts = rows.map((r) => (r.tick != null ? `${tickName} ${tickFmt.value(r.tick)}` : ''));
+
+  const colors = barSeriesColors(spec);
+  const seriesNames = [...colors.keys()];
+  const multi = seriesNames.length >= 2;
+  const colorFor = (series?: string) => (series && colors.get(series)) || chartColor(undefined, 0);
+  const shapeFor = (series?: string) =>
+    SHAPES[Math.max(0, seriesNames.indexOf(series ?? '')) % SHAPES.length];
+  const glyphW = multi ? 16 : 0;
+
+  const refs = spec.refs ?? [];
+  const top = refs.some((r) => r.label) ? 18 : 6;
   const rawValues = rows.flatMap((r) => (r.tick != null ? [r.value, r.tick] : [r.value]));
-  const refValues = (spec.refs ?? []).map((r) => r.value);
+  const refValues = refs.map((r) => r.value);
+  // Sign-safe domain with a zero baseline, so negative deltas extend left.
   const [domMin, domMax] = paddedDomain(
     Math.min(0, ...rawValues, ...refValues),
     Math.max(0, ...rawValues, ...refValues),
     0.08
   );
-  const xPos = (v: number) =>
-    labelW + ((v - domMin) / (domMax - domMin)) * (plotEnd - labelW);
+
+  let plotLeft: number;
+  let plotEnd: number;
+  let labels: string[][];
+  const rowTop: number[] = [];
+  const rowH: number[] = [];
+  const barY: number[] = [];
+  const barH = narrow ? 12 : 14;
+  let valueW = 0;
+
+  if (narrow) {
+    // Phone: the label sits above its bar, the value right-aligned beside it.
+    const rightW = Math.max(
+      ...rows.map((_, i) => Math.max(textWidth(valueLabels[i], 13), textWidth(tickTexts[i], 11.5)))
+    );
+    const maxChars = Math.max(10, Math.floor((width - glyphW - rightW - 14) / (13 * 0.56)));
+    labels = rows.map((r) => wrapChartLabel(r.label, maxChars));
+    plotLeft = 0;
+    plotEnd = width;
+    let y = top;
+    rows.forEach((r, i) => {
+      const headerLines = Math.max(labels[i].length, r.tick != null ? 2 : 1);
+      rowTop.push(y);
+      barY.push(y + headerLines * 16 + 4);
+      rowH.push(headerLines * 16 + 4 + barH + 14);
+      y += rowH[i];
+    });
+  } else {
+    const maxChars = Math.max(
+      12,
+      Math.min(28, Math.floor((Math.min(width * 0.34, 240) - glyphW - 12) / 7.5))
+    );
+    labels = rows.map((r) => wrapChartLabel(r.label, maxChars));
+    const wrapped = labels.some((l) => l.length > 1);
+    const longest = Math.max(...labels.flatMap((l) => l.map((line) => Array.from(line).length)));
+    plotLeft = glyphW + Math.min(Math.round(width * 0.34), Math.max(110, longest * 7.5 + 18));
+    valueW = barValueColumnWidth(valueLabels, 13, 72);
+    const tickLabels = tickTexts.filter(Boolean);
+    const tickValueW = tickLabels.length ? barValueColumnWidth(tickLabels, 11.5, 64) : 0;
+    plotEnd = width - valueW - tickValueW;
+    const h = wrapped ? 50 : 42;
+    rows.forEach((_, i) => {
+      rowTop.push(top + i * h);
+      rowH.push(h);
+      barY.push(top + i * h + h / 2 - barH / 2);
+    });
+  }
+  const height = rowTop[rows.length - 1] + rowH[rows.length - 1] + 6;
+  const xPos = (v: number) => plotLeft + ((v - domMin) / (domMax - domMin)) * (plotEnd - plotLeft);
   const zeroX = xPos(0);
   const hasNegative = rawValues.some((v) => v < 0);
 
-  const colors = barSeriesColors(spec);
-  const colorFor = (row: BarRow) => (row.series && colors.get(row.series)) || seriesColor(0);
+  const points: ChartPoint[] = rows.map((r, i) => ({
+    x: xPos(r.value),
+    y: barY[i],
+    group: 0,
+    title: r.label,
+    lines: [
+      { value: exact(r.value) },
+      ...(r.tick != null ? [{ name: tickName, value: exact(r.tick) }] : []),
+      ...(r.series ? [{ name: 'series', value: r.series, color: colorFor(r.series) }] : []),
+    ],
+    marks: [],
+    band: { x: 0, y: rowTop[i] + 1, width, height: rowH[i] - 2 },
+  }));
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      width="100%"
-      role="img"
-      aria-label={spec.title ?? 'Bar chart'}
+    <ChartFrame
+      width={width}
+      height={height}
+      points={points}
+      hit="y"
+      plot={{ left: plotLeft, right: plotEnd, top, bottom: height - 6 }}
+      label={label}
+      describedBy={describedBy}
     >
       {hasNegative && (
-        <line x1={zeroX} y1={pad} x2={zeroX} y2={height - pad} className="stroke-border" strokeOpacity={0.9} />
+        <line
+          x1={zeroX}
+          y1={top}
+          x2={zeroX}
+          y2={height - 6}
+          className="stroke-border"
+          strokeOpacity={0.9}
+        />
       )}
-      {(spec.refs ?? []).map((ref) => (
-        <g key={`ref-${ref.value}`}>
-          <line
-            x1={xPos(ref.value)} y1={pad} x2={xPos(ref.value)} y2={height - pad}
-            stroke={ref.color ?? '#f59e0b'} strokeDasharray={ref.dash ?? '4 5'} strokeWidth={1.5}
-          />
-          {ref.label && (
-            <text x={xPos(ref.value) + 5} y={pad + 10} fontSize={11} fill={ref.color ?? '#f59e0b'}>
-              {ref.label}
-            </text>
-          )}
-        </g>
-      ))}
+      {refs.map((ref) => {
+        const rx = xPos(ref.value);
+        const right = rx > width - 80;
+        return (
+          <g key={`ref-${ref.value}`}>
+            <line
+              x1={rx}
+              y1={top - 4}
+              x2={rx}
+              y2={height - 6}
+              style={{ stroke: ref.color ? chartColor(ref.color, 0) : CHART_MARK }}
+              strokeDasharray={ref.dash ?? '4 5'}
+              strokeWidth={1.5}
+            />
+            {ref.label && (
+              <text
+                x={right ? rx - 5 : rx + 5}
+                y={top - 6}
+                fontSize={11}
+                textAnchor={right ? 'end' : 'start'}
+                className="fill-muted-foreground"
+              >
+                {ref.label}
+              </text>
+            )}
+          </g>
+        );
+      })}
       {rows.map((r, i) => {
-        const cy = pad + i * rowH + rowH / 2;
-        const labelLines = labels[i];
+        const lines = labels[i];
+        const color = colorFor(r.series);
+        const bx = Math.min(zeroX, xPos(r.value));
+        const bw = Math.max(2, Math.abs(xPos(r.value) - zeroX));
+        const tickLine = r.tick != null && (
+          <line
+            x1={xPos(r.tick)}
+            y1={barY[i] - 4}
+            x2={xPos(r.tick)}
+            y2={barY[i] + barH + 4}
+            style={{ stroke: CHART_MARK }}
+            strokeWidth={2}
+          />
+        );
+        if (narrow) {
+          const ty = rowTop[i] + 12;
+          return (
+            <g key={`${r.label}-${i}`}>
+              {multi && <Mark shape={shapeFor(r.series)} x={5} y={ty - 4} size={4} color={color} />}
+              <text x={glyphW} y={ty} fontSize={13} className="fill-foreground">
+                {lines.map((line, li) => (
+                  <tspan x={glyphW} dy={li === 0 ? 0 : 16} key={li}>
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+              <text
+                x={width}
+                y={ty}
+                fontSize={13}
+                fontWeight={600}
+                textAnchor="end"
+                className="fill-foreground"
+              >
+                {valueLabels[i]}
+              </text>
+              {r.tick != null && (
+                <text
+                  x={width}
+                  y={ty + 16}
+                  fontSize={11.5}
+                  textAnchor="end"
+                  className="fill-muted-foreground"
+                >
+                  {tickTexts[i]}
+                </text>
+              )}
+              <line
+                x1={0}
+                y1={barY[i] + barH / 2}
+                x2={width}
+                y2={barY[i] + barH / 2}
+                className="stroke-border"
+                strokeOpacity={0.5}
+              />
+              <rect x={bx} y={barY[i]} width={bw} height={barH} rx={3} style={{ fill: color }} />
+              {tickLine}
+            </g>
+          );
+        }
+        const cy = barY[i] + barH / 2;
         return (
           <g key={`${r.label}-${i}`}>
-            <title>{`${r.label}: ${fmt.exact(r.value)}${r.tick != null ? `, ${spec.tickLabel ?? 'tick'} ${fmt.exact(r.tick)}` : ''}`}</title>
+            {multi && <Mark shape={shapeFor(r.series)} x={6} y={cy} size={4} color={color} />}
             <text
-              x={0}
-              y={labelLines.length > 1 ? cy - 3 : cy + 4}
+              x={glyphW}
+              y={lines.length > 1 ? cy - 3 : cy + 4}
               fontSize={13}
               className="fill-muted-foreground"
             >
-              {labelLines.map((line, lineIndex) => (
-                <tspan x={0} dy={lineIndex === 0 ? 0 : 14} key={line}>
+              {lines.map((line, li) => (
+                <tspan x={glyphW} dy={li === 0 ? 0 : 14} key={li}>
                   {line}
                 </tspan>
               ))}
             </text>
             <line
-              x1={labelW}
+              x1={plotLeft}
               y1={cy}
               x2={plotEnd}
               y2={cy}
               className="stroke-border"
               strokeOpacity={0.5}
             />
-            <rect
-              x={Math.min(zeroX, xPos(r.value))}
-              y={cy - 7}
-              width={Math.max(2, Math.abs(xPos(r.value) - zeroX))}
-              height={14}
-              rx={4}
-              fill={colorFor(r)}
-              fillOpacity={0.85}
-            />
-            {r.tick != null && (
-              <line
-                x1={xPos(r.tick)}
-                y1={cy - 11}
-                x2={xPos(r.tick)}
-                y2={cy + 11}
-                stroke="#f59e0b"
-                strokeWidth={2}
-              />
-            )}
+            <rect x={bx} y={barY[i]} width={bw} height={barH} rx={3} style={{ fill: color }} />
+            {tickLine}
             <text
               x={plotEnd + valueW - 6}
               y={cy + 4}
@@ -177,29 +374,33 @@ function BarChart({ spec }: { spec: BarChartSpec }) {
                 textAnchor="end"
                 className="fill-muted-foreground"
               >
-                {spec.tickLabel ?? 'tick'} {tickFmt.value(r.tick)}
+                {tickTexts[i]}
               </text>
             )}
           </g>
         );
       })}
-    </svg>
+    </ChartFrame>
   );
 }
 
-function LineChart({ spec }: { spec: LineChartSpec }) {
+/* ------------------------------------------------------------------ */
+/* line                                                                */
+/* ------------------------------------------------------------------ */
+
+function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec>) {
   const series = spec.series;
-  const width = 720;
-  const height = 300;
-  const padR = 18;
+  const narrow = width < NARROW;
+  const height = narrow ? 240 : 300;
+  const padR = narrow ? 10 : 18;
   const padB = 34;
   const points = Math.max(...series.map((s) => s.data.length));
   const data = series.flatMap((s) => s.data.filter((v): v is number => v !== null));
+  const multi = series.length > 1;
+  const colorOf = (si: number) => chartColor(series[si].color, si);
 
-  // Log axis (opt-in): spreads a squished low end next to a large spike. Falls
-  // back to linear when the values cannot sit on a log scale (any <= 0, or
-  // decade bounds that leave the finite range). Refs at or below 0 cannot be
-  // drawn on it.
+  // Log axis (opt-in), falling back to linear when the values cannot sit on
+  // one. Refs at or below 0 cannot be drawn on it.
   const logAxis = spec.log
     ? logAxisTicks([...data, ...(spec.refs ?? []).map((r) => r.value).filter((v) => v > 0)])
     : null;
@@ -216,21 +417,21 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
   } else {
     const dataMin = Math.min(0, Math.min(...all));
     const dataMax = Math.max(...all);
-    yTicks = niceAxisTicks(dataMin, dataMax);
+    yTicks = niceAxisTicks(dataMin, dataMax, narrow ? 3 : 4);
     const axisMin = yTicks[0] ?? dataMin;
     const axisMax = yTicks.at(-1) ?? dataMax;
     scaleY = (v: number) => (v - axisMin) / Math.max(Number.EPSILON, axisMax - axisMin);
   }
   const fmt = chartFormat(spec, data);
   const yLabels = fmt.ticks(yTicks);
-  const longestYLabel = Math.max(...yLabels.map((label) => label.length), 4);
-  const padL = Math.min(108, Math.max(52, longestYLabel * 7 + 14));
-  const x = (i: number) => padL + (i / Math.max(1, points - 1)) * (width - padL - padR);
+  const longestYLabel = Math.max(...yLabels.map((l) => l.length), 4);
+  const padL = Math.min(108, Math.max(44, longestYLabel * 7 + 14));
+  const plotW = width - padL - padR;
+  const x = (i: number) => padL + (i / Math.max(1, points - 1)) * plotW;
   const y = (v: number) => padT + (1 - scaleY(v)) * (height - padT - padB);
-  // Clamp author-provided x labels to the data length so extras never render
-  // beyond the plot.
   const labels = (spec.x ?? [...Array(points).keys()].map((i) => i + 1)).slice(0, points);
-  const labelStep = Math.ceil(labels.length / 8);
+  const slot = Math.max(44, Math.max(...labels.map((l) => String(l).length)) * 6.6 + 14);
+  const labelStep = Math.ceil(labels.length / Math.max(2, Math.floor(plotW / slot)));
 
   // Above the line unless that is outside the plot or on top of the data at the right edge.
   const refLabelY = (value: number) => {
@@ -238,13 +439,42 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
     const below = y(value) + 15;
     const tail = Math.max(1, Math.round(points * 0.15));
     const hitsData = series.some((s) =>
-      s.data.slice(-tail).some((v) => v !== null && Math.abs(y(v) - (above - 4)) < 10),
+      s.data.slice(-tail).some((v) => v !== null && Math.abs(y(v) - (above - 4)) < 10)
     );
     return (above < padT + 11 || hitsData) && below < height - padB ? below : above;
   };
 
+  const chartPoints: ChartPoint[] = [];
+  for (let i = 0; i < points; i++) {
+    const present = series.flatMap((s, si) =>
+      s.data[i] == null ? [] : [{ si, v: s.data[i] as number }]
+    );
+    if (present.length === 0) continue;
+    chartPoints.push({
+      x: x(i),
+      y: Math.min(...present.map((p) => y(p.v))),
+      group: 0,
+      title: String(labels[i] ?? i + 1),
+      lines: series.map((s, si) => ({
+        name: s.name,
+        value: s.data[i] == null ? 'no value' : fmt.exact(s.data[i] as number),
+        color: colorOf(si),
+      })),
+      marks: present.map((p) => ({ x: x(i), y: y(p.v) })),
+      guide: 'x',
+    });
+  }
+
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={spec.title ?? 'Line chart'}>
+    <ChartFrame
+      width={width}
+      height={height}
+      points={chartPoints}
+      hit="x"
+      plot={{ left: padL, right: width - padR, top: padT, bottom: height - padB }}
+      label={label}
+      describedBy={describedBy}
+    >
       {logAxis && (
         <text x={4} y={12} fontSize={11} className="fill-muted-foreground">
           {LOG_LABEL}
@@ -252,8 +482,21 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
       )}
       {yTicks.map((v, i) => (
         <g key={v}>
-          <line x1={padL} y1={y(v)} x2={width - padR} y2={y(v)} className="stroke-border" strokeOpacity={0.4} />
-          <text x={padL - 8} y={y(v) + 4} fontSize={11.5} textAnchor="end" className="fill-muted-foreground">
+          <line
+            x1={padL}
+            y1={y(v)}
+            x2={width - padR}
+            y2={y(v)}
+            className="stroke-border"
+            strokeOpacity={0.6}
+          />
+          <text
+            x={padL - 8}
+            y={y(v) + 4}
+            fontSize={11.5}
+            textAnchor="end"
+            className="fill-muted-foreground"
+          >
             {yLabels[i]}
           </text>
         </g>
@@ -275,8 +518,13 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
       {refs.map((ref) => (
         <g key={`ref-${ref.value}`}>
           <line
-            x1={padL} y1={y(ref.value)} x2={width - padR} y2={y(ref.value)}
-            stroke={ref.color ?? '#f59e0b'} strokeDasharray={ref.dash ?? '4 5'} strokeWidth={1.5}
+            x1={padL}
+            y1={y(ref.value)}
+            x2={width - padR}
+            y2={y(ref.value)}
+            style={{ stroke: ref.color ? chartColor(ref.color, 0) : CHART_MARK }}
+            strokeDasharray={ref.dash ?? '4 5'}
+            strokeWidth={1.5}
           />
           {ref.label && (
             <text
@@ -284,8 +532,7 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
               y={refLabelY(ref.value)}
               fontSize={11}
               textAnchor="end"
-              fill={ref.color ?? '#f59e0b'}
-              className="stroke-background"
+              className="fill-muted-foreground stroke-background"
               strokeWidth={4}
               strokeLinejoin="round"
               paintOrder="stroke"
@@ -298,59 +545,103 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
       {series.map((s, si) => {
         // A null ends the current segment; the next value starts a new one.
         const d = s.data
-          .map((v, i) => (v === null ? '' : `${i === 0 || s.data[i - 1] === null ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`))
+          .map((v, i) =>
+            v === null
+              ? ''
+              : `${i === 0 || s.data[i - 1] === null ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
+          )
           .filter(Boolean)
           .join(' ');
+        const color = colorOf(si);
         return (
           <g key={`${si}-${s.name}`}>
             <path
               d={d}
               fill="none"
-              stroke={s.color ?? seriesColor(si)}
+              style={{ stroke: color }}
               strokeWidth={2.5}
               strokeDasharray={s.dash}
               strokeLinejoin="round"
             />
-            {s.data.map((v, i) => v === null ? null : (
-              <circle key={i} cx={x(i)} cy={y(v)} r={3} fill={s.color ?? seriesColor(si)}>
-                <title>{`${s.name ?? ''}${labels[i] !== undefined ? ` · ${String(labels[i])}` : ''}: ${fmt.exact(v)}`}</title>
-              </circle>
-            ))}
+            {s.data.map((v, i) =>
+              v === null ? null : (
+                <Mark
+                  key={i}
+                  shape={multi ? SHAPES[si % SHAPES.length] : 'circle'}
+                  x={x(i)}
+                  y={y(v)}
+                  size={3.2}
+                  color={color}
+                />
+              )
+            )}
           </g>
         );
       })}
-    </svg>
+    </ChartFrame>
   );
 }
 
-/** Keeps edge tick labels inside the SVG. */
-function tickAnchor(px: number, width: number): 'start' | 'middle' | 'end' {
-  return px < 28 ? 'start' : px > width - 28 ? 'end' : 'middle';
-}
+/* ------------------------------------------------------------------ */
+/* dots                                                                */
+/* ------------------------------------------------------------------ */
 
-function DotPlot({ spec }: { spec: DotsChartSpec }) {
+function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>) {
   const series = spec.series;
-  const width = 720;
+  const narrow = width < NARROW;
   const rowH = 58;
   const padX = 6;
   const all = series.flatMap((s) => s.samples);
-  const axis = horizontalAxis(all, spec.log, 0.05);
+  const axis = horizontalAxis(all, spec.log, 0.05, narrow ? 3 : 6);
   const labelH = axis.log ? 40 : 26;
   const height = series.length * rowH + labelH;
   const scale = (v: number) => padX + axis.frac(v) * (width - padX * 2);
   const medians = series.map((s) => s.median ?? median(s.samples));
   const fmt = chartFormat(spec, [...all, ...medians]);
   const tickLabels = fmt.ticks(axis.ticks);
-  // Deterministic vertical stagger so overlapping samples read as density
-  // instead of a single dot; index-based, so the render is reproducible.
+  // Deterministic vertical stagger so overlapping samples read as density.
   const jitter = (j: number) => ((j * 7) % 5) * 3.5 - 7;
   const plotBottom = series.length * rowH;
+  const r = narrow ? 4 : 4.5;
+
+  const points: ChartPoint[] = series.flatMap((s, si) => {
+    const cy = si * rowH + rowH / 2;
+    return s.samples
+      .map((v, j) => ({ v, j }))
+      .sort((a, b) => a.v - b.v)
+      .map(({ v, j }) => ({
+        x: scale(v),
+        y: cy + 8 + jitter(j),
+        group: si,
+        title: s.name,
+        lines: [
+          { value: fmt.exact(v) },
+          { name: 'median', value: fmt.exact(medians[si]) },
+          { name: 'samples', value: String(s.samples.length) },
+        ],
+      }));
+  });
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={spec.title ?? 'Distribution plot'}>
+    <ChartFrame
+      width={width}
+      height={height}
+      points={points}
+      hit="xy"
+      plot={{ left: padX, right: width - padX, top: 0, bottom: plotBottom }}
+      label={label}
+      describedBy={describedBy}
+    >
       {axis.ticks.map((v, ti) => (
         <g key={v}>
-          <line x1={scale(v)} y1={0} x2={scale(v)} y2={plotBottom} className="stroke-border" strokeOpacity={0.35} />
+          <line
+            x1={scale(v)}
+            y1={0}
+            x2={scale(v)}
+            y2={plotBottom}
+            className="stroke-border"
+            strokeOpacity={0.6}
+          />
           <text
             x={scale(v)}
             y={plotBottom + 18}
@@ -363,7 +654,13 @@ function DotPlot({ spec }: { spec: DotsChartSpec }) {
         </g>
       ))}
       {axis.log && (
-        <text x={width / 2} y={height - 4} fontSize={11} textAnchor="middle" className="fill-muted-foreground">
+        <text
+          x={width / 2}
+          y={height - 4}
+          fontSize={11}
+          textAnchor="middle"
+          className="fill-muted-foreground"
+        >
           {LOG_LABEL}
         </text>
       )}
@@ -371,62 +668,132 @@ function DotPlot({ spec }: { spec: DotsChartSpec }) {
         const cy = si * rowH + rowH / 2;
         const med = medians[si];
         const mx = scale(med);
+        const color = chartColor(s.color, si);
+        const medLabel = fmt.value(med);
+        // Flip to the left of the marker when the label would leave the SVG.
+        const flip = mx + 8 + medLabel.length * 7.2 > width;
         return (
           <g key={`${si}-${s.name}`}>
             {s.name && (
-              <text x={padX} y={si * rowH + 15} fontSize={13} className="fill-muted-foreground">{s.name}</text>
+              <text x={padX} y={si * rowH + 15} fontSize={13} className="fill-foreground">
+                {s.name}
+              </text>
             )}
             {s.samples.map((v, j) => (
-              <circle key={j} cx={scale(v)} cy={cy + 8 + jitter(j)} r={4.5} fill={s.color ?? seriesColor(si)} fillOpacity={0.55}>
-                <title>{`${s.name ?? ''}: ${fmt.exact(v)}`}</title>
-              </circle>
+              <circle
+                key={j}
+                cx={scale(v)}
+                cy={cy + 8 + jitter(j)}
+                r={r}
+                style={{ fill: color, stroke: color }}
+                fillOpacity={0.35}
+                strokeWidth={1.25}
+              />
             ))}
-            <line x1={mx} y1={cy - 7} x2={mx} y2={cy + 23} stroke="#f59e0b" strokeWidth={2.5} />
-            {(() => {
-              const label = fmt.value(med);
-              // Flip to the left of the marker when the label would leave the SVG.
-              const flip = mx + 8 + label.length * 7.2 > width;
-              return (
-                <text x={flip ? mx - 8 : mx + 8} y={cy} fontSize={12} fill="#f59e0b" fontWeight={600} textAnchor={flip ? 'end' : 'start'}>
-                  {label}
-                </text>
-              );
-            })()}
+            <line
+              x1={mx}
+              y1={cy - 7}
+              x2={mx}
+              y2={cy + 23}
+              style={{ stroke: CHART_MARK }}
+              strokeWidth={2.5}
+            />
+            <text
+              x={flip ? mx - 8 : mx + 8}
+              y={cy}
+              fontSize={12}
+              style={{ fill: CHART_MARK }}
+              fontWeight={600}
+              textAnchor={flip ? 'end' : 'start'}
+            >
+              {medLabel}
+            </text>
           </g>
         );
       })}
-    </svg>
+    </ChartFrame>
   );
 }
 
-function CdfChart({ spec }: { spec: CdfChartSpec }) {
+/* ------------------------------------------------------------------ */
+/* cdf                                                                 */
+/* ------------------------------------------------------------------ */
+
+function CdfChart({ spec, width, label, describedBy }: ChartProps<CdfChartSpec>) {
   const series = spec.series;
-  const width = 720;
+  const narrow = width < NARROW;
   const padL = 46;
-  const padR = 14;
+  const padR = narrow ? 10 : 14;
   const padT = 12;
   const all = series.flatMap((s) => s.samples);
-  const axis = horizontalAxis(all, spec.log, 0.04);
+  const axis = horizontalAxis(all, spec.log, 0.04, narrow ? 3 : 6);
   const padB = axis.log ? 46 : 32;
-  const height = 300 + (axis.log ? 14 : 0);
+  const height = (narrow ? 240 : 300) + (axis.log ? 14 : 0);
   const x = (v: number) => padL + axis.frac(v) * (width - padL - padR);
   const y = (pct: number) => padT + (1 - pct / 100) * (height - padT - padB);
   const fmt = chartFormat(spec, all);
   const tickLabels = fmt.ticks(axis.ticks);
+  const multi = series.length > 1;
+  // Compared curves get distinct dashes unless the author set their own.
+  const autoDash = multi && !series.some((s) => s.dash);
+  const dashOf = (si: number) =>
+    series[si].dash ?? (autoDash ? DASHES[si % DASHES.length] : undefined);
+
+  const points: ChartPoint[] = series.flatMap((s, si) => {
+    const sorted = [...s.samples].sort((a, b) => a - b);
+    const n = sorted.length;
+    // Every sample on short series; every percentile on long ones.
+    const stops =
+      n <= 100
+        ? sorted.map((v, k) => ({ v, pct: ((k + 1) / n) * 100 }))
+        : Array.from({ length: 100 }, (_, i) => ({
+            v: sorted[Math.min(n - 1, Math.ceil(((i + 1) / 100) * n) - 1)],
+            pct: i + 1,
+          }));
+    return stops.map(({ v, pct }) => {
+      const share = Number(pct.toFixed(1));
+      return {
+        x: x(v),
+        y: y(pct),
+        group: si,
+        title: s.name,
+        lines: [
+          { name: `p${share}`, value: fmt.exact(v) },
+          { value: `${share}% of ${n.toLocaleString('en-US')} at or below` },
+        ],
+        guide: 'xy' as const,
+      };
+    });
+  });
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={spec.title ?? 'Percentile chart'}>
+    <ChartFrame
+      width={width}
+      height={height}
+      points={points}
+      hit="xy"
+      plot={{ left: padL, right: width - padR, top: padT, bottom: height - padB }}
+      label={label}
+      describedBy={describedBy}
+    >
       {[50, 95].map((pct) => (
         <g key={pct}>
           <line
-            x1={padL} y1={y(pct)} x2={width - padR} y2={y(pct)}
-            stroke={pct === 95 ? '#f59e0b' : 'currentColor'}
-            strokeOpacity={pct === 95 ? 0.4 : 0.12}
+            x1={padL}
+            y1={y(pct)}
+            x2={width - padR}
+            y2={y(pct)}
+            style={pct === 95 ? { stroke: CHART_MARK } : undefined}
+            className={pct === 95 ? undefined : 'stroke-border'}
+            strokeOpacity={pct === 95 ? 0.6 : 1}
             strokeDasharray="4 5"
           />
           <text
-            x={padL - 6} y={y(pct) + 4} fontSize={11} textAnchor="end"
-            fill={pct === 95 ? '#f59e0b' : undefined}
+            x={padL - 6}
+            y={y(pct) + 4}
+            fontSize={11}
+            textAnchor="end"
+            style={pct === 95 ? { fill: CHART_MARK } : undefined}
             className={pct === 95 ? undefined : 'fill-muted-foreground'}
           >
             p{pct}
@@ -434,20 +801,46 @@ function CdfChart({ spec }: { spec: CdfChartSpec }) {
         </g>
       ))}
       {[0, 100].map((pct) => (
-        <text key={pct} x={padL - 6} y={y(pct) + 4} fontSize={11} textAnchor="end" className="fill-muted-foreground">
+        <text
+          key={pct}
+          x={padL - 6}
+          y={y(pct) + 4}
+          fontSize={11}
+          textAnchor="end"
+          className="fill-muted-foreground"
+        >
           {pct === 0 ? 'min' : 'max'}
         </text>
       ))}
       {axis.ticks.map((v, ti) => (
         <g key={v}>
-          <line x1={x(v)} y1={padT} x2={x(v)} y2={height - padB} className="stroke-border" strokeOpacity={0.3} />
-          <text x={x(v)} y={height - padB + 24} fontSize={11} textAnchor={tickAnchor(x(v), width)} className="fill-muted-foreground">
+          <line
+            x1={x(v)}
+            y1={padT}
+            x2={x(v)}
+            y2={height - padB}
+            className="stroke-border"
+            strokeOpacity={0.6}
+          />
+          <text
+            x={x(v)}
+            y={height - padB + 24}
+            fontSize={11}
+            textAnchor={tickAnchor(x(v), width)}
+            className="fill-muted-foreground"
+          >
             {tickLabels[ti]}
           </text>
         </g>
       ))}
       {axis.log && (
-        <text x={(padL + width - padR) / 2} y={height - 6} fontSize={11} textAnchor="middle" className="fill-muted-foreground">
+        <text
+          x={(padL + width - padR) / 2}
+          y={height - 6}
+          fontSize={11}
+          textAnchor="middle"
+          className="fill-muted-foreground"
+        >
           {LOG_LABEL}
         </text>
       )}
@@ -456,109 +849,354 @@ function CdfChart({ spec }: { spec: CdfChartSpec }) {
         const d = empiricalCdf(s.samples)
           .map(([v, f], i) => `${i === 0 ? 'M' : 'L'}${x(v).toFixed(1)},${y(f * 100).toFixed(1)}`)
           .join(' ');
-        const p95 = percentile(s.samples, 95);
+        const color = chartColor(s.color, si);
         return (
           <g key={`${si}-${s.name}`}>
             <path
-              d={d} fill="none" stroke={s.color ?? seriesColor(si)} strokeWidth={2.2}
-              strokeDasharray={s.dash} strokeLinejoin="round"
+              d={d}
+              fill="none"
+              style={{ stroke: color }}
+              strokeWidth={2.2}
+              strokeDasharray={dashOf(si)}
+              strokeLinejoin="round"
             />
-            <circle cx={x(p95)} cy={y(95)} r={3.5} fill={s.color ?? seriesColor(si)}>
-              <title>{`${s.name ?? ''} p95: ${fmt.exact(p95)}`}</title>
-            </circle>
+            <Mark
+              shape={multi ? SHAPES[si % SHAPES.length] : 'circle'}
+              x={x(percentile(s.samples, 95))}
+              y={y(95)}
+              size={3.6}
+              color={color}
+            />
           </g>
         );
       })}
-    </svg>
+    </ChartFrame>
   );
 }
 
-function Legend({ spec }: { spec: ChartSpec }) {
-  // Colors must come from renderer indices (position in the series array),
-  // not from a name-filtered list, or unnamed series shift every color after
-  // them.
-  let items: Array<{ name: string; color: string; dash?: string }> = [];
+/* ------------------------------------------------------------------ */
+/* legend, data table, footer                                          */
+/* ------------------------------------------------------------------ */
+
+interface LegendItem {
+  name: string;
+  color: string;
+  dash?: string;
+  shape?: Shape;
+  /** 'line' for series and refs, 'tick' for a vertical marker, 'swatch' for bars */
+  kind: 'line' | 'tick' | 'swatch';
+}
+
+function legendItems(spec: ChartSpec): LegendItem[] {
+  const items: LegendItem[] = [];
   if (spec.type === 'bar') {
-    items = [...barSeriesColors(spec)].map(([name, color]) => ({ name, color }));
-  } else {
-    const series = spec.series as Array<{ name?: string; color?: string; dash?: string }>;
-    items = series
-      .map((s, i) => ({ name: s.name ?? '', color: s.color ?? seriesColor(i), dash: s.dash }))
-      .filter((item) => item.name);
+    const colors = [...barSeriesColors(spec)];
+    if (colors.length >= 2) {
+      colors.forEach(([name, color], i) =>
+        items.push({ name, color, shape: SHAPES[i % SHAPES.length], kind: 'swatch' })
+      );
+    }
+  } else if ((spec.type === 'line' || spec.type === 'cdf') && spec.series.length >= 2) {
+    const autoDash = spec.type === 'cdf' && !spec.series.some((s) => s.dash);
+    spec.series.forEach((s, i) =>
+      items.push({
+        name: s.name,
+        color: chartColor(s.color, i),
+        dash: s.dash ?? (autoDash ? DASHES[i % DASHES.length] : undefined),
+        shape: SHAPES[i % SHAPES.length],
+        kind: 'line',
+      })
+    );
   }
   if (spec.type === 'bar' || spec.type === 'line') {
     for (const ref of spec.refs ?? []) {
-      if (ref.label) items.push({ name: ref.label, color: ref.color ?? '#f59e0b', dash: ref.dash ?? '4 5' });
+      if (ref.label)
+        items.push({
+          name: ref.label,
+          color: ref.color ? chartColor(ref.color, 0) : CHART_MARK,
+          dash: ref.dash ?? '4 5',
+          kind: 'line',
+        });
     }
   }
-  if (spec.type === 'bar' && spec.tickLabel) items.push({ name: spec.tickLabel, color: '#f59e0b' });
-  if (spec.type === 'dots') items.push({ name: 'median', color: '#f59e0b' });
-  if (spec.type === 'cdf') items.push({ name: 'p95', color: '#f59e0b' });
-  if (items.length < 2) return null;
+  if (spec.type === 'bar' && spec.tickLabel)
+    items.push({ name: spec.tickLabel, color: CHART_MARK, kind: 'tick' });
+  if (spec.type === 'dots') items.push({ name: 'median', color: CHART_MARK, kind: 'tick' });
+  return items;
+}
 
+function Legend({ spec }: { spec: ChartSpec }) {
+  const items = legendItems(spec);
+  if (items.length === 0) return null;
   return (
-    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+    <ul
+      className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground"
+      aria-label="Legend"
+    >
       {items.map((item) => (
-        <span key={item.name} className="inline-flex items-center gap-1.5">
-          {item.dash ? (
-            <svg width={14} height={6} aria-hidden="true">
-              <line x1={0} y1={3} x2={14} y2={3} stroke={item.color} strokeWidth={2} strokeDasharray={item.dash} />
-            </svg>
-          ) : (
-            <span className="h-2 w-2 rounded-sm" style={{ background: item.color }} />
-          )}
+        <li key={`${item.kind}-${item.name}`} className="inline-flex items-center gap-1.5">
+          <svg
+            width={item.kind === 'line' ? 22 : 12}
+            height={12}
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            {item.kind === 'line' && (
+              <line
+                x1={0}
+                y1={6}
+                x2={22}
+                y2={6}
+                style={{ stroke: item.color }}
+                strokeWidth={2}
+                strokeDasharray={item.dash}
+              />
+            )}
+            {item.kind === 'tick' && (
+              <line x1={6} y1={0} x2={6} y2={12} style={{ stroke: item.color }} strokeWidth={2.5} />
+            )}
+            {item.shape && (
+              <Mark
+                shape={item.shape}
+                x={item.kind === 'line' ? 11 : 6}
+                y={6}
+                size={item.kind === 'line' ? 3.2 : 4.2}
+                color={item.color}
+              />
+            )}
+            {item.kind === 'swatch' && !item.shape && (
+              <rect x={1} y={1} width={10} height={10} rx={2} style={{ fill: item.color }} />
+            )}
+          </svg>
           {item.name}
-        </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DataTable({ spec, id }: { spec: ChartSpec; id: string }) {
+  const table = useMemo(() => chartTable(spec), [spec]);
+  return (
+    <div id={id} className="mt-3">
+      <div
+        className="overflow-x-auto rounded-md border border-border"
+        role="region"
+        aria-label={`${spec.title ?? 'Chart'} data`}
+        tabIndex={0}
+      >
+        <table className="w-full border-collapse text-xs tabular-nums">
+          <caption className="sr-only">{spec.title ?? 'Chart data'}</caption>
+          <thead className="bg-muted/50">
+            <tr>
+              {table.columns.map((c) => (
+                <th
+                  key={c.label}
+                  scope="col"
+                  className={`whitespace-nowrap border-b border-border px-3 py-2 font-semibold ${c.numeric ? 'text-right' : 'text-left'}`}
+                >
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, ri) => (
+              <tr key={ri} className="border-b border-border/60 last:border-0">
+                {row.map((cell, ci) =>
+                  ci === 0 ? (
+                    <th key={ci} scope="row" className="px-3 py-1.5 text-left font-normal">
+                      {cell}
+                    </th>
+                  ) : (
+                    <td
+                      key={ci}
+                      className={`px-3 py-1.5 ${table.columns[ci].numeric ? 'whitespace-nowrap text-right' : 'min-w-[12rem] text-left'}`}
+                    >
+                      {cell}
+                    </td>
+                  )
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {table.notes.map((n) => (
+        <p key={n} className="mt-2 text-xs text-muted-foreground">
+          {n}
+        </p>
       ))}
     </div>
   );
 }
 
-export function PostChart({ spec }: { spec: ChartSpec }) {
+const FOOTER_LINK =
+  'inline-flex min-h-8 items-center rounded-sm px-1 underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+function ChartFooter({ spec }: { spec: ChartSpec }) {
+  const [showData, setShowData] = useState(false);
+  const [showMethod, setShowMethod] = useState(false);
+  const dataId = useId();
+  const methodId = useId();
+  const source = spec.source && isHttpUrl(spec.source.url) ? spec.source : undefined;
+
+  const download = () => {
+    const blob = new Blob([chartCsv(spec)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = csvFileName(spec);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const links: React.ReactNode[] = [
+    <button
+      key="data"
+      type="button"
+      className={FOOTER_LINK}
+      aria-expanded={showData}
+      aria-controls={dataId}
+      onClick={() => setShowData((v) => !v)}
+    >
+      {showData ? 'Hide data' : 'View data'}
+    </button>,
+    <button key="csv" type="button" className={FOOTER_LINK} onClick={download}>
+      Download CSV
+    </button>,
+  ];
+  if (spec.method) {
+    links.push(
+      <button
+        key="method"
+        type="button"
+        className={FOOTER_LINK}
+        aria-expanded={showMethod}
+        aria-controls={methodId}
+        onClick={() => setShowMethod((v) => !v)}
+      >
+        Method
+      </button>
+    );
+  }
+  if (source) {
+    links.push(
+      <a
+        key="source"
+        href={source.url.trim()}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={FOOTER_LINK}
+        title={source.label}
+        aria-label={`Source: ${source.label}`}
+      >
+        Source
+      </a>
+    );
+  }
+
+  return (
+    <>
+      <div className="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+        {links.map((link, i) => (
+          <React.Fragment key={i}>
+            {i > 0 && <span aria-hidden="true">·</span>}
+            {link}
+          </React.Fragment>
+        ))}
+      </div>
+      {showMethod && spec.method && (
+        <p id={methodId} className="mt-1 text-xs text-muted-foreground">
+          {spec.method}
+        </p>
+      )}
+      {showData && <DataTable spec={spec} id={dataId} />}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* figure                                                              */
+/* ------------------------------------------------------------------ */
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/** The content width of `ref`, tracked with a ResizeObserver; `initial` until measured. */
+function useContainerWidth(ref: React.RefObject<HTMLElement | null>, initial: number): number {
+  const [width, setWidth] = useState(initial);
+  useIsoLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setWidth(Math.max(240, w));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return width;
+}
+
+const KIND_LABEL: Record<ChartSpec['type'], string> = {
+  bar: 'Bar chart',
+  line: 'Line chart',
+  dots: 'Dot plot',
+  cdf: 'Cumulative distribution chart',
+};
+
+export function PostChart({
+  spec,
+  footer = true,
+  initialWidth = 720,
+}: {
+  spec: ChartSpec;
+  /** View data, CSV, Method and Source links; off where the page shows the tables itself */
+  footer?: boolean;
+  /** Width before the container is measured (server render, tests) */
+  initialWidth?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const width = useContainerWidth(ref, initialWidth);
+  const summaryId = useId();
+  const summary = useMemo(() => chartSummary(spec), [spec]);
+  const props = { width, label: spec.title ?? KIND_LABEL[spec.type], describedBy: summaryId };
+
   return (
     <figure className="my-8 rounded-lg border border-border/60 bg-muted/20 p-4 sm:p-5">
       {spec.title && (
         <figcaption className="mb-4 text-sm font-semibold text-foreground">{spec.title}</figcaption>
       )}
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <div className="min-w-[34rem]">
-          {spec.type === 'bar' && <BarChart spec={spec} />}
-          {spec.type === 'line' && <LineChart spec={spec} />}
-          {spec.type === 'dots' && <DotPlot spec={spec} />}
-          {spec.type === 'cdf' && <CdfChart spec={spec} />}
-        </div>
+      <p id={summaryId} className="sr-only">
+        {summary}
+      </p>
+      <div ref={ref} className="tabular-nums">
+        {spec.type === 'bar' && <BarChart spec={spec} {...props} />}
+        {spec.type === 'line' && <LineChart spec={spec} {...props} />}
+        {spec.type === 'dots' && <DotPlot spec={spec} {...props} />}
+        {spec.type === 'cdf' && <CdfChart spec={spec} {...props} />}
       </div>
       <Legend spec={spec} />
       {spec.caption && <p className="mt-3 text-xs text-muted-foreground">{spec.caption}</p>}
+      {footer && <ChartFooter spec={spec} />}
     </figure>
   );
 }
 
 /* ------------------------------------------------------------------ */
 /* Hydration: mounts PostChart into .post-chart placeholders emitted   */
-/* by the markdown renderer (same pattern as the code copy buttons).   */
+/* by the markdown renderer, replacing their static data table.        */
 /* ------------------------------------------------------------------ */
 
 export function ChartBlockWrapper({ children }: { children: React.ReactNode }) {
-  const rootsRef = useRef<Root[]>([]);
-
-  useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>('.post-chart[data-chart]:not([data-mounted])');
-    nodes.forEach((node) => {
-      const spec = parseChartSpec(node.dataset.chart ?? '');
-      if (!spec) return;
-      node.setAttribute('data-mounted', 'true');
-      const root = createRoot(node);
-      root.render(<PostChart spec={spec} />);
-      rootsRef.current.push(root);
-    });
-    const roots = rootsRef.current;
-    return () => {
-      // Deferred so React isn't unmounting roots mid-render pass
-      setTimeout(() => roots.forEach((root) => root.unmount()), 0);
-      rootsRef.current = [];
-    };
-  }, []);
-
+  useHydrateBlocks('.post-chart[data-chart]', (node) => {
+    const spec = parseChartSpec(node.dataset.chart ?? '');
+    return spec ? <PostChart spec={spec} /> : null;
+  });
   return <>{children}</>;
 }

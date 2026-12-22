@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { useHydrateBlocks } from '@/components/use-hydrate-blocks';
 import {
   parseDiagramSpec,
   type DiagramSpec,
@@ -103,6 +103,19 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+/** Reduced-motion stand-in for a trace animation: highlight every path for a moment. */
+function useStaticTrace(): [boolean, () => void] {
+  const [on, setOn] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const flash = () => {
+    clearTimeout(timer.current);
+    setOn(true);
+    timer.current = setTimeout(() => setOn(false), 1600);
+  };
+  return [on, flash];
+}
+
 /* Tone name -> CSS custom property, and the auto-assign order for branch paths
    that don't declare a tone, so every fork gets a distinct color for free. */
 const TONE_VAR: Record<string, string> = {
@@ -137,6 +150,7 @@ function BranchDiagram({ spec }: { spec: BranchDiagramSpec }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [paths, setPaths] = useState<{ i: number; d: string }[]>([]);
   const [active, setActive] = useState<number | null>(null);
+  const [staticTrace, flashTrace] = useStaticTrace();
 
   const draw = () => {
     const wrap = wrapRef.current;
@@ -171,7 +185,10 @@ function BranchDiagram({ spec }: { spec: BranchDiagramSpec }) {
   }, []);
 
   const trace = () => {
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion()) {
+      flashTrace();
+      return;
+    }
     paths.forEach((p, idx) => {
       const el = flowRefs.current[p.i];
       const svg = svgRef.current;
@@ -199,7 +216,7 @@ function BranchDiagram({ spec }: { spec: BranchDiagramSpec }) {
   };
 
   return (
-    <div className="pdiag">
+    <div className={'pdiag' + (staticTrace ? ' pd-static-trace' : '')}>
       <div className="pd-toolbar">
         {spec.title && <span className="pd-title pd-title-inline">{spec.title}</span>}
         {spec.trace !== false && legs.length > 0 && (
@@ -693,6 +710,7 @@ function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
   const [fade, setFade] = useState({ left: false, right: false });
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
+  const [staticTrace, flashTrace] = useStaticTrace();
   const active = pinned ?? hovered;
   const layer: Record<string, number> = {};
   const byId: Record<string, DiagramNode> = {};
@@ -853,7 +871,10 @@ function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
   };
 
   const trace = () => {
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion()) {
+      flashTrace();
+      return;
+    }
     paths.forEach((p) => {
       const el = flowRefs.current[p.id];
       // A link inside a column starts once the packet before it has arrived.
@@ -862,7 +883,7 @@ function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
   };
 
   return (
-    <div className="pdiag">
+    <div className={'pdiag' + (staticTrace ? ' pd-static-trace' : '')}>
       <div className="pd-toolbar">
         {spec.title && <span className="pd-title pd-title-inline">{spec.title}</span>}
         {spec.trace !== false && edges.length > 0 && (
@@ -933,19 +954,21 @@ function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
                   onMouseEnter={() => setHovered(id)}
                   onMouseLeave={() => setHovered(null)}
                   onClick={() => setPinned((p) => (p === id ? null : id))}
-                  {...(n.detail
-                    ? {
-                        tabIndex: 0,
-                        'aria-describedby': detailDomId,
-                        onFocus: () => setHovered(id),
-                        onBlur: () => setHovered(null),
-                        onKeyDown: (ev: React.KeyboardEvent) => {
-                          if (ev.key !== 'Enter' && ev.key !== ' ') return;
-                          ev.preventDefault();
-                          setPinned((p) => (p === id ? null : id));
-                        },
-                      }
-                    : {})}
+                  tabIndex={0}
+                  role="button"
+                  aria-pressed={pinned === id}
+                  aria-describedby={n.detail ? detailDomId : undefined}
+                  onFocus={() => setHovered(id)}
+                  onBlur={() => setHovered(null)}
+                  onKeyDown={(ev: React.KeyboardEvent) => {
+                    if (ev.key === 'Escape' && pinned) {
+                      setPinned(null);
+                      return;
+                    }
+                    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                    ev.preventDefault();
+                    setPinned((p) => (p === id ? null : id));
+                  }}
                 >
                   {n.status && (
                     <>
@@ -986,7 +1009,7 @@ function GraphDiagram({ spec }: { spec: GraphDiagramSpec }) {
 /* dispatch + styles + hydration                                       */
 /* ------------------------------------------------------------------ */
 
-function DiagramBlock({ spec }: { spec: DiagramSpec }) {
+export function DiagramBlock({ spec }: { spec: DiagramSpec }) {
   useEffect(() => ensureStyles(), []);
   let inner: React.ReactElement;
   if (spec.type === 'graph') inner = <GraphDiagram spec={spec} />;
@@ -1002,46 +1025,21 @@ function ensureStyles() {
   stylesInjected = true;
   const el = document.createElement('style');
   el.id = 'pd-styles';
-  el.textContent = STYLES;
+  el.textContent = DIAGRAM_STYLES;
   document.head.appendChild(el);
 }
 
-function useHydrate(
-  selector: string,
-  dataKey: string,
-  render: (raw: string) => React.ReactElement | null
-) {
-  const rootsRef = useRef<Root[]>([]);
-  useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>(selector);
-    nodes.forEach((node) => {
-      const element = render(node.dataset[dataKey] ?? '');
-      if (!element) return;
-      node.setAttribute('data-mounted', 'true');
-      const root = createRoot(node);
-      root.render(element);
-      rootsRef.current.push(root);
-    });
-    const roots = rootsRef.current;
-    return () => {
-      setTimeout(() => roots.forEach((root) => root.unmount()), 0);
-      rootsRef.current = [];
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-}
-
 export function DiagramBlockWrapper({ children }: { children: React.ReactNode }) {
-  useHydrate('.post-diagram[data-diagram]:not([data-mounted])', 'diagram', (raw) => {
-    const spec = parseDiagramSpec(raw);
+  useHydrateBlocks('.post-diagram[data-diagram]', (node) => {
+    const spec = parseDiagramSpec(node.dataset.diagram ?? '');
     return spec ? <DiagramBlock spec={spec} /> : null;
   });
   return <>{children}</>;
 }
 
-const STYLES = `
+export const DIAGRAM_STYLES = `
 .pd-card{ margin:1.75rem 0; }
-.pdiag{ --pd-card:#ffffff; --pd-bg:#fbfaf7; --pd-ink:#1b1a17; --pd-muted:#857f74; --pd-line:#e3ded4; --pd-line2:#d3cdbf;
+.pdiag{ --pd-card:#ffffff; --pd-bg:#fbfaf7; --pd-ink:#1b1a17; --pd-muted:#6b665c; --pd-line:#e3ded4; --pd-line2:#d3cdbf;
   --pd-soft-bg:#efeae0; --pd-soft-ink:#1b1a17; --pd-solid-bg:#1a1a1a; --pd-solid-ink:#fff; --pd-accent:#e0792b;
   --pd-blue:#2f6feb; --pd-green:#2f8a52; --pd-violet:#6d54c9; --pd-red:#c2453f; --pd-amber:#c67c1e; --pd-slate:#4a5568;
   --pd-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -1086,6 +1084,11 @@ const STYLES = `
 @keyframes pd-enter{ from{ opacity:0; transform:translateY(6px); } }
 .pdiag .pd-node:hover{ transform:translateY(-3px); border-color:var(--pd-accent); box-shadow:0 10px 30px -14px rgba(224,121,43,.45); }
 .pdiag .pd-node.pd-pulse{ border-color:var(--pd-accent); box-shadow:0 0 0 3px rgba(224,121,43,.15),0 12px 30px -12px rgba(224,121,43,.5); transform:translateY(-3px); opacity:1; }
+.pdiag.pd-static-trace .pd-edge,.pdiag.pd-static-trace .pd-edge-flow{ stroke:var(--pd-accent); opacity:1; }
+.pdiag.pd-static-trace .pd-edge-label{ fill:var(--pd-accent); }
+.pdiag.pd-static-trace .pd-graph .pd-node{ border-color:color-mix(in srgb,var(--pd-accent) 62%,var(--pd-line2)); }
+.pdiag.pd-static-trace .pd-tlink-flow{ stroke-width:3.4; opacity:1; }
+.pdiag.pd-static-trace .pd-leg{ border-color:color-mix(in srgb,var(--pc) 70%,transparent); }
 .pdiag.pd-static-trace .pd-flow-content .pd-node{ border-color:color-mix(in srgb,var(--pd-accent) 62%,var(--pd-line2)); box-shadow:0 0 0 2px color-mix(in srgb,var(--pd-accent) 12%,transparent); }
 .pdiag .pd-lab{ font-weight:650; font-size:14px; }
 .pdiag .pd-sub{ font-size:12px; color:var(--pd-muted); font-family:var(--pd-mono); margin-top:1px; }
@@ -1114,7 +1117,6 @@ const STYLES = `
 .pdiag .pd-conn .base{ stroke:var(--pd-line2); stroke-width:2; }
 .pdiag .pd-conn .head{ fill:none; stroke:var(--pd-muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .pdiag .pd-conn .flow{ stroke:var(--pd-accent); stroke-width:2.4; stroke-linecap:round; stroke-dasharray:4 10; }
-@media (prefers-reduced-motion:no-preference){ .pdiag .pd-conn .flow{ animation:pd-dash .95s linear infinite; } }
 @media (prefers-reduced-motion:reduce){ .pdiag .pd-node{ transition:none; } }
 /* No fades while the site theme switches (components/theme-provider.tsx). */
 .theme-switching .pdiag .pd-btn,.theme-switching .pdiag .pd-node,.theme-switching .pdiag .pd-leg,.theme-switching .pdiag .pd-edge{ transition:none !important; }
@@ -1130,8 +1132,6 @@ const STYLES = `
 .pdiag .pd-loopback .track{ fill:none; stroke:var(--pd-line2); stroke-width:1.8; vector-effect:non-scaling-stroke; }
 .pdiag .pd-loopback .flow{ fill:none; stroke:var(--pd-accent); stroke-width:2.2; stroke-linecap:round; stroke-dasharray:.008 .022; opacity:.7; vector-effect:non-scaling-stroke; }
 .pdiag .pd-loopback .head{ fill:none; stroke:var(--pd-accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
-@media (prefers-reduced-motion:no-preference){ .pdiag .pd-loopback .flow{ animation:pd-loop-flow 1.8s linear infinite; } }
-@keyframes pd-loop-flow{ to{ stroke-dashoffset:-.12; } }
 .pdiag .pd-lb-label{ position:absolute; left:50%; top:9px; transform:translateX(-50%); max-width:calc(100% - 140px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--pd-mono); font-size:11.5px; font-style:normal; color:var(--pd-muted); background:var(--pd-card); border:1px solid var(--pd-line); border-radius:999px; padding:4px 10px; box-shadow:0 1px 2px rgba(20,18,14,.06); }
 /* branch tree: parent forks into colored paths with drawn connectors */
 .pdiag .pd-tree{ position:relative; }
@@ -1168,7 +1168,8 @@ const STYLES = `
 .pdiag .pd-edge{ fill:none; stroke:color-mix(in srgb,var(--pd-muted) 55%,transparent); stroke-width:2; transition:stroke .2s,opacity .2s; }
 .pdiag .pd-arrow{ fill:color-mix(in srgb,var(--pd-muted) 80%,transparent); }
 .pdiag .pd-edge-flow{ fill:none; stroke:color-mix(in srgb,var(--pd-accent) 55%,var(--pd-line2)); stroke-width:2; stroke-dasharray:3 11; opacity:.8; }
-@media (prefers-reduced-motion:no-preference){ .pdiag .pd-edge-flow{ animation:pd-dash 1.1s linear infinite; } }
+/* Connectors stay still; only the selected path moves. */
+@media (prefers-reduced-motion:no-preference){ .pdiag .pd-edge-flow.hot{ animation:pd-dash 1.1s linear infinite; } }
 .pdiag .pd-edge.hot,.pdiag .pd-edge-flow.hot{ stroke:var(--pd-accent); opacity:1; }
 .pdiag .pd-edge-label{ font-family:var(--pd-mono); font-size:11px; fill:var(--pd-muted); text-anchor:middle; dominant-baseline:middle; paint-order:stroke; stroke:var(--pd-bg); stroke-width:5px; stroke-linejoin:round; }
 .pdiag .pd-edge-label.hot{ fill:var(--pd-accent); }
@@ -1186,7 +1187,7 @@ const STYLES = `
 .pdiag .pd-detail{ display:grid; align-items:center; margin-top:14px; font-size:13px; color:var(--pd-muted); background:var(--pd-card); border:1px solid var(--pd-line2); border-radius:10px; padding:10px 14px; }
 .pdiag .pd-detail-item{ grid-area:1/1; visibility:hidden; }
 .pdiag .pd-detail-item.is-on{ visibility:visible; animation:pd-pop .2s ease; }
-.pdiag .pd-detail-hint{ font-style:italic; opacity:.8; }
+.pdiag .pd-detail-hint{ font-style:italic; }
 .pdiag .pd-hint-touch{ display:none; }
 @media (hover:none){ .pdiag .pd-hint-hover{ display:none; } .pdiag .pd-hint-touch{ display:inline; } }
 @keyframes pd-pop{ from{ opacity:0; transform:translateY(-3px); } }
@@ -1214,12 +1215,6 @@ const STYLES = `
   .pdiag .pd-loopfeedback{ margin-top:18px; text-align:center; }
   .pdiag .pd-loopfeedback .pd-lb-label{ position:static; display:inline-block; transform:none; max-width:100%; white-space:normal; }
 }
-@media (prefers-reduced-motion:no-preference){
-  .pdiag .pd-loopcompact::before{ animation:pd-loop-vertical 1s linear infinite; }
-  .pdiag .pd-loopwrap .pd-lb-label{ animation:pd-feedback-pulse 2.2s ease-in-out infinite; }
-}
-@keyframes pd-loop-vertical{ to{ background-position-y:-14px; } }
-@keyframes pd-feedback-pulse{ 50%{ border-color:color-mix(in srgb,var(--pd-accent) 58%,var(--pd-line)); box-shadow:0 0 0 3px color-mix(in srgb,var(--pd-accent) 10%,transparent); } }
 @container (max-width:520px){
   .pdiag .pd-loopgrid{ grid-template-columns:minmax(0,1fr); row-gap:48px; column-gap:0; }
   .pdiag .pd-loopgrid .pd-loopcell{ grid-column:1!important; grid-row:auto!important; }

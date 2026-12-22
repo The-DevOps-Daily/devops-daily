@@ -15,7 +15,7 @@
  * animation and keeps the information.
  */
 
-import { chartFormat, median, percentile } from './post-charts';
+import { chartFormat, isHttpUrl, median, percentile } from './post-charts';
 
 /** Runs `fn` over the body of every fence with the given language. */
 function replaceFence(
@@ -161,6 +161,8 @@ interface ChartSpec {
   x?: Array<string | number>;
   series?: Array<{ name?: string; data?: Array<number | null>; samples?: number[]; median?: number }>;
   refs?: Array<{ value?: number; label?: string }>;
+  method?: string;
+  source?: { label?: string; url?: string };
 }
 
 /** The value as authored, with its unit ($19.9 becomes $19.90, not 19.9$). */
@@ -229,6 +231,8 @@ function chartToMarkdown(body: string): string {
   }
 
   if (spec.caption) out.push('', `*${spec.caption}*`);
+  if (spec.method) out.push('', `*Method: ${spec.method}*`);
+  if (spec.source?.label && isHttpUrl(spec.source.url)) out.push('', `Source: [${spec.source.label}](${spec.source.url.trim()})`);
   return out.join('\n').trim();
 }
 

@@ -68,9 +68,19 @@ export interface ChartFormatOptions {
   displayUnit?: 'auto' | TimeUnit;
 }
 
+export interface ChartSource {
+  label: string;
+  url: string;
+}
+
 interface ChartBase extends ChartFormatOptions {
   title?: string;
   caption?: string;
+  /** Screen-reader summary; generated from the data when omitted */
+  summary?: string;
+  /** How the numbers were measured, shown behind the Method link */
+  method?: string;
+  source?: ChartSource;
 }
 
 export interface BarChartSpec extends ChartBase {
@@ -218,7 +228,30 @@ function checkRefs(o: Obj, list: IssueList, log: boolean) {
   });
 }
 
-const COMMON_FIELDS = ['type', 'title', 'caption', 'unit', 'precision', 'displayUnit'];
+function checkSource(source: unknown, list: IssueList) {
+  if (source === undefined) return;
+  if (!isObj(source)) {
+    list.fatal('source', 'must be an object { label, url }');
+    return;
+  }
+  list.known(source, ['label', 'url'], 'source');
+  list.string(source, 'label', 'source', true);
+  list.string(source, 'url', 'source', true);
+  if (typeof source.url === 'string' && !isHttpUrl(source.url)) {
+    list.error('source.url', 'must be an http(s) URL');
+  }
+}
+
+export function isHttpUrl(url: unknown): url is string {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) return false;
+  try {
+    return Boolean(new URL(url.trim()).host);
+  } catch {
+    return false;
+  }
+}
+
+const COMMON_FIELDS = ['type', 'title', 'caption', 'summary', 'method', 'source', 'unit', 'precision', 'displayUnit'];
 const CHART_FIELDS: Record<ChartType, string[]> = {
   bar: [...COMMON_FIELDS, 'rows', 'tickLabel', 'refs', 'series'],
   line: [...COMMON_FIELDS, 'x', 'series', 'log', 'refs'],
@@ -358,6 +391,8 @@ export function chartIssues(data: unknown): BlockIssue[] {
   }
   list.known(data, CHART_FIELDS[type], '');
   for (const key of ['title', 'caption', 'unit', 'tickLabel']) list.string(data, key, '');
+  for (const key of ['summary', 'method']) list.string(data, key, '', data[key] !== undefined);
+  checkSource(data.source, list);
   if (data.precision !== undefined && !(Number.isInteger(data.precision) && (data.precision as number) >= 0 && (data.precision as number) <= 6)) {
     list.error('precision', 'must be an integer from 0 to 6');
   }
@@ -615,11 +650,66 @@ export function logSubTicks(ticks: number[]): number[] {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
-/** Fixed palette that reads well on both themes, assigned by series order. */
-export const CHART_COLORS = ['#10b981', '#38bdf8', '#f59e0b', '#f472b6', '#a78bfa', '#fb923c'];
+/**
+ * Theme tokens for the series palette (app/globals.css): darker shades on the
+ * light theme, lighter on the dark one, each at least 3:1 against the page.
+ * The hex fallbacks are the light values, for pages without the tokens.
+ */
+export const CHART_COLORS = [
+  'var(--chart-1, #059669)',
+  'var(--chart-2, #0284c7)',
+  'var(--chart-3, #d97706)',
+  'var(--chart-4, #db2777)',
+  'var(--chart-5, #7c3aed)',
+  'var(--chart-6, #ea580c)',
+];
+/** Medians, percentile ticks and default reference lines; 4.5:1 so its labels pass as text. */
+export const CHART_MARK = 'var(--chart-mark, #b45309)';
+/** The old fixed palette: author colors that match it follow the theme tokens instead. */
+const LEGACY_COLORS = ['#10b981', '#38bdf8', '#f59e0b', '#f472b6', '#a78bfa', '#fb923c'];
 
 export function seriesColor(index: number): string {
   return CHART_COLORS[index % CHART_COLORS.length];
+}
+
+function relativeLuminance([r, g, b]: number[]): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(hexRgb(a) ?? [0, 0, 0]);
+  const lb = relativeLuminance(hexRgb(b) ?? [0, 0, 0]);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+function hexRgb(hex: string): number[] | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+}
+
+const toHex = (rgb: number[]) => '#' + rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
+
+/**
+ * An author color that keeps 3:1 against both the light and the dark page:
+ * hex colors are darkened or lightened until their luminance sits between
+ * 0.11 and 0.30. Old palette colors map to the theme tokens.
+ */
+export function chartColor(color: string | undefined, index: number): string {
+  if (typeof color !== 'string' || !color.trim()) return seriesColor(index);
+  const legacy = LEGACY_COLORS.indexOf(color.trim().toLowerCase());
+  if (legacy >= 0) return CHART_COLORS[legacy];
+  const rgb = hexRgb(color);
+  if (!rgb) return color;
+  let out = rgb;
+  for (let i = 0; i < 40 && relativeLuminance(out) > 0.3; i++) out = out.map((c) => c * 0.95);
+  for (let i = 0; i < 40 && relativeLuminance(out) < 0.11; i++) out = out.map((c) => c + (255 - c) * 0.06);
+  return out === rgb ? color : toHex(out);
 }
 
 /**
@@ -632,5 +722,5 @@ export function barSeriesColors(spec: BarChartSpec): Map<string, string> {
     if (s?.name && typeof s.color === 'string') overrides.set(s.name, s.color);
   }
   const names = [...new Set((spec.rows ?? []).map((r) => r.series).filter(Boolean))] as string[];
-  return new Map(names.map((name, i) => [name, overrides.get(name) ?? seriesColor(i)]));
+  return new Map(names.map((name, i) => [name, chartColor(overrides.get(name), i)]));
 }

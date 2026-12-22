@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { useHydrateBlocks } from '@/components/use-hydrate-blocks';
 import { Check, Copy } from 'lucide-react';
 import hljs from 'highlight.js/lib/core';
 import bash from 'highlight.js/lib/languages/bash';
@@ -351,42 +351,17 @@ function TabsBlock({ spec }: { spec: TabsSpec }) {
 /* Hydration wrappers (same pattern as ChartBlockWrapper)              */
 /* ================================================================== */
 
-function useHydrate(
-  selector: string,
-  dataKey: string,
-  render: (raw: string) => React.ReactElement | null
-) {
-  const rootsRef = useRef<Root[]>([]);
-  useEffect(() => {
-    const nodes = document.querySelectorAll<HTMLElement>(selector);
-    nodes.forEach((node) => {
-      const element = render(node.dataset[dataKey] ?? '');
-      if (!element) return;
-      node.setAttribute('data-mounted', 'true');
-      const root = createRoot(node);
-      root.render(element);
-      rootsRef.current.push(root);
-    });
-    const roots = rootsRef.current;
-    return () => {
-      setTimeout(() => roots.forEach((root) => root.unmount()), 0);
-      rootsRef.current = [];
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-}
-
 export function TerminalBlockWrapper({ children }: { children: React.ReactNode }) {
-  useHydrate('.post-terminal[data-terminal]:not([data-mounted])', 'terminal', (raw) => {
-    const spec = parseTerminalSpec(raw);
+  useHydrateBlocks('.post-terminal[data-terminal]', (node) => {
+    const spec = parseTerminalSpec(node.dataset.terminal ?? '');
     return spec ? <TerminalBlock spec={spec} /> : null;
   });
   return <>{children}</>;
 }
 
 export function TabsBlockWrapper({ children }: { children: React.ReactNode }) {
-  useHydrate('.post-tabs[data-tabs]:not([data-mounted])', 'tabs', (raw) => {
-    const spec = parseTabsSpec(raw);
+  useHydrateBlocks('.post-tabs[data-tabs]', (node) => {
+    const spec = parseTabsSpec(node.dataset.tabs ?? '');
     return spec ? <TabsBlock spec={spec} /> : null;
   });
   return <>{children}</>;
