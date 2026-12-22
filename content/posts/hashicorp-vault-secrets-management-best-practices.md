@@ -250,7 +250,7 @@ Here is why this matters in numbers. A static password sits valid until a human 
 {
   "type": "bar",
   "title": "How long a leaked credential stays valid",
-  "unit": "hours",
+  "unit": " hours",
   "caption": "Static password assumes a generous 180-day rotation cycle (4320 hours); most teams rotate far less often. Dynamic creds use the 1h default_ttl from the role above.",
   "rows": [
     { "label": "Static shared password", "value": 4320, "series": "Static" },

@@ -131,6 +131,7 @@ Two things stand out.
   "type": "bar",
   "title": "Exact token cost vs billed, per run",
   "unit": "$",
+  "precision": 4,
   "caption": "DeepSeek V4 Pro at $1.74 / $3.48 / $0.348 per million input / output / cache-read tokens. Billed amounts are the invoice lines before account credits, September 2026.",
   "rows": [
     { "label": "Issue #1", "value": 0.0407, "series": "Exact" },
