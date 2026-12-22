@@ -3,7 +3,8 @@ import { SCARY_LEVELS, type ScaryLevel } from './types';
 /** EPSS probability as a percentage with sensible precision. */
 export function formatEpss(e: number): string {
   const p = e * 100;
-  if (p >= 10) return `${p.toFixed(0)}%`;
+  // 0.996 is not a certainty: never round up to 100%.
+  if (p >= 10) return `${e < 1 ? Math.min(Math.round(p), 99) : 100}%`;
   if (p >= 1) return `${p.toFixed(1)}%`;
   return `${p.toFixed(2)}%`;
 }
