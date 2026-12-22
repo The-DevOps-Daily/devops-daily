@@ -47,3 +47,7 @@ skill-eval-workspace/
 # Generated at build time by scripts/generate-devto-feed.ts, like the sitemaps.
 # Committing it would put a stale copy next to the real one.
 /public/feed-devto.xml
+
+# Written before next build by scripts/fetch-security-data.ts from the
+# security Worker's API, with the snapshot in .cache/security/.
+/public/security/

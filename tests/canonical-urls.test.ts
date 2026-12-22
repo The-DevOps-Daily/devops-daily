@@ -37,6 +37,8 @@ const INTENDED_TARGETS: Record<string, (params: Params) => string> = {
   '/interview-questions/practice': () => '/interview-questions',
   '/games/[slug]/embed': ({ slug }) => `/games/${slug}`,
   '/roadmaps/[slug]': ({ slug }) => `/roadmap/${slug}`,
+  // Served for every /security/cve/<id> without a static page (noindex).
+  '/security/cve/404': () => '/security/cve',
 };
 
 const modules = import.meta.glob<RouteModule>('../app/**/{page,layout}.tsx');

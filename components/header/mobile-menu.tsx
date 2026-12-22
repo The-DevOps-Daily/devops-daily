@@ -98,10 +98,10 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                 href={item.href}
                 target={item.external ? '_blank' : undefined}
                 rel={item.external ? 'noopener noreferrer' : undefined}
-                className="flex items-center gap-4 px-4 text-base font-semibold leading-7 transition-all duration-300 border border-transparent rounded-2xl hover:bg-linear-to-r hover:from-primary/10 hover:to-purple-500/10 hover:shadow-md hover:border-primary/20"
+                className="flex items-center gap-4 px-4 text-base font-semibold leading-7 transition-all duration-300 border border-transparent rounded-2xl hover:bg-primary/5 hover:shadow-md hover:border-primary/20"
                 onClick={onClose}
               >
-                <div className="p-3 border rounded-2xl bg-linear-to-br from-primary/15 to-purple-500/15 border-primary/20">
+                <div className="p-3 border rounded-2xl bg-primary/10 border-primary/20">
                   <item.icon className="w-6 h-6 text-primary" />
                 </div>
                 <span className="flex-1">{item.label}</span>
@@ -124,7 +124,7 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                 <Link
                   key={index + item.href}
                   href={item.href}
-                  className="flex items-center gap-4 px-4 text-base font-semibold leading-7 transition-all duration-300 border border-transparent rounded-2xl hover:bg-linear-to-r hover:from-primary/10 hover:to-purple-500/10 hover:shadow-md hover:border-primary/20"
+                  className="flex items-center gap-4 px-4 text-base font-semibold leading-7 transition-all duration-300 border border-transparent rounded-2xl hover:bg-primary/5 hover:shadow-md hover:border-primary/20"
                   onClick={onClose}
                   target={item.external ? '_blank' : undefined}
                   rel={item.external ? 'noopener noreferrer' : undefined}
@@ -133,8 +133,8 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                     className={cn(
                       'p-3 rounded-2xl border',
                       item.featured
-                        ? 'bg-linear-to-br from-primary/20 to-purple-500/20 border-primary/30'
-                        : 'bg-linear-to-br from-muted to-muted/50 border-border/50'
+                        ? 'bg-primary/10 border-primary/30'
+                        : 'bg-muted border-border/50'
                     )}
                   >
                     {item.icon && (
@@ -150,7 +150,7 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                     <div className="flex items-center gap-2 mb-1">
                       <span>{item.label}</span>
                       {item.badge && (
-                        <span className="px-3 py-1 text-xs font-bold text-white rounded-full bg-linear-to-r from-primary to-purple-600">
+                        <span className="px-1.5 py-0.5 bg-primary/10 border border-primary/20 text-primary text-[10px] font-mono tabular-nums rounded">
                           {item.badge}
                         </span>
                       )}
@@ -177,7 +177,7 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                 <Link
                   key={index + item.href}
                   href={item.href}
-                  className="flex items-center gap-4 px-4 text-base font-semibold leading-7 transition-all duration-300 border border-transparent rounded-2xl hover:bg-linear-to-r hover:from-primary/10 hover:to-purple-500/10 hover:shadow-md hover:border-primary/20"
+                  className="flex items-center gap-4 px-4 text-base font-semibold leading-7 transition-all duration-300 border border-transparent rounded-2xl hover:bg-primary/5 hover:shadow-md hover:border-primary/20"
                   onClick={onClose}
                   target={item.external ? '_blank' : undefined}
                   rel={item.external ? 'noopener noreferrer' : undefined}
@@ -186,8 +186,8 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                     className={cn(
                       'p-3 rounded-2xl border',
                       item.featured
-                        ? 'bg-linear-to-br from-primary/20 to-purple-500/20 border-primary/30'
-                        : 'bg-linear-to-br from-muted to-muted/50 border-border/50'
+                        ? 'bg-primary/10 border-primary/30'
+                        : 'bg-muted border-border/50'
                     )}
                   >
                     {item.icon && (
@@ -203,7 +203,7 @@ const MenuContent = memo(function MenuContent({ onClose }: { onClose: () => void
                     <div className="flex items-center gap-2 mb-1">
                       <span>{item.label}</span>
                       {item.badge && (
-                        <span className="px-3 py-1 text-xs font-bold text-white rounded-full bg-linear-to-r from-primary to-purple-600">
+                        <span className="px-1.5 py-0.5 bg-primary/10 border border-primary/20 text-primary text-[10px] font-mono tabular-nums rounded">
                           {item.badge}
                         </span>
                       )}

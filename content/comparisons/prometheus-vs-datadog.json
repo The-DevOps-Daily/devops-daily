@@ -330,6 +330,10 @@
       "href": "/posts/datadog-alternatives-2026-real-prices"
     },
     {
+      "label": "eBPF Agent Overhead, Measured: Beyla vs Coroot",
+      "href": "/posts/ebpf-agent-overhead-measured"
+    },
+    {
       "label": "Monitoring & Observability Quiz",
       "href": "/quizzes/monitoring-observability-quiz"
     }

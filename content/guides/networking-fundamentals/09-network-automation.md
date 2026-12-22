@@ -569,3 +569,4 @@ Next, [Part 10](/guides/networking-fundamentals/10-network-concepts) looks at wh
 - Exercise: [build an AWS VPC with Terraform](/exercises/terraform-aws-vpc)
 - [Terraform puzzle](/games/terraform-puzzle) and [GitOps workflow simulator](/games/gitops-workflow)
 - The [CI/CD with GitHub Actions](/guides/introduction-to-cicd) guide for pipelines, environments and OIDC
+- [Infrahub as source of truth for Terraform and DNS](/posts/infrahub-terraform-dns-drift): generate DNS config from one data model, review it, apply it, and catch hand edits
