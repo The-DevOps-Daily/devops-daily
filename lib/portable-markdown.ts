@@ -159,7 +159,7 @@ interface ChartSpec {
   tickLabel?: string;
   rows?: Array<{ label?: string; value?: number; tick?: number; series?: string }>;
   x?: Array<string | number>;
-  series?: Array<{ name?: string; data?: Array<number | null>; samples?: number[] }>;
+  series?: Array<{ name?: string; data?: Array<number | null>; samples?: number[]; median?: number }>;
   refs?: Array<{ value?: number; label?: string }>;
 }
 
@@ -204,7 +204,7 @@ function chartToMarkdown(body: string): string {
       if (samples.length === 0) continue;
       const stats = [
         Math.min(...samples),
-        median(samples),
+        typeof s.median === 'number' ? s.median : median(samples),
         percentile(samples, 95),
         Math.max(...samples),
       ].map((v) => cell(withUnit(v, unit)));

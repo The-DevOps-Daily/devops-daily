@@ -122,7 +122,8 @@ export interface BlockIssue {
 type Obj = Record<string, unknown>;
 
 export const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
-const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Finite and small enough that axis spans and padding stay finite. */
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e15;
 
 export function joinPath(base: string, key: string | number): string {
   if (typeof key === 'number') return `${base}[${key}]`;
@@ -144,11 +145,13 @@ export class IssueList {
       }
     }
   }
+  /** A present non-string is fatal: the renderer would put it into SVG text. A missing required one is not. */
   string(o: Obj, key: string, path: string, required = false) {
     const v = o[key];
     if (v === undefined && !required) return;
-    if (typeof v !== 'string' || (required && v.trim() === '')) {
-      this.error(joinPath(path, key), required ? 'must be a non-empty string' : 'must be a string');
+    if (v !== undefined && typeof v !== 'string') this.fatal(joinPath(path, key), 'must be a string');
+    else if (typeof v !== 'string' || (required && v.trim() === '')) {
+      this.error(joinPath(path, key), 'must be a non-empty string');
     }
   }
 }
@@ -239,7 +242,7 @@ function checkBar(o: Obj, list: IssueList) {
     }
     list.known(r, ['label', 'value', 'tick', 'series'], path);
     if (typeof r.label !== 'string') list.fatal(joinPath(path, 'label'), 'must be a string');
-    if (!isNum(r.value)) list.fatal(joinPath(path, 'value'), `must be a finite number, got ${JSON.stringify(r.value)}`);
+    if (!isNum(r.value)) list.fatal(joinPath(path, 'value'), `must be a finite number up to 1e15, got ${JSON.stringify(r.value)}`);
     if (r.tick !== undefined && !isNum(r.tick)) list.fatal(joinPath(path, 'tick'), 'must be a finite number');
     list.string(r, 'series', path);
     if (typeof r.series === 'string') rowSeries.add(r.series);
@@ -250,12 +253,12 @@ function checkBar(o: Obj, list: IssueList) {
   });
   if (o.series !== undefined) {
     if (!Array.isArray(o.series)) {
-      list.error('series', 'must be an array of { name, color }');
+      list.fatal('series', 'must be an array of { name, color }');
       return;
     }
     o.series.forEach((s, i) => {
       const path = joinPath('series', i);
-      if (!isObj(s)) return list.error(path, 'must be an object { name, color }');
+      if (!isObj(s)) return list.fatal(path, 'must be an object { name, color }');
       list.known(s, ['name', 'color'], path);
       checkStyle(s, path, list);
       if (typeof s.name === 'string' && !rowSeries.has(s.name)) {
@@ -278,7 +281,9 @@ function checkLine(o: Obj, list: IssueList, log: boolean) {
   let expected: number | undefined;
   let expectedFrom = '';
   if (o.x !== undefined) {
-    if (!Array.isArray(o.x) || !o.x.every((v) => typeof v === 'string' || isNum(v))) {
+    if (!Array.isArray(o.x)) {
+      list.fatal('x', 'must be an array of strings or numbers');
+    } else if (!o.x.every((v) => typeof v === 'string' || isNum(v))) {
       list.error('x', 'must be an array of strings or numbers');
     } else {
       expected = o.x.length;
@@ -395,11 +400,11 @@ export function timeUnitOf(unit?: string): TimeUnit | undefined {
   return Object.hasOwn(TIME_ALIASES, key) ? TIME_ALIASES[key] : undefined;
 }
 
-/** Fewest decimals that reproduce v; float noise past 1e-9 relative is ignored. */
+/** Fewest decimals that reproduce v; float noise past 1e-12 relative is ignored. */
 export function decimalsOf(v: number, cap = 6): number {
   if (!Number.isFinite(v)) return 0;
   for (let d = 0; d < cap; d++) {
-    if (Math.abs(Number(v.toFixed(d)) - v) <= Math.abs(v) * 1e-9) return d;
+    if (Math.abs(Number(v.toFixed(d)) - v) <= Math.abs(v) * 1e-12) return d;
   }
   return cap;
 }
@@ -460,7 +465,10 @@ export function chartFormat(opts: ChartFormatOptions, values: number[], unitValu
   const decimalsFor = (xs: number[], cap = 6) => currencyDecimals(Math.max(0, ...xs.map((v) => decimalsOf(v, cap))));
 
   const affix = (v: number, decimals: number, unitName: string) => {
-    if (symbol) return `${v < 0 ? '-' : ''}${symbol}${formatNumber(Math.abs(v), decimals)}`;
+    if (symbol) {
+      const num = formatNumber(Math.abs(v), decimals);
+      return `${v < 0 && /[1-9]/.test(num) ? '-' : ''}${symbol}${num}`;
+    }
     const num = formatNumber(v, decimals);
     if (source) return `${num}${space}${unitName}`;
     return `${num}${raw}`;

@@ -1,3 +1,4 @@
+import { marked, type Tokens } from 'marked';
 import { chartIssues, joinPath } from './post-charts';
 import { diagramIssues } from './post-diagram';
 
@@ -18,33 +19,23 @@ export interface BlockDiagnostic {
   message: string;
 }
 
-const OPEN_RE = /^(\s*)(`{3,}|~{3,})\s*([^\s`]*)/;
-
-/** Every ```chart and ```diagram fence, skipping ones nested in other code blocks. */
+/**
+ * Every ```chart and ```diagram fence as the site's Markdown parser sees it:
+ * nested in lists, blockquotes and callouts, unclosed at the end of the file,
+ * but not inside other code blocks.
+ */
 export function findBlocks(markdown: string): FencedBlock[] {
-  const lines = markdown.split('\n');
   const blocks: FencedBlock[] = [];
-  let open: { marker: string; indent: number; lang: string; start: number } | null = null;
-  let body: string[] = [];
-  lines.forEach((text, i) => {
-    if (!open) {
-      const m = OPEN_RE.exec(text);
-      if (m) {
-        open = { marker: m[2], indent: m[1].length, lang: m[3], start: i + 2 };
-        body = [];
-      }
+  let cursor = 0;
+  marked.walkTokens(marked.lexer(markdown, { gfm: true }), (token) => {
+    if (token.type !== 'code') return;
+    const code = token as Tokens.Code;
+    const start = markdown.indexOf(code.raw.split('\n')[0].trim(), cursor);
+    if (start >= 0) cursor = start + 1;
+    if (code.codeBlockStyle === 'indented' || (code.lang !== 'chart' && code.lang !== 'diagram'))
       return;
-    }
-    const close = /^\s*(`{3,}|~{3,})\s*$/.exec(text);
-    if (close && close[1][0] === open.marker[0] && close[1].length >= open.marker.length) {
-      if (open.lang === 'chart' || open.lang === 'diagram') {
-        blocks.push({ kind: open.lang, line: open.start, body: body.join('\n') });
-      }
-      open = null;
-      return;
-    }
-    const indent = open.indent;
-    body.push(text.replace(new RegExp(`^ {0,${indent}}`), ''));
+    const line = start >= 0 ? markdown.slice(0, start).split('\n').length + 1 : 1;
+    blocks.push({ kind: code.lang, line, body: code.text });
   });
   return blocks;
 }
@@ -84,10 +75,15 @@ export function jsonPathLines(text: string): Map<string, number> {
         if (c === '{') {
           const keyLine = line;
           const key = str();
-          map.set(joinPath(path, key), keyLine);
+          const keyPath = joinPath(path, key);
+          // JSON.parse keeps the last duplicate key, so forget the earlier one's lines.
+          for (const p of [...map.keys()]) {
+            if (p.startsWith(`${keyPath}.`) || p.startsWith(`${keyPath}[`)) map.delete(p);
+          }
+          map.set(keyPath, keyLine);
           ws();
           i++;
-          value(joinPath(path, key));
+          value(keyPath);
         } else {
           value(joinPath(path, k));
         }
@@ -104,8 +100,13 @@ export function jsonPathLines(text: string): Map<string, number> {
   return map;
 }
 
+function parentPath(path: string): string {
+  const m = /^(.*)(\.[^.[\]]+|\[\d+\])$/.exec(path);
+  return m ? m[1] : '';
+}
+
 function lineOf(lines: Map<string, number>, path: string): number {
-  for (let p = path; ; p = p.replace(/(\.[^.[\]]+|\[\d+\])$/, '')) {
+  for (let p = path; ; p = parentPath(p)) {
     if (lines.has(p)) return lines.get(p)!;
     if (p === '') return 0;
   }

@@ -8,7 +8,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { validateBlocks } from '../lib/post-blocks';
+import { findBlocks, validateBlocks } from '../lib/post-blocks';
 
 function markdownFiles(path: string): string[] {
   if (statSync(path).isFile()) return [path];
@@ -25,8 +25,8 @@ let errors = 0;
 let blocks = 0;
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
-  if (!text.includes('```chart') && !text.includes('```diagram') && !text.includes('~~~')) continue;
-  blocks += (text.match(/^\s*(```|~~~)(chart|diagram)\b/gm) ?? []).length;
+  if (!/chart|diagram/.test(text)) continue;
+  blocks += findBlocks(text).length;
   for (const d of validateBlocks(text)) {
     errors++;
     const where = d.path ? ` ${d.path}` : '';

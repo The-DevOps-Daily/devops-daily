@@ -302,7 +302,7 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
           .filter(Boolean)
           .join(' ');
         return (
-          <g key={s.name}>
+          <g key={`${si}-${s.name}`}>
             <path
               d={d}
               fill="none"
@@ -313,7 +313,7 @@ function LineChart({ spec }: { spec: LineChartSpec }) {
             />
             {s.data.map((v, i) => v === null ? null : (
               <circle key={i} cx={x(i)} cy={y(v)} r={3} fill={s.color ?? seriesColor(si)}>
-                <title>{`${s.name}${labels[i] !== undefined ? ` · ${String(labels[i])}` : ''}: ${fmt.exact(v)}`}</title>
+                <title>{`${s.name ?? ''}${labels[i] !== undefined ? ` · ${String(labels[i])}` : ''}: ${fmt.exact(v)}`}</title>
               </circle>
             ))}
           </g>
@@ -339,9 +339,7 @@ function DotPlot({ spec }: { spec: DotsChartSpec }) {
   const height = series.length * rowH + labelH;
   const scale = (v: number) => padX + axis.frac(v) * (width - padX * 2);
   const medians = series.map((s) => s.median ?? median(s.samples));
-  // Medians keep the samples' decimals; an override can add its own.
-  const overrides = series.flatMap((s) => (s.median != null ? [s.median] : []));
-  const fmt = chartFormat(spec, [...all, ...overrides], [...all, ...medians]);
+  const fmt = chartFormat(spec, [...all, ...medians]);
   const tickLabels = fmt.ticks(axis.ticks);
   // Deterministic vertical stagger so overlapping samples read as density
   // instead of a single dot; index-based, so the render is reproducible.
@@ -374,19 +372,26 @@ function DotPlot({ spec }: { spec: DotsChartSpec }) {
         const med = medians[si];
         const mx = scale(med);
         return (
-          <g key={s.name}>
+          <g key={`${si}-${s.name}`}>
             {s.name && (
               <text x={padX} y={si * rowH + 15} fontSize={13} className="fill-muted-foreground">{s.name}</text>
             )}
             {s.samples.map((v, j) => (
               <circle key={j} cx={scale(v)} cy={cy + 8 + jitter(j)} r={4.5} fill={s.color ?? seriesColor(si)} fillOpacity={0.55}>
-                <title>{`${s.name}: ${fmt.exact(v)}`}</title>
+                <title>{`${s.name ?? ''}: ${fmt.exact(v)}`}</title>
               </circle>
             ))}
             <line x1={mx} y1={cy - 7} x2={mx} y2={cy + 23} stroke="#f59e0b" strokeWidth={2.5} />
-            <text x={mx + 8} y={cy} fontSize={12} fill="#f59e0b" fontWeight={600}>
-              {fmt.value(med)}
-            </text>
+            {(() => {
+              const label = fmt.value(med);
+              // Flip to the left of the marker when the label would leave the SVG.
+              const flip = mx + 8 + label.length * 7.2 > width;
+              return (
+                <text x={flip ? mx - 8 : mx + 8} y={cy} fontSize={12} fill="#f59e0b" fontWeight={600} textAnchor={flip ? 'end' : 'start'}>
+                  {label}
+                </text>
+              );
+            })()}
           </g>
         );
       })}
@@ -453,13 +458,13 @@ function CdfChart({ spec }: { spec: CdfChartSpec }) {
           .join(' ');
         const p95 = percentile(s.samples, 95);
         return (
-          <g key={s.name}>
+          <g key={`${si}-${s.name}`}>
             <path
               d={d} fill="none" stroke={s.color ?? seriesColor(si)} strokeWidth={2.2}
               strokeDasharray={s.dash} strokeLinejoin="round"
             />
             <circle cx={x(p95)} cy={y(95)} r={3.5} fill={s.color ?? seriesColor(si)}>
-              <title>{`${s.name} p95: ${fmt.exact(p95)}`}</title>
+              <title>{`${s.name ?? ''} p95: ${fmt.exact(p95)}`}</title>
             </circle>
           </g>
         );

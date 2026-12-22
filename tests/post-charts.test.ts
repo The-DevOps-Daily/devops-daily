@@ -324,6 +324,8 @@ describe('chartFormat', () => {
       expect(fmt.exact(19.9)).toBe('$19.90');
     }
     expect(chartFormat({ unit: '$' }, [46, 63]).value(1213)).toBe('$1,213');
+    expect(chartFormat({ unit: 'USD', precision: 2 }, [1]).value(-0.001)).toBe('$0.00');
+    expect(chartFormat({ unit: 'USD' }, []).exact(12345678.01)).toBe('$12,345,678.01');
   });
 
   it('shows one time unit per chart, stepping up only when every value stays >= 1', () => {
@@ -461,6 +463,14 @@ describe('chartIssues', () => {
         series: [{ name: 'y', color: '#fff' }],
       })
     ).toEqual(['rows[0].tick: p95 8 is below the bar value 10', 'series[0].name: "y" matches no rows[].series']);
+  });
+
+  it('rejects shapes the renderer would crash on', () => {
+    expect(parseChartSpec('{"type":"bar","rows":[{"label":"a","value":1}],"series":{}}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","x":3,"series":[{"name":"a","data":[1]}]}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","title":{},"series":[{"name":"a","data":[1]}]}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","series":[{"name":"a","data":[-1e308,1e308]}]}')).toBeNull();
+    expect(parseChartSpec('{"type":"line","series":[{"data":[1]}]}')).not.toBeNull();
   });
 
   it('checks precision and displayUnit', () => {
