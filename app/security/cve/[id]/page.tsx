@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BreadcrumbSchema } from '@/components/schema-markup';
 import { Breadcrumb } from '@/components/breadcrumb';
-import { CveFacts, CveHeader, CveWriteup } from '@/components/security/cve-article';
+import { CveAdvisories, CveFacts, CveHeader, CveWriteup } from '@/components/security/cve-article';
 import { NewsletterNudge } from '@/components/newsletter/newsletter-nudge';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { detailPageMetadata } from '@/lib/metadata-utils';
@@ -169,6 +169,7 @@ export default async function CvePage({ params }: { params: Promise<{ id: string
           </article>
           <aside className="flex flex-col gap-6 lg:col-span-3">
             <CveFacts cve={cve} />
+            <CveAdvisories cve={cve} />
             {related.length > 0 && (
               <div className="rounded-lg border bg-card p-4 text-sm">
                 <h2 className="mb-3 font-semibold">Related CVEs</h2>

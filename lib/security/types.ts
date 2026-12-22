@@ -124,6 +124,28 @@ export interface SecuritySnapshot {
   stats: SecurityStats | null;
   /** CVEs CISA added to KEV per day, oldest first; null when not fully read. */
   kevDaily: KevDay[] | null;
+  /** The week's most urgent CVEs; null when neither source could be read. */
+  patchFirst: PatchFirst | null;
+}
+
+export type PatchGroup = 'kev' | 'epss' | 'critical';
+
+/** One row of /api/v1/patch-first. */
+export interface PatchItem extends CveListItem {
+  cvss_vector: string | null;
+  kev_due: string | null;
+  ransomware: boolean;
+  epss_pct: number | null;
+  group: PatchGroup;
+}
+
+export interface PatchFirst {
+  /** First day of the 7-day window, YYYY-MM-DD (UTC). */
+  since: string;
+  generated: string;
+  /** 'kev': the API had no patch list, so this is the week's KEV entries only. */
+  source: 'api' | 'kev';
+  items: PatchItem[];
 }
 
 export interface KevDay {
