@@ -45,7 +45,7 @@ import {
   rateLimiter,
   renderSecurityFeed,
 } from '@/scripts/fetch-security-data';
-import { cvssChips, daysBefore, shortTitle } from '@/lib/security/format';
+import { cvssChips, daysBefore, formatEpss, shortTitle } from '@/lib/security/format';
 import type {
   CveDetail,
   CveListItem,
@@ -713,6 +713,15 @@ describe('pages', () => {
     expect(renderToStaticMarkup(await mod.default({ params }))).toContain(
       'No CVE write-ups in this build'
     );
+  });
+});
+
+describe('EPSS format', () => {
+  it('never rounds a score below 1 up to 100%', () => {
+    expect(formatEpss(0.996)).toBe('99%');
+    expect(formatEpss(1)).toBe('100%');
+    expect(formatEpss(0.94)).toBe('94%');
+    expect(formatEpss(0.0123)).toBe('1.2%');
   });
 });
 
