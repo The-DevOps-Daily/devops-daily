@@ -2,10 +2,11 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Rss, ShieldAlert } from 'lucide-react';
+import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { KevSparkline } from '@/components/security/kev-sparkline';
-import { SecurityLists } from '@/components/security/security-lists';
+import { SecurityList } from '@/components/security/security-lists';
 import { SecuritySearch, SecuritySearchFallback } from '@/components/security/security-search';
 import {
   getProductPages,
@@ -48,6 +49,69 @@ export default function SecurityPage() {
     .slice(0, 30);
   const stats = snap.stats;
 
+  const lists = (
+    <div className="space-y-14">
+      <SecurityList
+        id="kev-week"
+        title="Actively exploited this week"
+        more={{ href: '/security?kev=1#search', label: 'All exploited CVEs' }}
+        items={snap.recentKev}
+        built={ids}
+        names={names}
+        kevDate
+        empty="CISA added no CVEs to its Known Exploited Vulnerabilities catalog in the last 7 days."
+      >
+        {snap.kevDaily && <KevSparkline days={snap.kevDaily} />}
+      </SecurityList>
+
+      <SecurityList
+        id="latest-critical"
+        title="Latest critical CVEs"
+        more={{ href: '/security?severity=critical#search', label: 'All critical CVEs' }}
+        items={snap.latestCritical}
+        built={ids}
+        names={names}
+        empty="No critical CVEs to show right now."
+      />
+
+      {topProducts.length > 0 && (
+        <section aria-labelledby="by-product">
+          <h2 id="by-product" className="mb-4 text-2xl font-bold">
+            Browse by product
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {topProducts.map((p) => {
+              const chip =
+                'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors hover:border-primary/40 hover:bg-muted/50';
+              const body = (
+                <>
+                  {p.name}
+                  <span className="text-xs text-muted-foreground">
+                    {p.count.toLocaleString('en-US')}
+                  </span>
+                </>
+              );
+              return (
+                <li key={p.slug}>
+                  {productPages.has(p.slug) ? (
+                    <Link href={`/security/products/${p.slug}`} className={chip}>
+                      {body}
+                    </Link>
+                  ) : (
+                    // A full load, so the search reads the filter from the address.
+                    <a href={`/security?product=${p.slug}#search`} className={chip}>
+                      {body}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+
   return (
     <div>
       <PageHero
@@ -56,8 +120,7 @@ export default function SecurityPage() {
         description={DESCRIPTION}
         icon={ShieldAlert}
         breadcrumbs={[{ label: 'Security' }]}
-        aside={snap.kevDaily ? <KevSparkline days={snap.kevDaily} /> : undefined}
-        asideOnPhones
+        aside={<HeroArt name="security" />}
         stats={
           stats && stats.cves > 0
             ? [
@@ -79,75 +142,12 @@ export default function SecurityPage() {
       </PageHero>
 
       <div className="container mx-auto my-8 grid grid-cols-1 gap-8 px-4 lg:grid-cols-12">
-        <div className="min-w-0 space-y-12 lg:col-span-9">
-          <SecurityLists
-            // Only the rows shown: the full list would ship in the page payload.
-            ids={[...(snap.recentKev ?? []), ...(snap.latestCritical ?? [])]
-              .map((i) => i.id)
-              .filter((id) => ids.has(id))}
-            names={names}
-            sections={[
-              {
-                id: 'kev-week',
-                title: 'Actively exploited this week',
-                more: { href: '/security?kev=1#search', label: 'All exploited CVEs' },
-                items: snap.recentKev,
-                kevDate: true,
-                empty:
-                  'CISA added no CVEs to its Known Exploited Vulnerabilities catalog in the last 7 days.',
-              },
-              {
-                id: 'latest-critical',
-                title: 'Latest critical CVEs',
-                more: { href: '/security?severity=critical#search', label: 'All critical CVEs' },
-                items: snap.latestCritical,
-                empty: 'No critical CVEs to show right now.',
-              },
-            ]}
-          />
-
-          {topProducts.length > 0 && (
-            <section aria-labelledby="by-product">
-              <h2 id="by-product" className="mb-4 text-2xl font-bold">
-                Browse by product
-              </h2>
-              <ul className="flex flex-wrap gap-2">
-                {topProducts.map((p) => {
-                  const chip =
-                    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors hover:border-primary/40 hover:bg-muted/50';
-                  const body = (
-                    <>
-                      {p.name}
-                      <span className="text-xs text-muted-foreground">
-                        {p.count.toLocaleString('en-US')}
-                      </span>
-                    </>
-                  );
-                  return (
-                    <li key={p.slug}>
-                      {productPages.has(p.slug) ? (
-                        <Link href={`/security/products/${p.slug}`} className={chip}>
-                          {body}
-                        </Link>
-                      ) : (
-                        // A full load, so the search below reads the filter from the address.
-                        <a href={`/security?product=${p.slug}#search`} className={chip}>
-                          {body}
-                        </a>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-          <section aria-labelledby="search-heading" id="search" className="scroll-mt-24">
-            <h2 id="search-heading" className="mb-4 text-2xl font-bold">
-              Search all CVEs
-            </h2>
-            <Suspense fallback={<SecuritySearchFallback />}>
-              <SecuritySearch products={snap.products} rule={getStaticRule()} />
+        <div className="min-w-0 lg:col-span-9">
+          <section aria-label="CVE search" id="search" className="scroll-mt-24">
+            <Suspense fallback={<SecuritySearchFallback>{lists}</SecuritySearchFallback>}>
+              <SecuritySearch products={snap.products} rule={getStaticRule()}>
+                {lists}
+              </SecuritySearch>
             </Suspense>
           </section>
         </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, Loader2, RotateCcw, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -94,7 +94,12 @@ interface SecuritySearchProps {
   /** Product page: fixed product, no product filter, no URL sync. */
   fixedProduct?: string;
   className?: string;
+  /** Shown in place of the results until something is searched or filtered. */
+  children?: ReactNode;
 }
+
+/** A CVE ID, or the start of one: it is opened on submit, not searched while typing. */
+const CVE_ID_START = /^cve[-\s\d]*$/i;
 
 const selectClass =
   'h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
@@ -104,6 +109,7 @@ export function SecuritySearch({
   rule,
   fixedProduct,
   className,
+  children,
 }: SecuritySearchProps) {
   // The build had no product list (API down): read it in the browser.
   const [fetched, setFetched] = useState<SecurityProduct[] | null>(null);
@@ -146,7 +152,17 @@ export function SecuritySearch({
   }, [state, fixedProduct]);
   const key = JSON.stringify([filters, attempt]);
 
+  const active = [
+    state.q,
+    state.severity,
+    !fixedProduct && state.product,
+    state.kev,
+    state.period,
+  ].filter(Boolean).length;
+  const idle = active === 0 && children !== undefined;
+
   useEffect(() => {
+    if (idle) return;
     const ctrl = new AbortController();
     more.current?.abort();
     listCves({ ...filters, limit: 20 }, ctrl.signal)
@@ -195,6 +211,14 @@ export function SecuritySearch({
 
   const update = (patch: Partial<SearchState>) => setState((s) => ({ ...s, ...patch }));
 
+  // Results follow the typing after a short pause.
+  useEffect(() => {
+    const q = query.trim();
+    if (q === state.q || (q && (q.length < 3 || CVE_ID_START.test(q)))) return;
+    const timer = setTimeout(() => setState((s) => ({ ...s, q })), q ? 400 : 0);
+    return () => clearTimeout(timer);
+  }, [query, state.q]);
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const id = normalizeCveId(query);
@@ -206,13 +230,6 @@ export function SecuritySearch({
     update({ q: query.trim() });
   };
 
-  const active = [
-    state.q,
-    state.severity,
-    !fixedProduct && state.product,
-    state.kev,
-    state.period,
-  ].filter(Boolean).length;
   const clear = () => {
     setQuery('');
     setState(EMPTY);
@@ -302,12 +319,14 @@ export function SecuritySearch({
         )}
       </div>
 
-      <div aria-live="polite" aria-busy={status === 'loading'}>
-        {status === 'loading' && (
+      {idle && <div className="pt-6">{children}</div>}
+
+      <div aria-live="polite" aria-busy={!idle && status === 'loading'} hidden={idle}>
+        {!idle && status === 'loading' && (
           <ul className="space-y-3" aria-label="Loading CVEs">
             {Array.from({ length: 5 }, (_, i) => (
               <li key={i}>
-                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-24 w-full" />
               </li>
             ))}
           </ul>
@@ -361,14 +380,16 @@ export function SecuritySearch({
 }
 
 /** Shown in the static HTML until the browser reads the filters from the address. */
-export function SecuritySearchFallback() {
+export function SecuritySearchFallback({ children }: { children?: ReactNode }) {
   return (
-    <div className="space-y-4" aria-hidden="true">
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-9 w-2/3" />
-      {Array.from({ length: 3 }, (_, i) => (
-        <Skeleton key={i} className="h-14 w-full" />
-      ))}
+    <div className="space-y-4">
+      <div className="space-y-4" aria-hidden="true">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-2/3" />
+        {!children &&
+          Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 w-full" />)}
+      </div>
+      {children && <div className="pt-6">{children}</div>}
     </div>
   );
 }
