@@ -86,9 +86,10 @@ export interface AdvisoryLink {
 }
 
 /**
- * GitHub advisory and OSV links for a CVE: every reviewed GitHub advisory
- * the API has (OSV imports all of them), plus GHSA and OSV links in the NVD
- * references. A GHSA only seen in the references gets no made-up OSV link.
+ * GitHub advisory and OSV links for a CVE, from the API's advisories and the
+ * GHSA and OSV links in the NVD references. OSV only has reviewed GitHub
+ * advisories, the ones with packages, so only those get an OSV link that is
+ * not in the references.
  */
 export function advisoryLinks(cve: Pick<CveDetail, 'advisories' | 'refs'>): AdvisoryLink[] {
   const out = new Map<string, AdvisoryLink>();
@@ -98,7 +99,7 @@ export function advisoryLinks(cve: Pick<CveDetail, 'advisories' | 'refs'>): Advi
     out.set(id, {
       id,
       github: safeUrl(a.url) ?? `https://github.com/advisories/${id}`,
-      osv: `https://osv.dev/vulnerability/${id}`,
+      osv: a.packages.length ? `https://osv.dev/vulnerability/${id}` : null,
     });
   }
   for (const r of cve.refs) {
@@ -107,7 +108,9 @@ export function advisoryLinks(cve: Pick<CveDetail, 'advisories' | 'refs'>): Advi
     const gh = GHSA_REF.exec(url);
     if (gh) {
       const id = ghsa(gh[1]!);
-      if (!out.has(id)) out.set(id, { id, github: url, osv: null });
+      const seen = out.get(id);
+      if (seen) seen.github ??= url;
+      else out.set(id, { id, github: url, osv: null });
       continue;
     }
     const osv = OSV_REF.exec(url);

@@ -14,25 +14,31 @@ export const PATCH_FIRST_MAX = 20;
 /** EPSS from which a score counts as high (the API's Tier A line). */
 export const HIGH_EPSS = 0.1;
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (v: unknown): v is string =>
+  typeof v === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
 
+/** Rows without a reason to show are dropped. */
 export function parsePatchFirst(v: unknown): PatchFirst | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
-  if (typeof o.since !== 'string' || !DATE_RE.test(o.since) || typeof o.generated !== 'string')
+  if (!isDay(o.since) || typeof o.generated !== 'string' || Number.isNaN(Date.parse(o.generated)))
     return null;
   if (!Array.isArray(o.items)) return null;
   return {
     since: o.since,
     generated: o.generated,
     source: o.source === 'kev' ? 'kev' : 'api',
-    items: o.items.filter(isPatchItem).slice(0, PATCH_FIRST_MAX),
+    items: o.items.filter((i) => isPatchItem(i) && patchWhy(i) !== '').slice(0, PATCH_FIRST_MAX),
   };
 }
 
 /** Without the API's list: this week's KEV entries, likeliest to be exploited first. */
 export function patchFromKev(items: CveListItem[], since: string, generated: string): PatchFirst {
-  const sorted = items
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const sorted = [...byId.values()]
     .filter((i) => i.kev && i.kev >= since)
     .sort(
       (a, b) =>

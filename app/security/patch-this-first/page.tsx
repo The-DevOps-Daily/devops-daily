@@ -92,10 +92,12 @@ export default function PatchThisFirstPage() {
             </>
           ) : (
             <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-              {pf
+              {pf?.source === 'api'
                 ? 'Nothing new this week: no KEV entries, and no new CVE with a high EPSS score or a critical score reachable without a login.'
-                : 'This list could not be loaded when the page was built. '}
-              {!pf && (
+                : pf
+                  ? 'CISA added no CVEs to KEV this week. The full ranking was not available when this page was built. '
+                  : 'This list could not be loaded when the page was built. '}
+              {pf?.source !== 'api' && (
                 <a href="/security?kev=1#search" className="text-primary hover:underline">
                   See the exploited CVEs
                 </a>

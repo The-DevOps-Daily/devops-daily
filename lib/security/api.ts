@@ -225,7 +225,7 @@ function isKev(v: unknown): boolean {
 }
 
 function isEpss(v: unknown): boolean {
-  return v === null || (obj(v) && num(v.score) && numOrNull(v.percentile));
+  return v === null || (obj(v) && num(v.score) && numOrNull(v.percentile) && strOrNull(v.date));
 }
 
 function isAdvisory(v: unknown): boolean {

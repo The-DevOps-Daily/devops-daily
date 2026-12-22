@@ -753,18 +753,27 @@ describe('advisory links', () => {
           summary: '',
           severity: 'critical',
           url: 'https://github.com/advisories/GHSA-v778-237x-gjrc',
+          packages: [
+            { ecosystem: 'Go', name: 'golang.org/x/crypto', vulnerable: null, patched: '0.31.0' },
+          ],
+        },
+        {
+          ghsa_id: 'GHSA-v4mr-pqhx-vpm2',
+          summary: 'Unreviewed',
+          severity: 'critical',
+          url: 'https://github.com/advisories/GHSA-v4mr-pqhx-vpm2',
           packages: [],
         },
         { ghsa_id: 'not-a-ghsa', summary: '', severity: null, url: 'x', packages: [] },
       ],
       refs: [
         { url: 'https://github.com/advisories/GHSA-v778-237x-gjrc', tags: [] },
+        { url: 'https://osv.dev/vulnerability/GHSA-aaaa-bbbb-cccc', tags: [] },
         {
           url: 'https://github.com/acme/app/security/advisories/GHSA-aaaa-bbbb-cccc',
           tags: [],
         },
         { url: 'https://osv.dev/vulnerability/PYSEC-2024-12', tags: [] },
-        { url: 'https://osv.dev/vulnerability/GHSA-aaaa-bbbb-cccc', tags: [] },
         { url: 'javascript:alert(1)', tags: [] },
       ],
     });
@@ -775,6 +784,11 @@ describe('advisory links', () => {
         osv: 'https://osv.dev/vulnerability/GHSA-v778-237x-gjrc',
       },
       {
+        id: 'GHSA-v4mr-pqhx-vpm2',
+        github: 'https://github.com/advisories/GHSA-v4mr-pqhx-vpm2',
+        osv: null,
+      },
+      {
         id: 'GHSA-aaaa-bbbb-cccc',
         github: 'https://github.com/acme/app/security/advisories/GHSA-aaaa-bbbb-cccc',
         osv: 'https://osv.dev/vulnerability/GHSA-aaaa-bbbb-cccc',
@@ -782,6 +796,11 @@ describe('advisory links', () => {
       { id: 'PYSEC-2024-12', github: null, osv: 'https://osv.dev/vulnerability/PYSEC-2024-12' },
     ]);
     expect(advisoryLinks({ advisories: [], refs: [] })).toEqual([]);
+    expect(
+      isCveDetail(
+        cve('CVE-2024-3400', { epss: { score: 0.1, percentile: null, date: 5 as never } })
+      )
+    ).toBe(false);
   });
 
   it('shows the box on the CVE page only when there is something to link', async () => {
@@ -798,7 +817,7 @@ describe('advisory links', () => {
               summary: 's',
               severity: null,
               url: 'https://github.com/advisories/GHSA-v778-237x-gjrc',
-              packages: [],
+              packages: [{ ecosystem: 'Go', name: 'x', vulnerable: null, patched: null }],
             },
           ],
         }),
@@ -813,12 +832,21 @@ describe('patch this first', () => {
   it('parses the API answer and drops malformed rows', () => {
     const parsed = parsePatchFirst({
       since: '2026-12-14',
-      generated: 'x',
-      items: [...PATCH.items, { id: 'bad' }],
+      generated: '2026-12-20T05:00:00.000Z',
+      items: [
+        ...PATCH.items,
+        { id: 'bad' },
+        patchItem('CVE-2026-6666', { kev: null, epss: null, cvss: null, group: 'epss' }),
+      ],
     })!;
     expect(parsed.source).toBe('api');
-    expect(parsed.items).toHaveLength(3);
-    expect(parsePatchFirst({ since: 'last week', generated: 'x', items: [] })).toBeNull();
+    expect(parsed.items.map((i) => i.id)).toEqual(PATCH.items.map((i) => i.id));
+    const ok = { since: '2026-12-14', generated: '2026-12-20T05:00:00Z', items: [] };
+    expect(parsePatchFirst(ok)).not.toBeNull();
+    expect(parsePatchFirst({ ...ok, since: 'last week' })).toBeNull();
+    expect(parsePatchFirst({ ...ok, since: '2026-99-99' })).toBeNull();
+    expect(parsePatchFirst({ ...ok, since: '2026-02-31' })).toBeNull();
+    expect(parsePatchFirst({ ...ok, generated: 'x' })).toBeNull();
     expect(parsePatchFirst(null)).toBeNull();
   });
 
@@ -893,6 +921,22 @@ describe('patch this first', () => {
       throw new Error('down');
     };
     expect((await fetchSnapshot(down as never, now)).patchFirst).toBeNull();
+    // /patch-first and /kev fail, the full KEV scan works.
+    const scanOnly = async <T>(p: string): Promise<T> => {
+      if (p.startsWith('/cves?kev=1'))
+        return {
+          items: [
+            listItem('CVE-2026-0010', { kev: '2026-12-18' }),
+            listItem('CVE-2026-0011', { kev: '2026-11-01' }),
+          ],
+          next: null,
+        } as T;
+      if (p.startsWith('/tier-a')) return { items: [], next: null } as T;
+      throw new Error('down');
+    };
+    expect((await fetchSnapshot(scanOnly, now)).patchFirst!.items.map((i) => i.id)).toEqual([
+      'CVE-2026-0010',
+    ]);
   });
 });
 
@@ -910,6 +954,7 @@ describe('product feeds', () => {
     expect(events.map((e) => `${e.kind}:${e.id}`)).toEqual([
       'new:CVE-2026-0001',
       'kev:CVE-2024-3400',
+      'writeup:CVE-2024-3400',
       'new:CVE-2024-3400',
     ]);
     const written = productFeedEvents('pan-os', [], [], [cve('CVE-2024-3400')]);
@@ -925,6 +970,9 @@ describe('product feeds', () => {
       new Date('2026-12-20T00:00:00Z')
     );
     expect(feed).toContain('<title>PAN-OS &lt;&amp;&gt; CVEs: DevOps Daily</title>');
+    expect(
+      renderProductFeed({ slug: 'x', name: 'A\u000B\u0000B' }, [], 'https://x.test')
+    ).toContain('<title>AB CVEs: DevOps Daily</title>');
     expect(feed).toContain('href="https://x.test/security/feeds/pan-os.xml" rel="self"');
     expect(feed).toContain('https://x.test/security/cve/CVE-2024-3400#kev</guid>');
     expect(feed).toContain('https://x.test/security/cve/CVE-2024-3400#write-up</guid>');
@@ -1015,6 +1063,13 @@ describe('patch this first page and product RSS', () => {
     expect(renderToStaticMarkup(createElement(mod.default))).toContain(
       'full ranking was not available'
     );
+    process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({
+      ...SNAPSHOT,
+      patchFirst: { ...PATCH, source: 'kev', items: [] },
+    });
+    const emptyKev = renderToStaticMarkup(createElement(mod.default));
+    expect(emptyKev).toContain('CISA added no CVEs to KEV this week');
+    expect(emptyKev).not.toContain('Nothing new this week');
     process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({ ...SNAPSHOT, patchFirst: null });
     expect(mod.generateMetadata().robots).toEqual({ index: false, follow: true });
     expect(renderToStaticMarkup(createElement(mod.default))).toContain(

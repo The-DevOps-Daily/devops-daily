@@ -11,11 +11,16 @@ export function productFeedPath(slug: string): string {
   return `/security/feeds/${slug}.xml`;
 }
 
+const NOT_XML = /[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
+/** Escaped XML text, without the control characters XML 1.0 does not allow. */
 export function xml(s: string): string {
-  return s.replace(
-    /[<>&'"]/g,
-    (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!
-  );
+  return s
+    .replace(NOT_XML, '')
+    .replace(
+      /[<>&'"]/g,
+      (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!
+    );
 }
 
 export interface FeedEvent {
@@ -53,11 +58,27 @@ export function productFeedEvents(
   max = PRODUCT_FEED_ITEMS
 ): FeedEvent[] {
   const facts = new Map<string, Fact>();
-  for (const c of latest) facts.set(c.id, c);
-  for (const c of kev) if (c.products.includes(slug) && !facts.has(c.id)) facts.set(c.id, c);
+  // One record per CVE; a later source fills what an earlier one lacks.
+  const add = (c: Fact) => {
+    const had = facts.get(c.id);
+    facts.set(
+      c.id,
+      had
+        ? {
+            ...had,
+            kev: had.kev ?? c.kev,
+            epss: had.epss ?? c.epss,
+            written: had.written ?? c.written,
+            tldr: had.written ? had.tldr : c.tldr,
+          }
+        : c
+    );
+  };
+  for (const c of latest) add(c);
+  for (const c of kev) if (c.products.includes(slug)) add(c);
   for (const c of writeups) {
-    if (!c.products.includes(slug) || facts.has(c.id)) continue;
-    facts.set(c.id, {
+    if (!c.products.includes(slug)) continue;
+    add({
       id: c.id,
       published: c.published,
       title: c.title,

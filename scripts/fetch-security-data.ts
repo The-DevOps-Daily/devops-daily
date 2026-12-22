@@ -237,7 +237,8 @@ export async function fetchAll(
       .catch(() => null),
     scanKev(get),
   ]);
-  let patch = await patchFirst(get, recentKev, since, now);
+  const weekKev = recentKev || allKev ? [...(recentKev ?? []), ...(allKev ?? [])] : null;
+  let patch = await patchFirst(get, weekKev, since, now);
   let cves = [...kev.cves, ...others.cves];
   let fetchedAt = now.toISOString();
   if (!kev.complete || !others.complete || !cves.length || !products.length) {
@@ -339,6 +340,8 @@ async function main() {
   let kev: CveListItem[] | null = null;
   try {
     ({ snapshot, kev } = await fetchAll(defaultGet, new Date(), livePrevious));
+    // What the pages will read, so the feeds match the pages.
+    snapshot = parseSnapshot(snapshot);
   } catch (error) {
     console.warn(`Security: could not read ${API} (${String(error)}); building no CVE pages.`);
     snapshot = {
