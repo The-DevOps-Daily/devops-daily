@@ -119,42 +119,58 @@ Posts can embed charts with a ` ```chart ` fenced code block whose body is JSON.
 Pick the chart from the shape of the data:
 
 - Repeated independent measurements: `dots`.
+- Paired repetitions (the same run before and after a change): `slope`.
+- Published percentiles (p50, p95, p99, max): `interval`.
 - Raw latency distribution: `cdf`.
+- Additive costs or other parts of a total: `stacked-bar`.
+- Alternative scenarios compared across the same options: `bar` with `"grouped": true`.
+- Several workloads or queries measured on the same systems: `facets`.
 - Measurements over time or another ordered axis: `line`.
-- One number per category: `bar`. For published percentiles, use the p50 as the bar and the p95 as its `tick`.
+- One number per category: `bar`.
 - Infrastructure boundaries: `infra` diagram.
 - Service dependencies: `graph` diagram.
 
-Not available yet, so use a table or the nearest type above: paired repetitions (slope chart), published percentiles with p99 and max (interval chart), additive costs (stacked bars), alternative scenarios (grouped bars; for now a `bar` with `series`), several workloads (small multiples), dated events (timeline), and requests and responses (sequence diagram; for now a `flow`).
+Not available yet, so use a table or the nearest type above: dated events (timeline) and requests and responses (sequence diagram; for now a `flow`).
 
 ### Chart fields
 
 Every type takes `type`, `title`, `caption`, `summary`, `method`, `source`, `unit`, `precision` and `displayUnit`. Any other field fails validation.
 
-| Type | Required | Optional |
-| --- | --- | --- |
-| `bar` | `rows: [{ label, value, tick?, series? }]` | `tickLabel`, `refs`, `series: [{ name, color }]` |
-| `line` | `series: [{ name, data, color?, dash? }]` | `x`, `log`, `refs` |
-| `dots` | `series: [{ name, samples, median?, color? }]` | `log` |
-| `cdf` | `series: [{ name, samples, color?, dash? }]` | `log` |
+| Type          | Required                                                                        | Optional                                          |
+| ------------- | ------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `bar`         | `rows: [{ label, value, tick?, series? }]`                                      | `tickLabel`, `refs`, `series: [{ name, color }]`  |
+| `line`        | `series: [{ name, data, color?, dash? }]`                                       | `x`, `log`, `refs`                                |
+| `dots`        | `series: [{ name, samples, median?, color? }]`                                  | `log`, `showCount`, `showMedian`, `layout`        |
+| `cdf`         | `series: [{ name, samples, color?, dash? }]`                                    | `log`                                             |
+| `interval`    | `rows: [{ label, n, p50, p95, p99?, min?, max? }]`                              | `log`                                             |
+| `slope`       | `x` (2 or more labels), `series: [{ name, data, color? }]`                      | `showDelta`, `summaryStatistic`, `log`            |
+| `stacked-bar` | `x`, `series: [{ name, data, color? }]`                                         | `normalized`, `showTotals`, `showPercentages`     |
+| `facets`      | `chart` (`bar` or `dots`), `panels: [{ title, rows }]` or `[{ title, series }]` | `sharedScale`, `log`, `colors: [{ name, color }]` |
+
+`bar` also takes `grouped`.
 
 - `caption`: editorial commentary under the chart: what to notice, assumptions, caveats.
 - `method`: how the numbers were measured, in one or two sentences (`"30M lines, 10,000 per request, 8 concurrent requests, 1 run"`). Readers open it from the Method link under the chart. Set it on every chart of measured results.
 - `source`: `{ "label": "Benchmark repository", "url": "https://github.com/..." }`, the repo, results file or page the numbers come from. `url` must be http(s). It becomes the Source link under the chart.
 - `summary`: one sentence for screen readers that states the finding (`"Beyla added more latency than Coroot in all five runs."`). Leave it out and the chart describes its data (highest and lowest bar, medians, p95).
-- Every chart gets a footer with View data (a table of the exact values, units, sample counts, medians and p95) and Download CSV (raw values; every sample for `dots` and `cdf`), plus Method and Source when set. The same table is in the page HTML, so the numbers are readable without JavaScript.
+- Every chart gets a footer with View data (a table of the exact values, units, sample counts, medians and p95) and Download CSV (raw values; every sample for `dots`, `cdf` and `dots` facets), plus Method and Source when set. The same table is in the page HTML, so the numbers are readable without JavaScript.
 - `unit`: `$` or `USD` print as a prefix (`$19.90`), `%` as a suffix, and the time units `us`, `ms`, `s`, `min` and `h` are converted as one unit for the whole chart. Anything else is a suffix written as given; start it with a space for a gap (`" MiB"`, `" cores"`).
 - `precision`: decimals for the displayed values (0 to 6). Leave it out and the chart uses as many decimals as the data has, up to 3, so 0.12 stays 0.12. Currency gets 2 decimals ($2.45), or up to 4 when a value is below one cent. Set `precision` when the post quotes more decimals (`"precision": 4` for $0.0407). Tooltips always show the value as written in the JSON.
 - `displayUnit` (time units only): `auto` (default) moves values from us to ms to s only when every value stays at 1 or more. Axis ticks pick their own unit, so a 0 to 150,000 ms axis reads 0 s to 150 s. Set `"s"` or `"min"` to force one unit everywhere.
-- `log: true` (line, dots, cdf): a log10 axis, labelled "log scale". Every value and ref must be above 0.
+- `log: true` (line, dots, cdf, interval, slope, facets): a log10 axis, labelled "log scale". Every value and ref must be above 0.
 - `refs` (bar and line): reference lines, e.g. `"refs": [{ "value": 200, "label": "SLO" }]`, with optional `color` and `dash`. Horizontal on line charts, vertical on bar charts.
 - Line `data` has one value per `x` label. Use `null` where a series has no value, for example a line that stops when a model runs out of context.
 - `dash` on a line or cdf series (e.g. `"6 5"`) marks projected or experimental series; the legend shows the pattern.
 - `series` names must be unique. Bar `series` colors must match a `rows[].series` name. Colors are CSS colors; leave them out to use the palette, which has light and dark theme values. A hex color you set is darkened or lightened until it keeps 3:1 contrast on both themes. Compared series also get distinct marker shapes (and dashes on `cdf`), so the chart still reads without color.
 - Bar rows accept negative values (cost deltas, regressions); bars extend left of a zero baseline.
-- `dots` mark each median (computed from the samples, or `median`, which must lie within them). `cdf` draws the empirical step curve and marks p95 with the nearest-rank definition, the same one the tables in our repos use.
+- `dots` mark each median (computed from the samples, or `median`, which must lie within them). Dots are laid out as a beeswarm: no two overlap, and dense series get smaller dots and a taller row. `"showCount": true` prints `n = 30` after each series name; `"showMedian": false` hides the marker. `cdf` draws the empirical step curve and marks p95 with the nearest-rank definition, the same one the tables in our repos use.
+- `interval`: one row per measurement with its sample count `n`, `p50` and `p95`, and `p99`, `min` and `max` when the results have them. Values must be in order (`min <= p50 <= p95 <= p99 <= max`). The chart draws the p50 to p95 range, a p99 tick, min/max whiskers and a strong p50 marker, and prints every value under its row. Use it for percentiles from a results file; it is not a box plot, so do not call it one, and use `dots` or `cdf` when you have the raw samples.
+- `slope`: one line per pair, from the first `x` to the last. Use it only when each pair is verified in the results: the same repetition, seed or host measured before and after, as the repo's summary pairs them (for example `rep` in each run file). Independent samples that happen to have the same count are not pairs; use `dots`. Every series needs a value at every `x`, no `null`. `"showDelta": true` prints each line's change at its end; `"summaryStatistic": "mean"` or `"median"` adds a bold line through the mean or median of all pairs. Use enough decimals that the printed changes match the numbers in the text (set `precision` for display).
+- `stacked-bar`: one bar per `x` label, one segment per series, values 0 or more. Totals are computed from the segments, never typed in. `"normalized": true` draws each bar as 100%; `"showPercentages": true` prints each segment's value and share under its bar; `"showTotals": false` hides the totals. Tooltips, the data table and the CSV include every segment's value and percent.
+- Grouped bars: a `bar` with `"grouped": true`. Rows with the same `label` form one group, one bar per `series` (every row needs a `series`, at most one row per label and series, and at least 2 series). No `tick` on grouped bars.
+- `facets`: small multiples, one panel per workload, with one legend and the same color per row label (or series name) in every panel. `sharedScale` defaults to true, so panels compare directly; set it to false only when the panels measure different things. With `"log": true`, `bar` panels draw a dot at each value instead of a bar, so no zero baseline is implied; use it when values span more than about two decades. `colors` sets a color per row label (`bar`) or series name (`dots`).
 
-Example, a grouped bar comparison:
+Example, a bar comparison:
 
 ```chart
 {
@@ -192,7 +208,38 @@ Example, a trend line:
 }
 ```
 
-Use real, cited numbers, and keep charts to a handful of bars or series so they stay readable.
+Example, published percentiles:
+
+```chart
+{
+  "type": "interval",
+  "title": "Per-client lag by polling interval",
+  "unit": "s",
+  "source": { "label": "Benchmark repository", "url": "https://github.com/The-DevOps-Daily" },
+  "rows": [
+    { "label": "15 s (default)", "n": 3000, "p50": 7.94, "p95": 14.84, "p99": 15.43, "max": 16.02 },
+    { "label": "1 s", "n": 6000, "p50": 1.05, "p95": 1.69, "p99": 1.89, "max": 2.01 }
+  ]
+}
+```
+
+Example, a cost breakdown:
+
+```chart
+{
+  "type": "stacked-bar",
+  "title": "Monthly cost by usage",
+  "unit": "$",
+  "x": ["20/day", "2,000/day"],
+  "series": [
+    { "name": "Database", "data": [19.60, 19.60] },
+    { "name": "Tokens", "data": [0.30, 29.91] }
+  ],
+  "showPercentages": true
+}
+```
+
+Use real, cited numbers, and keep charts to a handful of bars or series so they stay readable. Only chart numbers that are in the post or in the repo's committed results.
 
 ## Interactive blocks
 

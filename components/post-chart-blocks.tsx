@@ -22,120 +22,31 @@ import {
   median,
   percentile,
   barSeriesColors,
+  beeswarmRow,
 } from '@/lib/post-charts';
 import { chartCsv, chartSummary, chartTable, csvFileName } from '@/lib/chart-data';
 import { ChartFrame, type ChartPoint } from '@/components/chart-tooltip';
 import { useHydrateBlocks } from '@/components/use-hydrate-blocks';
-
-/** Below this container width charts switch to their phone layout. */
-const NARROW = 480;
-const LOG_LABEL = 'log scale';
-
-/** Marker shapes and dash patterns that tell compared series apart without color. */
-type Shape = 'circle' | 'square' | 'triangle' | 'diamond' | 'down' | 'cross';
-const SHAPES: Shape[] = ['circle', 'square', 'triangle', 'diamond', 'down', 'cross'];
-const DASHES: Array<string | undefined> = [undefined, '7 4', '2 3', '10 3 2 3'];
-
-function Mark({
-  shape,
-  x,
-  y,
-  size,
-  color,
-}: {
-  shape: Shape;
-  x: number;
-  y: number;
-  size: number;
-  color: string;
-}) {
-  const s = size;
-  if (shape === 'square')
-    return (
-      <rect
-        x={x - s * 0.85}
-        y={y - s * 0.85}
-        width={s * 1.7}
-        height={s * 1.7}
-        style={{ fill: color }}
-      />
-    );
-  if (shape === 'triangle') {
-    return (
-      <path
-        d={`M${x} ${y - s * 1.15}L${x + s * 1.1} ${y + s * 0.8}L${x - s * 1.1} ${y + s * 0.8}Z`}
-        style={{ fill: color }}
-      />
-    );
-  }
-  if (shape === 'down') {
-    return (
-      <path
-        d={`M${x} ${y + s * 1.15}L${x + s * 1.1} ${y - s * 0.8}L${x - s * 1.1} ${y - s * 0.8}Z`}
-        style={{ fill: color }}
-      />
-    );
-  }
-  if (shape === 'cross') {
-    const a = s * 1.15;
-    const b = s * 0.4;
-    return (
-      <path
-        d={`M${x - b} ${y - a}H${x + b}V${y - b}H${x + a}V${y + b}H${x + b}V${y + a}H${x - b}V${y + b}H${x - a}V${y - b}H${x - b}Z`}
-        style={{ fill: color }}
-      />
-    );
-  }
-  if (shape === 'diamond') {
-    return (
-      <path
-        d={`M${x} ${y - s * 1.2}L${x + s * 1.2} ${y}L${x} ${y + s * 1.2}L${x - s * 1.2} ${y}Z`}
-        style={{ fill: color }}
-      />
-    );
-  }
-  return <circle cx={x} cy={y} r={s} style={{ fill: color }} />;
-}
-
-const textWidth = (text: string, fontSize: number) => Array.from(text).length * fontSize * 0.58;
-
-/** A horizontal value axis: linear with round ticks inside the padded data
- *  range, or log10 when asked for and every value is above 0. */
-function horizontalAxis(values: number[], log: boolean | undefined, pad: number, target: number) {
-  const logAxis = log ? logAxisTicks(values) : null;
-  if (logAxis) {
-    const { lo, hi } = logAxis;
-    const frac = (v: number) =>
-      (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
-    const ticks = logSubTicks(logAxis.ticks);
-    // Thin a crowded log axis on a narrow chart, keeping both ends.
-    const step = Math.ceil(ticks.length / Math.max(2, target + 1));
-    return {
-      frac,
-      ticks: ticks.filter((_, i) => i % step === 0 || i === ticks.length - 1),
-      log: true,
-    };
-  }
-  const [min, max] = paddedDomain(Math.min(...values), Math.max(...values), pad);
-  const inside = niceAxisTicks(min, max, target).filter((t) => t >= min && t <= max);
-  return {
-    frac: (v: number) => (v - min) / (max - min),
-    ticks: inside.length >= 2 ? inside : [min, max],
-    log: false,
-  };
-}
-
-/** Keeps edge tick labels inside the SVG. */
-function tickAnchor(px: number, width: number): 'start' | 'middle' | 'end' {
-  return px < 28 ? 'start' : px > width - 28 ? 'end' : 'middle';
-}
-
-interface ChartProps<S> {
-  spec: S;
-  width: number;
-  label: string;
-  describedBy?: string;
-}
+import {
+  type ChartProps,
+  type Shape,
+  DASHES,
+  LOG_LABEL,
+  Mark,
+  NARROW,
+  SHAPES,
+  horizontalAxis,
+  textWidth,
+  tickAnchor,
+} from '@/components/chart-primitives';
+import {
+  FacetsChart,
+  GroupedBarChart,
+  IntervalChart,
+  SlopeChart,
+  StackedBarChart,
+  facetColors,
+} from '@/components/post-chart-benchmark';
 
 /* ------------------------------------------------------------------ */
 /* bar                                                                 */
@@ -620,38 +531,48 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
 function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>) {
   const series = spec.series;
   const narrow = width < NARROW;
-  const rowH = 58;
   const padX = 6;
   const all = series.flatMap((s) => s.samples);
   const axis = horizontalAxis(all, spec.log, 0.05, narrow ? 3 : 6);
-  const labelH = axis.log ? 40 : 26;
-  const height = series.length * rowH + labelH;
   const scale = (v: number) => padX + axis.frac(v) * (width - padX * 2);
   const medians = series.map((s) => s.median ?? median(s.samples));
   const fmt = chartFormat(spec, [...all, ...medians]);
   const tickLabels = fmt.ticks(axis.ticks);
-  // Deterministic vertical stagger so overlapping samples read as density.
-  const jitter = (j: number) => ((j * 7) % 5) * 3.5 - 7;
-  const plotBottom = series.length * rowH;
-  const r = narrow ? 4 : 4.5;
+  const showMedian = spec.showMedian !== false;
 
-  const points: ChartPoint[] = series.flatMap((s, si) => {
-    const cy = si * rowH + rowH / 2;
-    return s.samples
+  // Beeswarm rows: dots never overlap, and dense series get smaller dots and taller rows.
+  const head = showMedian ? 36 : 24;
+  const rows = series.map((s) =>
+    beeswarmRow(s.samples.map(scale), narrow ? 18 : 22, narrow ? 4 : undefined)
+  );
+  const rowTop: number[] = [];
+  const rowH: number[] = [];
+  let acc = 0;
+  for (const row of rows) {
+    rowTop.push(acc);
+    rowH.push(Math.max(50, head + row.half * 2 + 8));
+    acc += rowH[rowH.length - 1];
+  }
+  const plotBottom = acc;
+  const height = plotBottom + (axis.log ? 40 : 26);
+  const swarmY = (si: number) => rowTop[si] + head + rows[si].half;
+
+  const points: ChartPoint[] = series.flatMap((s, si) =>
+    s.samples
       .map((v, j) => ({ v, j }))
-      .sort((a, b) => a.v - b.v)
+      .sort((a, b) => a.v - b.v || a.j - b.j)
       .map(({ v, j }) => ({
         x: scale(v),
-        y: cy + 8 + jitter(j),
+        y: swarmY(si) + rows[si].offsets[j],
         group: si,
         title: s.name,
         lines: [
           { value: fmt.exact(v) },
-          { name: 'median', value: fmt.exact(medians[si]) },
+          ...(showMedian ? [{ name: 'median', value: fmt.exact(medians[si]) }] : []),
           { name: 'samples', value: String(s.samples.length) },
         ],
-      }));
-  });
+      }))
+  );
 
   return (
     <ChartFrame
@@ -696,7 +617,8 @@ function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>)
         </text>
       )}
       {series.map((s, si) => {
-        const cy = si * rowH + rowH / 2;
+        const cy = swarmY(si);
+        const { r, offsets, half } = rows[si];
         const med = medians[si];
         const mx = scale(med);
         const color = chartColor(s.color, si);
@@ -705,44 +627,51 @@ function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>)
         const flip = mx + 8 + medLabel.length * 7.2 > width;
         return (
           <g key={`${si}-${s.name}`}>
-            {s.name && (
-              <text x={padX} y={si * rowH + 15} fontSize={13} className="fill-foreground">
-                {s.name}
-              </text>
-            )}
+            <text x={padX} y={rowTop[si] + 15} fontSize={13} className="fill-foreground">
+              {s.name}
+              {spec.showCount && (
+                <tspan dx={s.name ? 8 : 0} fontSize={11.5} className="fill-muted-foreground">
+                  n = {s.samples.length.toLocaleString('en-US')}
+                </tspan>
+              )}
+            </text>
             {s.samples.map((v, j) => (
               <circle
                 key={j}
                 cx={scale(v)}
-                cy={cy + 8 + jitter(j)}
+                cy={cy + offsets[j]}
                 r={r}
                 style={{ fill: color, stroke: color }}
-                fillOpacity={0.35}
-                strokeWidth={1.25}
+                fillOpacity={0.4}
+                strokeWidth={r > 2.5 ? 1.25 : 0.75}
               />
             ))}
-            <line
-              x1={mx}
-              y1={cy - 7}
-              x2={mx}
-              y2={cy + 23}
-              style={{ stroke: CHART_MARK }}
-              strokeWidth={2.5}
-            />
-            <text
-              x={flip ? mx - 8 : mx + 8}
-              y={cy}
-              fontSize={12}
-              style={{ fill: CHART_MARK }}
-              fontWeight={600}
-              textAnchor={flip ? 'end' : 'start'}
-              className="stroke-background"
-              strokeWidth={3}
-              strokeLinejoin="round"
-              paintOrder="stroke"
-            >
-              {medLabel}
-            </text>
+            {showMedian && (
+              <>
+                <line
+                  x1={mx}
+                  y1={rowTop[si] + 20}
+                  x2={mx}
+                  y2={cy + half + 3}
+                  style={{ stroke: CHART_MARK }}
+                  strokeWidth={2.5}
+                />
+                <text
+                  x={flip ? mx - 8 : mx + 8}
+                  y={rowTop[si] + 30}
+                  fontSize={12}
+                  style={{ fill: CHART_MARK }}
+                  fontWeight={600}
+                  textAnchor={flip ? 'end' : 'start'}
+                  className="stroke-background"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                >
+                  {medLabel}
+                </text>
+              </>
+            )}
           </g>
         );
       })}
@@ -924,6 +853,10 @@ interface LegendItem {
   shape?: Shape;
   /** 'line' for series and refs, 'tick' for a vertical marker, 'swatch' for bars */
   kind: 'line' | 'tick' | 'swatch';
+  /** Light fill, as the p50 to p95 range of an interval */
+  faint?: boolean;
+  /** Drawn in the muted text color instead of `color` */
+  muted?: boolean;
 }
 
 function legendItems(spec: ChartSpec): LegendItem[] {
@@ -960,7 +893,43 @@ function legendItems(spec: ChartSpec): LegendItem[] {
   }
   if (spec.type === 'bar' && spec.tickLabel)
     items.push({ name: spec.tickLabel, color: CHART_MARK, kind: 'tick' });
-  if (spec.type === 'dots') items.push({ name: 'median', color: CHART_MARK, kind: 'tick' });
+  if (spec.type === 'dots' && spec.showMedian !== false)
+    items.push({ name: 'median', color: CHART_MARK, kind: 'tick' });
+  if (spec.type === 'interval') {
+    const color = chartColor(undefined, 0);
+    items.push({ name: 'p50', color: CHART_MARK, kind: 'tick' });
+    items.push({ name: 'p50 to p95', color, kind: 'swatch', faint: true });
+    if (spec.rows.some((r) => typeof r.p99 === 'number'))
+      items.push({ name: 'p99', color, kind: 'tick' });
+    const ends = [
+      spec.rows.some((r) => typeof r.min === 'number') && 'min',
+      spec.rows.some((r) => typeof r.max === 'number') && 'max',
+    ].filter(Boolean);
+    if (ends.length) items.push({ name: ends.join(' and '), color: '', kind: 'line', muted: true });
+  }
+  if (spec.type === 'stacked-bar' && spec.series.length >= 2) {
+    spec.series.forEach((s, i) =>
+      items.push({ name: s.name, color: chartColor(s.color, i), kind: 'swatch' })
+    );
+  }
+  if (spec.type === 'facets') {
+    const colors = [...facetColors(spec)];
+    const shapes = spec.chart === 'bar' && spec.log === true;
+    if (colors.length >= 2) {
+      colors.forEach(([name, color], i) =>
+        items.push({
+          name,
+          color,
+          kind: 'swatch',
+          shape: shapes ? SHAPES[i % SHAPES.length] : undefined,
+        })
+      );
+    }
+    if (spec.chart === 'dots') items.push({ name: 'median', color: CHART_MARK, kind: 'tick' });
+  }
+  if (spec.type === 'slope' && spec.summaryStatistic) {
+    items.push({ name: spec.summaryStatistic, color: CHART_MARK, kind: 'line' });
+  }
   return items;
 }
 
@@ -986,7 +955,8 @@ function Legend({ spec }: { spec: ChartSpec }) {
                 y1={6}
                 x2={22}
                 y2={6}
-                style={{ stroke: item.color }}
+                style={item.muted ? undefined : { stroke: item.color }}
+                className={item.muted ? 'stroke-muted-foreground' : undefined}
                 strokeWidth={2}
                 strokeDasharray={item.dash}
               />
@@ -1004,7 +974,15 @@ function Legend({ spec }: { spec: ChartSpec }) {
               />
             )}
             {item.kind === 'swatch' && !item.shape && (
-              <rect x={1} y={1} width={10} height={10} rx={2} style={{ fill: item.color }} />
+              <rect
+                x={1}
+                y={1}
+                width={10}
+                height={10}
+                rx={2}
+                style={{ fill: item.color, stroke: item.color }}
+                fillOpacity={item.faint ? 0.3 : 1}
+              />
             )}
           </svg>
           {item.name}
@@ -1187,6 +1165,10 @@ const KIND_LABEL: Record<ChartSpec['type'], string> = {
   line: 'Line chart',
   dots: 'Dot plot',
   cdf: 'Cumulative distribution chart',
+  interval: 'Percentile interval chart',
+  slope: 'Slope chart',
+  'stacked-bar': 'Stacked bar chart',
+  facets: 'Small multiples',
 };
 
 export function PostChart({
@@ -1218,7 +1200,16 @@ export function PostChart({
         {summary}
       </p>
       <div ref={ref} className="tabular-nums">
-        {spec.type === 'bar' && <BarChart spec={spec} {...props} />}
+        {spec.type === 'bar' &&
+          (spec.grouped ? (
+            <GroupedBarChart spec={spec} {...props} />
+          ) : (
+            <BarChart spec={spec} {...props} />
+          ))}
+        {spec.type === 'interval' && <IntervalChart spec={spec} {...props} />}
+        {spec.type === 'slope' && <SlopeChart spec={spec} {...props} />}
+        {spec.type === 'stacked-bar' && <StackedBarChart spec={spec} {...props} />}
+        {spec.type === 'facets' && <FacetsChart spec={spec} {...props} />}
         {spec.type === 'line' && <LineChart spec={spec} {...props} />}
         {spec.type === 'dots' && <DotPlot spec={spec} {...props} />}
         {spec.type === 'cdf' && <CdfChart spec={spec} {...props} />}
