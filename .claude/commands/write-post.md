@@ -139,8 +139,8 @@ Every type takes `type`, `title`, `caption` (use it to cite sources and state as
 | `cdf` | `series: [{ name, samples, color?, dash? }]` | `log` |
 
 - `unit`: `$` or `USD` print as a prefix (`$19.90`), `%` as a suffix, and the time units `us`, `ms`, `s`, `min` and `h` are converted as one unit for the whole chart. Anything else is a suffix written as given; start it with a space for a gap (`" MiB"`, `" cores"`).
-- `precision`: decimals for the displayed values (0 to 6). Leave it out and the chart uses as many decimals as the data has, so 0.12 stays 0.12; currency with cents gets 2. Tooltips always show the value as written in the JSON.
-- `displayUnit` (time units only): `auto` (default) moves from us to ms to s only when every value stays at 1 or more. Set `"s"` or `"min"` to force one unit.
+- `precision`: decimals for the displayed values (0 to 6). Leave it out and the chart uses as many decimals as the data has, up to 3, so 0.12 stays 0.12. Currency gets 2 decimals ($2.45), or up to 4 when a value is below one cent. Set `precision` when the post quotes more decimals (`"precision": 4` for $0.0407). Tooltips always show the value as written in the JSON.
+- `displayUnit` (time units only): `auto` (default) moves values from us to ms to s only when every value stays at 1 or more. Axis ticks pick their own unit, so a 0 to 150,000 ms axis reads 0 s to 150 s. Set `"s"` or `"min"` to force one unit everywhere.
 - `log: true` (line, dots, cdf): a log10 axis, labelled "log scale". Every value and ref must be above 0.
 - `refs` (bar and line): reference lines, e.g. `"refs": [{ "value": 200, "label": "SLO" }]`, with optional `color` and `dash`. Horizontal on line charts, vertical on bar charts.
 - Line `data` has one value per `x` label. Use `null` where a series has no value, for example a line that stops when a model runs out of context.

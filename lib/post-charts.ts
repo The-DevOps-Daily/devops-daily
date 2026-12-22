@@ -435,9 +435,9 @@ function autoTimeUnit(unit: TimeUnit, values: number[]): TimeUnit {
 }
 
 export interface ChartFormat {
-  /** Bar values, medians: one unit for the whole chart, precision from the data or `precision`. */
+  /** Bar values, medians: one unit for all values, precision from the data or `precision`. */
   value(v: number): string;
-  /** Axis tick labels: the same unit, precision from the tick values. */
+  /** Axis tick labels: one unit for the axis, chosen from the ticks. */
   ticks(ticks: number[]): string[];
   /** Tooltips and tables: the measurement as authored, in the source unit. */
   exact(v: number): string;
@@ -445,9 +445,9 @@ export interface ChartFormat {
 
 /**
  * Formats numbers of one chart. `values` pick the decimals unless `precision`
- * is set (0.12 stays 0.12, $19.9 becomes $19.90); `unitValues` (default:
- * `values`) pick the display unit, so formatters for different statistics of
- * one chart can share a unit.
+ * is set (0.12 stays 0.12, $19.9 becomes $19.90, $2.4451 becomes $2.45);
+ * `unitValues` (default: `values`) pick the display unit, so formatters for
+ * different statistics of one chart can share a unit.
  */
 export function chartFormat(opts: ChartFormatOptions, values: number[], unitValues: number[] = values): ChartFormat {
   const raw = typeof opts.unit === 'string' ? opts.unit : '';
@@ -455,14 +455,17 @@ export function chartFormat(opts: ChartFormatOptions, values: number[], unitValu
   const space = raw.startsWith(' ') ? ' ' : '';
   const symbol = Object.hasOwn(CURRENCIES, key) ? CURRENCIES[key] : undefined;
   const source = timeUnitOf(raw);
-  const finite = values.filter(Number.isFinite);
-  const display =
-    source && opts.displayUnit && opts.displayUnit !== 'auto' && TIME_UNITS.includes(opts.displayUnit)
-      ? opts.displayUnit
-      : source && autoTimeUnit(source, unitValues.filter(Number.isFinite));
-  const scale = (v: number) => (source && display ? convertTime(v, source, display) : v);
-  const currencyDecimals = (d: number) => (symbol && d > 0 ? Math.max(2, d) : d);
-  const decimalsFor = (xs: number[], cap = 6) => currencyDecimals(Math.max(0, ...xs.map((v) => decimalsOf(v, cap))));
+  const forced =
+    opts.displayUnit && opts.displayUnit !== 'auto' && TIME_UNITS.includes(opts.displayUnit) ? opts.displayUnit : undefined;
+  const unitFor = (xs: number[]) => source && (forced ?? autoTimeUnit(source, xs.filter(Number.isFinite)));
+  const scaleTo = (unit: TimeUnit | undefined) => (v: number) => (source && unit ? convertTime(v, source, unit) : v);
+  const nameOf = (unit: TimeUnit | undefined) => (unit === source ? key : (unit ?? ''));
+  // Currency: cents, or up to 4 decimals when a value is below one cent. Other units: the data's decimals, at most 3.
+  const autoDecimals = (xs: number[]) => {
+    const d = Math.max(0, ...xs.map((v) => decimalsOf(v, symbol ? 4 : 3)));
+    if (!symbol || d === 0) return d;
+    return xs.some((v) => v !== 0 && Math.abs(v) < 0.01) ? Math.max(2, d) : 2;
+  };
 
   const affix = (v: number, decimals: number, unitName: string) => {
     if (symbol) {
@@ -473,20 +476,23 @@ export function chartFormat(opts: ChartFormatOptions, values: number[], unitValu
     if (source) return `${num}${space}${unitName}`;
     return `${num}${raw}`;
   };
-  const displayName = display === source ? key : (display ?? '');
+  const valueUnit = unitFor(unitValues);
+  const scaleValue = scaleTo(valueUnit);
   const precision =
     Number.isInteger(opts.precision) && (opts.precision as number) >= 0 && (opts.precision as number) <= 6
       ? (opts.precision as number)
-      : decimalsFor(finite.map(scale));
+      : autoDecimals(values.filter(Number.isFinite).map(scaleValue));
 
   return {
-    value: (v) => affix(scale(v), precision, displayName),
+    value: (v) => affix(scaleValue(v), precision, nameOf(valueUnit)),
     ticks: (ticks) => {
-      const scaled = ticks.map(scale);
-      const d = decimalsFor(scaled);
-      return scaled.map((t) => affix(t, d, displayName));
+      // Ticks are round numbers, so the axis picks its own unit: 150,000 ms reads as 150 s.
+      const unit = unitFor(ticks);
+      const scaled = ticks.map(scaleTo(unit));
+      const d = autoDecimals(scaled);
+      return scaled.map((t) => affix(t, d, nameOf(unit)));
     },
-    exact: (v) => affix(v, currencyDecimals(decimalsOf(v, 10)), key),
+    exact: (v) => affix(v, symbol && decimalsOf(v, 10) > 0 ? Math.max(2, decimalsOf(v, 10)) : decimalsOf(v, 10), key),
   };
 }
 

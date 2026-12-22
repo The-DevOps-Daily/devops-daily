@@ -325,6 +325,9 @@ describe('chartFormat', () => {
     }
     expect(chartFormat({ unit: '$' }, [46, 63]).value(1213)).toBe('$1,213');
     expect(chartFormat({ unit: 'USD', precision: 2 }, [1]).value(-0.001)).toBe('$0.00');
+    expect(chartFormat({ unit: '$' }, [2.4451, 0.06]).value(2.4451)).toBe('$2.45');
+    expect(chartFormat({ unit: '$' }, [0.005, 0.062]).value(0.062)).toBe('$0.062');
+    expect(chartFormat({ unit: '$', precision: 4 }, [0.0407]).value(0.0407)).toBe('$0.0407');
     expect(chartFormat({ unit: 'USD' }, []).exact(12345678.01)).toBe('$12,345,678.01');
   });
 
@@ -337,6 +340,19 @@ describe('chartFormat', () => {
     expect(slow.exact(13558)).toBe('13,558ms');
     expect(chartFormat({ unit: 'us' }, [1500, 2500]).value(1500)).toBe('1.5ms');
     expect(chartFormat({ unit: 'min' }, [30, 500]).ticks([0, 250, 500])).toEqual(['0min', '250min', '500min']);
+  });
+
+  it('caps automatic decimals at 3 for other units', () => {
+    expect(chartFormat({ unit: 's' }, [1.12345]).value(1.12345)).toBe('1.123s');
+    expect(chartFormat({ unit: 's', precision: 5 }, [1.12345]).value(1.12345)).toBe('1.12345s');
+    expect(chartFormat({ unit: 's' }, [1.12345]).exact(1.12345)).toBe('1.12345s');
+  });
+
+  it('picks the axis unit from the round tick values', () => {
+    const fmt = chartFormat({ unit: 'ms' }, [8045.1, 181673.65]);
+    expect(fmt.value(181673.65)).toBe('181,673.65ms');
+    expect(fmt.ticks([0, 50000, 100000, 150000])).toEqual(['0s', '50s', '100s', '150s']);
+    expect(fmt.ticks([0, 500, 1000])).toEqual(['0ms', '500ms', '1,000ms']);
   });
 
   it('converts to an explicit display unit', () => {
