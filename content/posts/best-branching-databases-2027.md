@@ -300,6 +300,7 @@ Some teams keep a branch per developer or per environment open all month. It is 
   "type": "bar",
   "title": "Branch costs a month, long-lived development branches",
   "unit": "$",
+  "grouped": true,
   "caption": "Branches alive all month, used about 40 h each on the smallest compute, ~50 MB of changes each. Branch costs only, on top of production. List prices verified 2026-12-09; assumptions and sources in the post. Turso omitted: it has no compute charge and depends on how branch storage is counted ($0 to $68).",
   "rows": [
     { "label": "Xata", "value": 12.28, "series": "20 branches" },

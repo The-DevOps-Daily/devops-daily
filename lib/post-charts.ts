@@ -5,8 +5,8 @@
  * semantic mistakes that `pnpm validate:blocks` fails CI on.
  */
 
-export type ChartType = 'bar' | 'line' | 'dots' | 'cdf';
-export const CHART_TYPES: ChartType[] = ['bar', 'line', 'dots', 'cdf'];
+export type ChartType = 'bar' | 'line' | 'dots' | 'cdf' | 'interval' | 'slope' | 'stacked-bar' | 'facets';
+export const CHART_TYPES: ChartType[] = ['bar', 'line', 'dots', 'cdf', 'interval', 'slope', 'stacked-bar', 'facets'];
 
 export const TIME_UNITS = ['us', 'ms', 's', 'min', 'h'] as const;
 export type TimeUnit = (typeof TIME_UNITS)[number];
@@ -91,6 +91,8 @@ export interface BarChartSpec extends ChartBase {
   /** Vertical reference lines on the value axis (e.g. a budget) */
   refs?: ChartRef[];
   series?: BarSeriesStyle[];
+  /** Rows that share a label form one group, one bar per series */
+  grouped?: boolean;
 }
 
 export interface LineChartSpec extends ChartBase {
@@ -107,6 +109,12 @@ export interface DotsChartSpec extends ChartBase {
   type: 'dots';
   series: DotSeries[];
   log?: boolean;
+  /** The only layout; accepted so specs can state it */
+  layout?: 'beeswarm';
+  /** "n = 30" after each series name */
+  showCount?: boolean;
+  /** Median marker and label; default true */
+  showMedian?: boolean;
 }
 
 export interface CdfChartSpec extends ChartBase {
@@ -115,7 +123,94 @@ export interface CdfChartSpec extends ChartBase {
   log?: boolean;
 }
 
-export type ChartSpec = BarChartSpec | LineChartSpec | DotsChartSpec | CdfChartSpec;
+/** Published percentiles of one measurement; min and max are optional endpoints. */
+export interface IntervalRow {
+  label: string;
+  n: number;
+  p50: number;
+  p95: number;
+  p99?: number;
+  min?: number;
+  max?: number;
+}
+
+export interface IntervalChartSpec extends ChartBase {
+  type: 'interval';
+  rows: IntervalRow[];
+  log?: boolean;
+}
+
+export interface SlopeSeries {
+  name: string;
+  /** One value per x label, no gaps: only verified pairs belong on a slope chart */
+  data: number[];
+  color?: string;
+}
+
+export interface SlopeChartSpec extends ChartBase {
+  type: 'slope';
+  x: Array<string | number>;
+  series: SlopeSeries[];
+  /** Change from the first to the last x next to each line */
+  showDelta?: boolean;
+  /** A bold line through the mean or median of all series */
+  summaryStatistic?: 'mean' | 'median';
+  log?: boolean;
+}
+
+export interface StackedSeries {
+  name: string;
+  /** One value per x label, 0 or more */
+  data: number[];
+  color?: string;
+}
+
+export interface StackedBarChartSpec extends ChartBase {
+  type: 'stacked-bar';
+  x: Array<string | number>;
+  series: StackedSeries[];
+  /** Each bar as 100% of its total */
+  normalized?: boolean;
+  /** The total at the end of each bar; default true */
+  showTotals?: boolean;
+  /** Each segment's value and share under its bar */
+  showPercentages?: boolean;
+}
+
+export interface FacetBarRow {
+  label: string;
+  value: number;
+}
+
+export interface FacetPanel {
+  title: string;
+  /** chart: bar */
+  rows?: FacetBarRow[];
+  /** chart: dots */
+  series?: DotSeries[];
+}
+
+export interface FacetsChartSpec extends ChartBase {
+  type: 'facets';
+  chart: 'bar' | 'dots';
+  panels: FacetPanel[];
+  /** One value axis for every panel; default true */
+  sharedScale?: boolean;
+  /** log10 axis; bar panels then draw positioned dots instead of bars */
+  log?: boolean;
+  /** Colors by row label (bar) or series name (dots), the same in every panel */
+  colors?: BarSeriesStyle[];
+}
+
+export type ChartSpec =
+  | BarChartSpec
+  | LineChartSpec
+  | DotsChartSpec
+  | CdfChartSpec
+  | IntervalChartSpec
+  | SlopeChartSpec
+  | StackedBarChartSpec
+  | FacetsChartSpec;
 
 /* ------------------------------------------------------------------ */
 /* Validation                                                          */
@@ -196,17 +291,27 @@ function checkNumbers(v: unknown, path: string, list: IssueList, log: boolean, g
   return true;
 }
 
-function checkNames(series: unknown[], list: IssueList) {
+/** Unique non-empty names; `required` makes a missing one fatal, for renderers that print it. */
+function checkNames(series: unknown[], list: IssueList, base = 'series', key = 'name', required = false) {
   const seen = new Map<string, number>();
   series.forEach((s, i) => {
     if (!isObj(s)) return;
-    const path = joinPath(joinPath('', 'series'), i);
-    list.string(s, 'name', path, true);
-    if (typeof s.name !== 'string' || !s.name) return;
-    if (seen.has(s.name)) {
-      list.error(joinPath(path, 'name'), `duplicates series[${seen.get(s.name)}].name "${s.name}"`);
-    } else seen.set(s.name, i);
+    const path = joinPath(base, i);
+    if (required && (typeof s[key] !== 'string' || !(s[key] as string).trim())) {
+      list.fatal(joinPath(path, key), 'must be a non-empty string');
+      return;
+    }
+    list.string(s, key, path, true);
+    const name = s[key];
+    if (typeof name !== 'string' || !name) return;
+    if (seen.has(name)) {
+      list.error(joinPath(path, key), `duplicates ${base}[${seen.get(name)}].${key} "${name}"`);
+    } else seen.set(name, i);
   });
+}
+
+function checkBool(o: Obj, key: string, path: string, list: IssueList) {
+  if (o[key] !== undefined && typeof o[key] !== 'boolean') list.error(joinPath(path, key), 'must be true or false');
 }
 
 function checkRefs(o: Obj, list: IssueList, log: boolean) {
@@ -260,10 +365,14 @@ export function isHttpUrl(url: unknown): url is string {
 
 const COMMON_FIELDS = ['type', 'title', 'caption', 'summary', 'method', 'source', 'unit', 'precision', 'displayUnit'];
 const CHART_FIELDS: Record<ChartType, string[]> = {
-  bar: [...COMMON_FIELDS, 'rows', 'tickLabel', 'refs', 'series'],
+  bar: [...COMMON_FIELDS, 'rows', 'tickLabel', 'refs', 'series', 'grouped'],
   line: [...COMMON_FIELDS, 'x', 'series', 'log', 'refs'],
-  dots: [...COMMON_FIELDS, 'series', 'log'],
+  dots: [...COMMON_FIELDS, 'series', 'log', 'layout', 'showCount', 'showMedian'],
   cdf: [...COMMON_FIELDS, 'series', 'log'],
+  interval: [...COMMON_FIELDS, 'rows', 'log'],
+  slope: [...COMMON_FIELDS, 'x', 'series', 'showDelta', 'summaryStatistic', 'log'],
+  'stacked-bar': [...COMMON_FIELDS, 'x', 'series', 'normalized', 'showTotals', 'showPercentages'],
+  facets: [...COMMON_FIELDS, 'chart', 'panels', 'sharedScale', 'log', 'colors'],
 };
 
 function checkBar(o: Obj, list: IssueList) {
@@ -310,6 +419,31 @@ function checkBar(o: Obj, list: IssueList) {
   if (o.tickLabel !== undefined && !rows.some((r) => isObj(r) && r.tick !== undefined)) {
     list.error('tickLabel', 'is set but no row has a tick');
   }
+  checkBool(o, 'grouped', '', list);
+  if (o.grouped === true) checkGrouped(rows, list);
+}
+
+function checkGrouped(rows: unknown[], list: IssueList) {
+  const seen = new Map<string, number>();
+  const names = new Map<string, Set<string>>();
+  rows.forEach((r, i) => {
+    if (!isObj(r)) return;
+    const path = joinPath('rows', i);
+    if (typeof r.series !== 'string' || !r.series.trim()) {
+      list.error(joinPath(path, 'series'), 'is required on grouped bars');
+      return;
+    }
+    if (r.tick !== undefined) list.error(joinPath(path, 'tick'), 'is not drawn on grouped bars');
+    const key = `${String(r.label)}\u0000${r.series}`;
+    if (seen.has(key)) {
+      list.error(path, `duplicates rows[${seen.get(key)}]: label "${String(r.label)}" already has series "${r.series}"`);
+    } else seen.set(key, i);
+    const group = names.get(String(r.label)) ?? new Set<string>();
+    names.set(String(r.label), group.add(r.series));
+  });
+  if (![...names.values()].some((g) => g.size >= 2)) {
+    list.error('grouped', 'needs at least one label with rows of 2 or more series');
+  }
 }
 
 function checkLine(o: Obj, list: IssueList, log: boolean) {
@@ -353,14 +487,13 @@ function checkLine(o: Obj, list: IssueList, log: boolean) {
   checkNames(series, list);
 }
 
-function checkSamples(o: Obj, list: IssueList, log: boolean, dots: boolean) {
-  const series = o.series;
+function checkSamples(series: unknown, list: IssueList, log: boolean, dots: boolean, base = 'series', namesRequired = false) {
   if (!Array.isArray(series) || series.length === 0) {
-    list.fatal('series', 'must be a non-empty array of { name, samples }');
+    list.fatal(base, 'must be a non-empty array of { name, samples }');
     return;
   }
   series.forEach((s, i) => {
-    const path = joinPath('series', i);
+    const path = joinPath(base, i);
     if (!isObj(s)) {
       list.fatal(path, 'must be an object { name, samples }');
       return;
@@ -381,7 +514,162 @@ function checkSamples(o: Obj, list: IssueList, log: boolean, dots: boolean) {
       }
     }
   });
-  checkNames(series, list);
+  checkNames(series, list, base, 'name', namesRequired);
+}
+
+const INTERVAL_ORDER = ['min', 'p50', 'p95', 'p99', 'max'] as const;
+
+function checkInterval(o: Obj, list: IssueList, log: boolean) {
+  const rows = o.rows;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    list.fatal('rows', 'must be a non-empty array of { label, n, p50, p95 }');
+    return;
+  }
+  rows.forEach((r, i) => {
+    const path = joinPath('rows', i);
+    if (!isObj(r)) {
+      list.fatal(path, 'must be an object { label, n, p50, p95 }');
+      return;
+    }
+    list.known(r, ['label', 'n', ...INTERVAL_ORDER], path);
+    if (typeof r.label !== 'string') list.fatal(joinPath(path, 'label'), 'must be a string');
+    if (!(Number.isInteger(r.n) && (r.n as number) > 0)) {
+      list.error(joinPath(path, 'n'), `must be the sample count, a whole number above 0, got ${JSON.stringify(r.n)}`);
+    }
+    const present: Array<[string, number]> = [];
+    for (const key of INTERVAL_ORDER) {
+      const v = r[key];
+      const required = key === 'p50' || key === 'p95';
+      if (v === undefined && !required) continue;
+      if (!isNum(v)) {
+        list.fatal(joinPath(path, key), `must be a finite number, got ${JSON.stringify(v)}`);
+        continue;
+      }
+      if (log && v <= 0) list.error(joinPath(path, key), `is ${v}; a log scale needs values above 0`);
+      present.push([key, v]);
+    }
+    for (let k = 1; k < present.length; k++) {
+      const [lowKey, low] = present[k - 1];
+      const [key, v] = present[k];
+      if (v < low) list.error(joinPath(path, key), `${key} ${v} is below ${lowKey} ${low}; expected min <= p50 <= p95 <= p99 <= max`);
+    }
+  });
+}
+
+/** x labels plus one complete data array per series (slope, stacked-bar). */
+function checkMatrix(o: Obj, list: IssueList, opts: { minX: number; log: boolean; nonNegative: boolean }) {
+  const x = o.x;
+  if (!Array.isArray(x) || x.length < opts.minX || !x.every((v) => typeof v === 'string' || isNum(v))) {
+    list.fatal('x', `must be an array of at least ${opts.minX} strings or numbers`);
+    return;
+  }
+  const seenX = new Map<string, number>();
+  x.forEach((v, i) => {
+    const key = String(v);
+    if (seenX.has(key)) list.error(joinPath('x', i), `duplicates x[${seenX.get(key)}] "${key}"`);
+    else seenX.set(key, i);
+  });
+  const series = o.series;
+  if (!Array.isArray(series) || series.length === 0) {
+    list.fatal('series', 'must be a non-empty array of { name, data }');
+    return;
+  }
+  series.forEach((s, i) => {
+    const path = joinPath('series', i);
+    if (!isObj(s)) {
+      list.fatal(path, 'must be an object { name, data }');
+      return;
+    }
+    list.known(s, ['name', 'data', 'color'], path);
+    checkStyle(s, path, list);
+    if (!checkNumbers(s.data, joinPath(path, 'data'), list, opts.log)) return;
+    const data = s.data as number[];
+    if (data.length !== x.length) {
+      list.fatal(joinPath(path, 'data'), `has ${data.length} values, expected ${x.length} to match x`);
+    }
+    if (opts.nonNegative) {
+      const neg = data.findIndex((v) => v < 0);
+      if (neg >= 0) list.error(joinPath(joinPath(path, 'data'), neg), `is ${data[neg]}; stacked segments must be 0 or more`);
+    }
+  });
+  checkNames(series, list, 'series', 'name', true);
+}
+
+function checkSlope(o: Obj, list: IssueList, log: boolean) {
+  checkMatrix(o, list, { minX: 2, log, nonNegative: false });
+  checkBool(o, 'showDelta', '', list);
+  if (o.summaryStatistic !== undefined && o.summaryStatistic !== 'mean' && o.summaryStatistic !== 'median') {
+    list.error('summaryStatistic', 'must be "mean" or "median"');
+  }
+}
+
+function checkStacked(o: Obj, list: IssueList) {
+  checkMatrix(o, list, { minX: 1, log: false, nonNegative: true });
+  for (const key of ['normalized', 'showTotals', 'showPercentages']) checkBool(o, key, '', list);
+}
+
+function checkFacets(o: Obj, list: IssueList, log: boolean) {
+  if (o.chart !== 'bar' && o.chart !== 'dots') {
+    list.fatal('chart', 'must be "bar" or "dots"');
+    return;
+  }
+  checkBool(o, 'sharedScale', '', list);
+  const panels = o.panels;
+  if (!Array.isArray(panels) || panels.length === 0) {
+    list.fatal('panels', 'must be a non-empty array of { title, rows } or { title, series }');
+    return;
+  }
+  const keys = new Set<string>();
+  panels.forEach((p, i) => {
+    const path = joinPath('panels', i);
+    if (!isObj(p)) {
+      list.fatal(path, 'must be an object');
+      return;
+    }
+    if (o.chart === 'dots') {
+      list.known(p, ['title', 'series'], path);
+      checkSamples(p.series, list, log, true, joinPath(path, 'series'), true);
+      if (Array.isArray(p.series)) p.series.forEach((s) => isObj(s) && typeof s.name === 'string' && keys.add(s.name));
+      return;
+    }
+    list.known(p, ['title', 'rows'], path);
+    const rows = p.rows;
+    const rowsPath = joinPath(path, 'rows');
+    if (!Array.isArray(rows) || rows.length === 0) {
+      list.fatal(rowsPath, 'must be a non-empty array of { label, value }');
+      return;
+    }
+    rows.forEach((r, j) => {
+      const rp = joinPath(rowsPath, j);
+      if (!isObj(r)) {
+        list.fatal(rp, 'must be an object { label, value }');
+        return;
+      }
+      list.known(r, ['label', 'value'], rp);
+      if (typeof r.label !== 'string') list.fatal(joinPath(rp, 'label'), 'must be a string');
+      else keys.add(r.label);
+      if (!isNum(r.value)) list.fatal(joinPath(rp, 'value'), `must be a finite number up to 1e15, got ${JSON.stringify(r.value)}`);
+      else if (log && r.value <= 0) list.error(joinPath(rp, 'value'), `is ${r.value}; a log scale needs values above 0`);
+    });
+    checkNames(rows, list, rowsPath, 'label');
+  });
+  checkNames(panels, list, 'panels', 'title', true);
+  if (o.colors !== undefined) {
+    if (!Array.isArray(o.colors)) {
+      list.fatal('colors', 'must be an array of { name, color }');
+      return;
+    }
+    o.colors.forEach((c, i) => {
+      const path = joinPath('colors', i);
+      if (!isObj(c)) return list.fatal(path, 'must be an object { name, color }');
+      list.known(c, ['name', 'color'], path);
+      checkStyle(c, path, list);
+      if (typeof c.name === 'string' && !keys.has(c.name)) {
+        list.error(joinPath(path, 'name'), `"${c.name}" matches no ${o.chart === 'bar' ? 'row label' : 'series name'}`);
+      }
+    });
+    checkNames(o.colors, list, 'colors');
+  }
 }
 
 /** Every problem with a parsed chart spec; an empty list means valid. */
@@ -414,7 +702,18 @@ export function chartIssues(data: unknown): BlockIssue[] {
   checkRefs(data, list, log);
   if (type === 'bar') checkBar(data, list);
   else if (type === 'line') checkLine(data, list, log);
-  else checkSamples(data, list, log, type === 'dots');
+  else if (type === 'interval') checkInterval(data, list, log);
+  else if (type === 'slope') checkSlope(data, list, log);
+  else if (type === 'stacked-bar') checkStacked(data, list);
+  else if (type === 'facets') checkFacets(data, list, log);
+  else {
+    checkSamples(data.series, list, log, type === 'dots');
+    if (type === 'dots') {
+      if (data.layout !== undefined && data.layout !== 'beeswarm') list.error('layout', 'must be "beeswarm"');
+      checkBool(data, 'showCount', '', list);
+      checkBool(data, 'showMedian', '', list);
+    }
+  }
   return list.items;
 }
 
@@ -479,8 +778,8 @@ function autoTimeUnit(unit: TimeUnit, values: number[]): TimeUnit {
 export interface ChartFormat {
   /** Bar values, medians: one unit for all values, precision from the data or `precision`. */
   value(v: number): string;
-  /** Axis tick labels: one unit for the axis, chosen from the ticks. */
-  ticks(ticks: number[]): string[];
+  /** Axis tick labels: one unit for the axis, chosen from the ticks; on a log axis each tick picks its own. */
+  ticks(ticks: number[], log?: boolean): string[];
   /** Tooltips and tables: the measurement as authored, in the source unit. */
   exact(v: number): string;
 }
@@ -527,7 +826,15 @@ export function chartFormat(opts: ChartFormatOptions, values: number[], unitValu
 
   return {
     value: (v) => affix(scaleValue(v), precision, nameOf(valueUnit)),
-    ticks: (ticks) => {
+    ticks: (ticks, log = false) => {
+      // Decades span units, so 10 ms, 100 ms, 1 s, 10 s each read in their own.
+      if (log && source) {
+        return ticks.map((t) => {
+          const unit = unitFor([t]);
+          const v = scaleTo(unit)(t);
+          return affix(v, decimalsOf(v, 3), nameOf(unit));
+        });
+      }
       // Ticks are round numbers, so the axis picks its own unit: 150,000 ms reads as 150 s.
       const unit = unitFor(ticks);
       const scaled = ticks.map(scaleTo(unit));
@@ -733,4 +1040,60 @@ export function barSeriesColors(spec: BarChartSpec): Map<string, string> {
   }
   const names = [...new Set((spec.rows ?? []).map((r) => r.series).filter(Boolean))] as string[];
   return new Map(names.map((name, i) => [name, chartColor(overrides.get(name), i)]));
+}
+
+export function mean(values: number[]): number {
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+/** v as a percentage of total; 0 when the total is 0. */
+export function shareOf(v: number, total: number): number {
+  return total > 0 ? (v / total) * 100 : 0;
+}
+
+export function formatShare(pct: number): string {
+  return `${Number(pct.toFixed(1))}%`;
+}
+
+/**
+ * Beeswarm offsets for dots of radius r at pixel positions xs: in value
+ * order, each dot takes the free vertical offset closest to the axis (upward
+ * first on a tie), so no two dots overlap. The same input always gives the
+ * same layout. Returns one offset per input, in input order.
+ */
+export function beeswarm(xs: number[], r: number, gap = 0.75): number[] {
+  const d = 2 * r + gap;
+  const order = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b] || a - b);
+  const placed: Array<{ x: number; y: number }> = [];
+  const out: number[] = new Array(xs.length).fill(0);
+  for (const i of order) {
+    const x = xs[i];
+    const blocked: Array<[number, number]> = [];
+    for (let k = placed.length - 1; k >= 0 && x - placed[k].x < d; k--) {
+      const dy = Math.sqrt(d * d - (x - placed[k].x) ** 2);
+      blocked.push([placed[k].y - dy, placed[k].y + dy]);
+    }
+    const free = (c: number) => blocked.every(([lo, hi]) => c <= lo + 1e-9 || c >= hi - 1e-9);
+    const y =
+      [0, ...blocked.flat()].sort((a, b) => Math.abs(a) - Math.abs(b) || a - b).find(free) ?? 0;
+    placed.push({ x, y });
+    out[i] = y;
+  }
+  return out;
+}
+
+/**
+ * Radius and offsets for one beeswarm row: starts from a size that suits the
+ * sample count (at most startR) and shrinks the dots until the swarm fits within maxHalf
+ * pixels of its axis (or the dots reach minR).
+ */
+export function beeswarmRow(xs: number[], maxHalf: number, startR?: number, minR = 1.5) {
+  const n = xs.length;
+  let r = Math.min(startR ?? Infinity, n <= 30 ? 4.5 : n <= 80 ? 3.75 : n <= 200 ? 3 : 2.25);
+  for (;;) {
+    const offsets = beeswarm(xs, r);
+    const half = Math.max(0, ...offsets.map(Math.abs)) + r;
+    if (half <= maxHalf || r <= minR) return { r, offsets, half };
+    r = Math.max(minR, r * 0.85);
+  }
 }
