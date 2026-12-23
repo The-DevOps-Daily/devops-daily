@@ -15,7 +15,14 @@
  * animation and keeps the information.
  */
 
-import { chartFormat, chartSource, median, percentile } from './post-charts';
+import {
+  type ChartSpec as FullChartSpec,
+  chartFormat,
+  chartSource,
+  median,
+  percentile,
+} from './post-charts';
+import { chartTable } from './chart-data';
 
 /** Runs `fn` over the body of every fence with the given language. */
 function replaceFence(
@@ -151,6 +158,18 @@ function diagramToMarkdown(body: string): string {
   return text === (spec.title ? `**${spec.title}**` : '') ? '' : text;
 }
 
+/** Types whose markdown is the chart's own data table, as on the site. */
+const TABLE_TYPES = new Set(['interval', 'slope', 'stacked-bar', 'facets']);
+
+function dataTable(spec: FullChartSpec): string[] {
+  const table = chartTable(spec);
+  return [
+    tableRow(table.columns.map((c) => cell(c.label))),
+    tableRow(table.columns.map(() => '---')),
+    ...table.rows.map((r) => tableRow(r.map(cell))),
+  ];
+}
+
 interface ChartSpec {
   type?: string;
   title?: string;
@@ -182,7 +201,9 @@ function chartToMarkdown(body: string): string {
   if (spec.title) out.push(`**${spec.title}**`, '');
   const unit = spec.unit;
 
-  if (spec.rows && spec.rows.length > 0) {
+  if (spec.type && TABLE_TYPES.has(spec.type)) {
+    out.push(...dataTable(spec as unknown as FullChartSpec));
+  } else if (spec.rows && spec.rows.length > 0) {
     const hasSeries = spec.rows.some((r) => r.series);
     const hasTick = spec.rows.some((r) => r.tick !== undefined && r.tick !== null);
     const header = ['', 'Value', ...(hasTick ? [spec.tickLabel ?? 'Tick'] : []), ...(hasSeries ? ['Series'] : [])];
