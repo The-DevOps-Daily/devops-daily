@@ -20,9 +20,10 @@ declare global {
 }
 
 /**
- * Off-screen parking for the Carbon script between pages. carbon.js reads its
- * settings from the script tag by id while it fetches and tracks an ad, so the
- * tag must stay in the document when the ad slot unmounts.
+ * Hidden parking for the Carbon script and its ad between pages. carbon.js
+ * reads its settings from the script tag by id, and its viewability checks
+ * look up nodes next to the ad, for as long as it tracks an ad, so these
+ * must stay in the document when the ad slot unmounts.
  */
 function holder(): HTMLElement {
   let el = document.getElementById(HOLDER_ID);
@@ -57,6 +58,7 @@ export function CarbonAds({ className }: CarbonAdsProps) {
         // After a client navigation: ask the loaded script for a new ad here.
         // While it is still loading, it inserts the ad here when it runs.
         window._carbonads?.refresh?.();
+        holder().replaceChildren();
         return;
       }
       carbonScript = document.createElement('script');
@@ -70,7 +72,7 @@ export function CarbonAds({ className }: CarbonAdsProps) {
 
     return () => {
       cancel();
-      if (carbonScript && slot.contains(carbonScript)) holder().appendChild(carbonScript);
+      if (carbonScript && slot.contains(carbonScript)) holder().append(...slot.childNodes);
     };
   }, []);
 
