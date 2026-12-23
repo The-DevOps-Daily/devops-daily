@@ -62,206 +62,104 @@
     {
       "name": "Architecture",
       "category": "Platform",
-      "toolA": {
-        "value": "Disaggregated Postgres: stateless compute talks to a custom Rust storage engine (Pageservers + Safekeepers) over the network",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Dedicated single-VM Postgres per project with bundled service sidecars (Auth, Realtime, Storage, Edge Functions)",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Disaggregated Postgres: stateless compute talks to a custom Rust storage engine (Pageservers + Safekeepers) over the network", "rating": "good" },
+      "toolB": { "value": "Dedicated single-VM Postgres per project with bundled service sidecars (Auth, Realtime, Storage, Edge Functions)", "rating": "neutral" }
     },
     {
       "name": "Database Branching",
       "category": "Developer Workflow",
-      "toolA": {
-        "value": "Copy-on-write at the storage layer; branches are O(1) metadata operations and include the full parent dataset",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Branching 2.0 provisions a new Postgres instance per branch (Git optional, dashboard/CLI/API); copies schema and config but starts data-less unless seeded",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Copy-on-write at the storage layer; branches are O(1) metadata operations and include the full parent dataset", "rating": "good" },
+      "toolB": { "value": "Branching 2.0 provisions a new Postgres instance per branch (Git optional, dashboard/CLI/API); copies schema and config but starts data-less unless seeded", "rating": "neutral" }
     },
     {
       "name": "Autoscaling & Scale-to-Zero",
       "category": "Performance",
-      "toolA": {
-        "value": "Compute autoscales 0.25-16 CU on demand; databases scale to zero when idle and resume on first connection",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Fixed compute sizes per plan (Micro/Small/Medium/etc.); no scale-to-zero, paid plans charge for idle compute",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Compute autoscales 0.25-16 CU on demand; databases scale to zero when idle and resume on first connection", "rating": "good" },
+      "toolB": { "value": "Fixed compute sizes per plan (Micro/Small/Medium/etc.); no scale-to-zero, paid plans charge for idle compute", "rating": "neutral" }
     },
     {
       "name": "Postgres Version Coverage",
       "category": "Compatibility",
-      "toolA": {
-        "value": "Postgres 14 through 19 (18 default for new projects, 19 available since its release day); you choose the major version per project",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "New projects run Postgres 17; older majors live on existing projects until forced upgrade (Postgres 14 support ends July 2026)",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Postgres 14 through 19 (18 default for new projects, 19 available since its release day); you choose the major version per project", "rating": "good" },
+      "toolB": { "value": "New projects run Postgres 17; older majors live on existing projects until forced upgrade (Postgres 14 support ends July 2026)", "rating": "neutral" }
     },
     {
       "name": "Connection Pooling",
       "category": "Performance",
-      "toolA": {
-        "value": "PgBouncer endpoint on every branch plus a native serverless driver over WebSockets for edge runtimes",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Supavisor (Elixir) pooler on every project; client limits scale with compute tier, from 200 on Micro to 12,000 on 16XL",
-        "rating": "good"
-      }
+      "toolA": { "value": "PgBouncer endpoint on every branch plus a native serverless driver over WebSockets for edge runtimes", "rating": "good" },
+      "toolB": { "value": "Supavisor (Elixir) pooler on every project; client limits scale with compute tier, from 200 on Micro to 12,000 on 16XL", "rating": "good" }
     },
     {
       "name": "Read Replicas",
       "category": "High Availability",
-      "toolA": {
-        "value": "Read replicas share storage with the primary; adding one is a compute-only operation with no replication lag setup",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Read replicas on paid plans (AWS regions, Small compute minimum); separate instances at the primary's size, kept in sync via WAL replication",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Read replicas share storage with the primary; adding one is a compute-only operation with no replication lag setup", "rating": "good" },
+      "toolB": { "value": "Read replicas on paid plans (AWS regions, Small compute minimum); separate instances at the primary's size, kept in sync via WAL replication", "rating": "neutral" }
     },
     {
       "name": "Point-in-Time Recovery",
       "category": "Operations",
-      "toolA": {
-        "value": "Restore any branch to a timestamp or LSN in seconds; up to 30 days of restore window on Scale, 7 days on Launch, 6 hours on Free",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Daily backups on Pro (7 days retained); PITR is a paid add-on from $100/month per 7-day window, available on all compute sizes",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Restore any branch to a timestamp or LSN in seconds; up to 30 days of restore window on Scale, 7 days on Launch, 6 hours on Free", "rating": "good" },
+      "toolB": { "value": "Daily backups on Pro (7 days retained); PITR is a paid add-on from $100/month per 7-day window, available on all compute sizes", "rating": "neutral" }
     },
     {
       "name": "Vector / pgvector for AI",
       "category": "Data Types",
-      "toolA": {
-        "value": "pgvector with HNSW indexes; autoscaling makes RAG workloads cheap during sparse traffic and capable under bursts",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "pgvector with HNSW; widely used and well-documented for embedding storage alongside application data",
-        "rating": "good"
-      }
+      "toolA": { "value": "pgvector with HNSW indexes; autoscaling makes RAG workloads cheap during sparse traffic and capable under bursts", "rating": "good" },
+      "toolB": { "value": "pgvector with HNSW; widely used and well-documented for embedding storage alongside application data", "rating": "good" }
     },
     {
       "name": "Authentication & RLS",
       "category": "Application Layer",
-      "toolA": {
-        "value": "Managed Better Auth (GA since September 2026) stores users/sessions/config in the neon_auth schema; queryable with SQL and RLS; per-branch auth environments mirror database branching; no per-MAU charge up to 1M users per project on paid plans",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Supabase Auth with email, OAuth, magic links, phone, passkeys, SAML SSO, and custom OIDC providers; the most mature managed-Postgres auth offering with deep RLS integration",
-        "rating": "good"
-      }
+      "toolA": { "value": "Managed Better Auth (GA since September 2026) stores users/sessions/config in the neon_auth schema; queryable with SQL and RLS; per-branch auth environments mirror database branching; no per-MAU charge up to 1M users per project on paid plans", "rating": "good" },
+      "toolB": { "value": "Supabase Auth with email, OAuth, magic links, phone, passkeys, SAML SSO, and custom OIDC providers; the most mature managed-Postgres auth offering with deep RLS integration", "rating": "good" }
     },
     {
       "name": "Realtime Subscriptions",
       "category": "Application Layer",
-      "toolA": {
-        "value": "Neon Realtime (public beta since October 2026, free during the beta) lets clients subscribe to a SQL query; available in four AWS regions, and in our October measurements most joins and every aggregate were re-sent in full on each change",
-        "rating": "neutral"
-      },
-      "toolB": {
-        "value": "Realtime server multiplexes Postgres changes onto WebSocket channels; 500 concurrent connections included on Pro, scaling to 10K+ with spend cap off or on Team and above",
-        "rating": "good"
-      }
+      "toolA": { "value": "Neon Realtime (public beta since October 2026, free during the beta) lets clients subscribe to a SQL query; available in four AWS regions, and in our October measurements most joins and every aggregate were re-sent in full on each change", "rating": "neutral" },
+      "toolB": { "value": "Realtime server multiplexes Postgres changes onto WebSocket channels; 500 concurrent connections included on Pro, scaling to 10K+ with spend cap off or on Team and above", "rating": "good" }
     },
     {
       "name": "Storage & Edge Functions",
       "category": "Application Layer",
-      "toolA": {
-        "value": "S3-compatible Object Storage that branches with the database, and long-running Node.js Functions deployed onto a branch, with cron and upload triggers; both on every plan, including Free (5 GB of storage and 1M invocations per project)",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "S3-compatible Storage and Deno-based Edge Functions on every plan; image transformations are Pro and above",
-        "rating": "good"
-      }
+      "toolA": { "value": "S3-compatible Object Storage that branches with the database, and long-running Node.js Functions deployed onto a branch, with cron and upload triggers; both on every plan, including Free (5 GB of storage and 1M invocations per project)", "rating": "good" },
+      "toolB": { "value": "S3-compatible Storage and Deno-based Edge Functions on every plan; image transformations are Pro and above", "rating": "good" }
     },
     {
       "name": "Pricing Model",
       "category": "Pricing",
-      "toolA": {
-        "value": "Pure usage-based with no monthly minimum; compute $0.106 (Launch) to $0.222 (Scale) per CU-hour, storage $0.35/GB-month with scale-to-zero",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "$25/month per organization on Pro with $10 compute credits; each project bills its own compute from $10/month plus metered overage (MAU, egress), idle or not",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Pure usage-based with no monthly minimum; compute $0.106 (Launch) to $0.222 (Scale) per CU-hour, storage $0.35/GB-month with scale-to-zero", "rating": "good" },
+      "toolB": { "value": "$25/month per organization on Pro with $10 compute credits; each project bills its own compute from $10/month plus metered overage (MAU, egress), idle or not", "rating": "neutral" }
     },
     {
       "name": "Observability & Monitoring",
       "category": "Operations",
-      "toolA": {
-        "value": "Built-in Monitoring tab with CPU, memory, connections, and query history; metrics exported to Datadog and OpenTelemetry on paid plans",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Reports dashboard with database, auth, storage, and edge-function usage; query insights via the integrated Postgres advisor",
-        "rating": "good"
-      }
+      "toolA": { "value": "Built-in Monitoring tab with CPU, memory, connections, and query history; metrics exported to Datadog and OpenTelemetry on paid plans", "rating": "good" },
+      "toolB": { "value": "Reports dashboard with database, auth, storage, and edge-function usage; query insights via the integrated Postgres advisor", "rating": "good" }
     },
     {
       "name": "Migrations & Schema Workflow",
       "category": "Developer Workflow",
-      "toolA": {
-        "value": "Postgres-native: any tool that talks to vanilla Postgres works (Atlas, Drizzle Kit, Prisma migrate, Sqitch, Flyway, etc.)",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "Tied to the Supabase CLI's migration workflow with diffs against local containers; works well with Git but is a learn-this-tool path",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Postgres-native: any tool that talks to vanilla Postgres works (Atlas, Drizzle Kit, Prisma migrate, Sqitch, Flyway, etc.)", "rating": "good" },
+      "toolB": { "value": "Tied to the Supabase CLI's migration workflow with diffs against local containers; works well with Git but is a learn-this-tool path", "rating": "neutral" }
     },
     {
       "name": "Open Source & Self-Hosting",
       "category": "Licensing",
-      "toolA": {
-        "value": "Apache 2.0; storage engine, compute, and proxy on GitHub, but self-hosting is build-from-source and community-supported with no official packaged distribution",
-        "rating": "neutral"
-      },
-      "toolB": {
-        "value": "Open source across the stack (Apache 2.0 and MIT depending on component); the most polished self-host story in this space with mature docker-compose templates",
-        "rating": "good"
-      }
+      "toolA": { "value": "Apache 2.0; storage engine, compute, and proxy on GitHub, but self-hosting is build-from-source and community-supported with no official packaged distribution", "rating": "neutral" },
+      "toolB": { "value": "Open source across the stack (Apache 2.0 and MIT depending on component); the most polished self-host story in this space with mature docker-compose templates", "rating": "good" }
     },
     {
       "name": "Auto-Generated APIs",
       "category": "Application Layer",
-      "toolA": {
-        "value": "Data API: a managed, PostgREST-compatible REST interface authorized by your GRANTs and RLS policies, included on every plan; no GraphQL layer, so pair with Hasura or pg_graphql if you need one",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "PostgREST REST and pg_graphql GraphQL APIs that mirror the schema and respect RLS; since May 2026 new projects require explicit grants to expose tables, and pg_graphql is opt-in",
-        "rating": "good"
-      }
+      "toolA": { "value": "Data API: a managed, PostgREST-compatible REST interface authorized by your GRANTs and RLS policies, included on every plan; no GraphQL layer, so pair with Hasura or pg_graphql if you need one", "rating": "good" },
+      "toolB": { "value": "PostgREST REST and pg_graphql GraphQL APIs that mirror the schema and respect RLS; since May 2026 new projects require explicit grants to expose tables, and pg_graphql is opt-in", "rating": "good" }
     },
     {
       "name": "AI Agent & MCP Tooling",
       "category": "Developer Workflow",
-      "toolA": {
-        "value": "Claimable Neon provisions an account-free database in about two seconds that a human can claim later; agent skills let assistants grab a connection string autonomously; one AI Gateway credential reaches models from several providers; neon init wires up Claude Code, Cursor, and VS Code, with MCP flows for Codex, Cline, Zed, and more",
-        "rating": "good"
-      },
-      "toolB": {
-        "value": "MCP server for Supabase exposes schema and RLS context; `mcp-use` SDK runs MCP servers on Edge Functions; CLI integrates with the major AI IDEs but the agent-native workflow story is younger",
-        "rating": "neutral"
-      }
+      "toolA": { "value": "Claimable Neon provisions an account-free database in about two seconds that a human can claim later; agent skills let assistants grab a connection string autonomously; one AI Gateway credential reaches models from several providers; neon init wires up Claude Code, Cursor, and VS Code, with MCP flows for Codex, Cline, Zed, and more", "rating": "good" },
+      "toolB": { "value": "MCP server for Supabase exposes schema and RLS context; `mcp-use` SDK runs MCP servers on Edge Functions; CLI integrates with the major AI IDEs but the agent-native workflow story is younger", "rating": "neutral" }
     }
   ],
   "useCases": [
