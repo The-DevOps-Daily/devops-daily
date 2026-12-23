@@ -231,6 +231,10 @@
       "href": "/posts/is-valkey-ready-to-replace-redis-2026"
     },
     {
+      "label": "Valkey 9.2 Forkless Save, Measured: Memory vs Latency",
+      "href": "/posts/valkey-forkless-save-measured"
+    },
+    {
       "label": "Caching Strategies Simulator",
       "href": "/games/caching-simulator"
     },
