@@ -124,6 +124,8 @@ export interface SecuritySnapshot {
   stats: SecurityStats | null;
   /** CVEs CISA added to KEV per day, oldest first; null when not fully read. */
   kevDaily: KevDay[] | null;
+  /** When kevDaily was counted (ISO time): its last day is partial up to here. */
+  kevDailyAt?: string | null;
   /** The week's most urgent CVEs; null when neither source could be read. */
   patchFirst: PatchFirst | null;
 }
