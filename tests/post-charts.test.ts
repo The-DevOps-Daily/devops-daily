@@ -537,6 +537,30 @@ describe('line chart annotations', () => {
     expect(chartIssues({ type: 'bar', rows: [{ label: 'a', value: 1 }], annotations: [] })[0].message).toMatch(/unknown field/);
   });
 
+  it('falls back to a code block instead of throwing on broken annotations', () => {
+    expect(() => chartIssues({ ...LINE, x: 'bad' })).not.toThrow();
+    expect(parseChartSpec(JSON.stringify({ ...LINE, x: 'bad' }))).toBeNull();
+    expect(parseChartSpec(JSON.stringify({ ...LINE, annotations: [{ x: '2026-05-07' }] }))).toBeNull();
+  });
+
+  it('grows the chart for label rows instead of squeezing the plot', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { PostChart } = await import('@/components/post-chart-blocks');
+    const n = 16;
+    const spec = parseChartSpec(
+      JSON.stringify({
+        type: 'line',
+        series: [{ name: 'v', data: [...Array(n).keys()] }],
+        annotations: [...Array(n).keys()].map((i) => ({ x: i + 1, label: `Service deployment ${i}` })),
+      })
+    )!;
+    const svg = renderToStaticMarkup(createElement(PostChart, { spec, initialWidth: 240 }));
+    const cys = [...svg.matchAll(/<circle cx="[^"]+" cy="([^"]+)"/g)].map((m) => Number(m[1]));
+    // Higher values sit higher: y falls as the data rises.
+    expect(cys[0]).toBeGreaterThan(cys[n - 1]);
+  });
+
   it('draws the marks and keeps the labels in the static table notes', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');

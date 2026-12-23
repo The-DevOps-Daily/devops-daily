@@ -124,3 +124,65 @@ describe('routePath and wrapText', () => {
     ]);
   });
 });
+
+describe('layout edge cases', () => {
+  it('lays out a node called __proto__ like any other', () => {
+    const l = layoutGraph(['__proto__', 'a'], sizes(['__proto__', 'a']), [
+      { from: '__proto__', to: 'a' },
+    ]);
+    expect(Object.keys(l.nodes).sort()).toEqual(['__proto__', 'a']);
+    expect(l.nodes['__proto__'].x).toBeGreaterThanOrEqual(0);
+    expect(l.nodes['__proto__'].y).toBeGreaterThanOrEqual(0);
+    expect(l.edges[0].points[0][0]).toBeCloseTo(l.nodes['__proto__'].x + 150, 5);
+  });
+
+  it('keeps the input index of each edge when it skips some', () => {
+    const l = layoutGraph(['a', 'b'], sizes(['a', 'b']), [
+      { from: 'a', to: 'a' },
+      { from: 'a', to: 'b' },
+    ]);
+    expect(l.edges.map((e) => e.index)).toEqual([1]);
+  });
+
+  it('keeps every segment axis-aligned on cycles with long edges', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    const small = Object.fromEntries(ids.map((id) => [id, { width: 124, height: 46 }]));
+    const l = layoutGraph(
+      ids,
+      small,
+      [
+        ['a', 'b'],
+        ['b', 'c'],
+        ['c', 'd'],
+        ['d', 'a'],
+        ['a', 'd'],
+      ].map(([from, to]) => ({ from, to }))
+    );
+    check(l);
+  });
+
+  it('spreads the labels of parallel edges apart', () => {
+    for (const dir of ['LR', 'TB'] as const) {
+      const words = ['one', 'two', 'three', 'four', 'five'];
+      const l = layoutGraph(
+        ['a', 'b'],
+        { a: { width: 124, height: 46 }, b: { width: 124, height: 46 } },
+        words.map((w) => ({
+          from: 'a',
+          to: 'b',
+          label: { width: w.length * 6.7 + 8, height: 16 },
+        })),
+        dir
+      );
+      const labels = l.edges.map((e) => e.label!);
+      for (let i = 0; i < labels.length; i++)
+        for (let j = i + 1; j < labels.length; j++)
+          expect(overlap(labels[i], labels[j]), `${dir} ${i} ${j}`).toBe(false);
+    }
+  });
+
+  it('never makes a line longer than the limit and survives a zero limit', () => {
+    expect(wrapText('123456789012345678/word', 18).every((l) => l.length <= 18)).toBe(true);
+    expect(wrapText('abc', 0)).toEqual(['a', 'b', 'c']);
+  });
+});

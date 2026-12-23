@@ -25,7 +25,12 @@ export function KevSparkline({ days, asOf }: { days: KevDay[]; asOf?: string | n
   const max = Math.max(1, ...days.map((d) => d.count));
   const busiest = days.reduce((a, b) => (b.count > a.count ? b : a), days[0]!);
   const last = days.at(-1)!;
-  const partial = asOf && asOf.slice(0, 10) === last.date ? utcTime(asOf) : null;
+  // A static page outlives the day it was built, so the partial day is named by its date.
+  const asOfTime = asOf ? Date.parse(asOf) : NaN;
+  const partial =
+    !Number.isNaN(asOfTime) && new Date(asOfTime).toISOString().slice(0, 10) === last.date
+      ? utcTime(asOf!)
+      : null;
   const dayLabel = (d: KevDay) =>
     d === last && partial ? `${formatDate(d.date)} (to ${partial})` : formatDate(d.date);
 
@@ -87,7 +92,7 @@ export function KevSparkline({ days, asOf }: { days: KevDay[]; asOf?: string | n
       </div>
       <div className="mt-1 flex justify-between gap-3 text-[11px] text-muted-foreground">
         <span>{formatDate(days[0]!.date)}</span>
-        <span>{partial ? `Today, to ${partial}` : formatDate(last.date)}</span>
+        <span>{dayLabel(last)}</span>
       </div>
       <details className="mt-3 text-xs">
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">

@@ -138,7 +138,7 @@ function GraphCanvas({
         ))}
         {layout.edges.map((e, i) => {
           if (!e.label) return null;
-          const lines = edgeLines(spec.edges[i][2]);
+          const lines = edgeLines(spec.edges[e.index]?.[2]);
           const hot = Boolean(active && (e.from === active || e.to === active));
           const cx = e.label.x + e.label.width / 2;
           const top = e.label.y + e.label.height / 2 - ((lines.length - 1) * 13) / 2;
@@ -173,6 +173,7 @@ function GraphCanvas({
             className={
               'pd-node pd-clickable' +
               (n.tone ? ' t-' + n.tone : '') +
+              (n.icon ? '' : ' pd-noicon') +
               (dim ? ' pd-faded' : '') +
               (id === active ? ' pd-hot' : '')
             }
@@ -244,11 +245,10 @@ function Fullscreen({
 
   const fit = () => {
     const body = bodyRef.current;
-    if (!body) return 1;
-    return Math.min(
-      2,
-      (body.clientWidth - 24) / layout.width,
-      (body.clientHeight - 24) / layout.height
+    if (!body || body.clientWidth === 0) return 1;
+    return Math.max(
+      0.1,
+      Math.min(2, (body.clientWidth - 24) / layout.width, (body.clientHeight - 24) / layout.height)
     );
   };
 
@@ -261,12 +261,15 @@ function Fullscreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The fitted scale is a step too, so zooming out can always get back to it.
   const step = (dir: 1 | -1) =>
-    setZoom((z) =>
-      dir > 0
-        ? (ZOOMS.find((v) => v > z + 0.01) ?? z)
-        : ([...ZOOMS].reverse().find((v) => v < z - 0.01) ?? z)
-    );
+    setZoom((z) => {
+      const levels = [...ZOOMS, fit()].sort((a, b) => a - b);
+      return dir > 0
+        ? (levels.find((v) => v > z + 0.01) ?? z)
+        : ([...levels].reverse().find((v) => v < z - 0.01) ?? z);
+    });
+  const shown = spec.nodes.find((n) => n.id === (pinned ?? active) && n.detail);
 
   return (
     <dialog
@@ -348,6 +351,15 @@ function Fullscreen({
             </div>
           </div>
         </div>
+        <p className="pd-detail pd-dialog-detail" aria-live="polite">
+          {shown ? (
+            <>
+              <b>{shown.label}</b> {shown.detail}
+            </>
+          ) : (
+            '\u00a0'
+          )}
+        </p>
       </div>
     </dialog>
   );

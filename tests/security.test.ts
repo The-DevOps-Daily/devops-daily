@@ -443,10 +443,14 @@ describe('snapshot', () => {
     ).toBeNull();
     // The count time is kept only when it falls on the last counted day.
     expect(parseSnapshot({ ...SNAPSHOT, kevDailyAt: '2026-12-20T05:12:00Z' }).kevDailyAt).toBe(
-      '2026-12-20T05:12:00Z'
+      '2026-12-20T05:12:00.000Z'
     );
     expect(
       parseSnapshot({ ...SNAPSHOT, kevDailyAt: '2026-12-19T05:12:00Z' }).kevDailyAt
+    ).toBeNull();
+    // 00:15 at UTC+2 is still the 19th in UTC.
+    expect(
+      parseSnapshot({ ...SNAPSHOT, kevDailyAt: '2026-12-20T00:15:00+02:00' }).kevDailyAt
     ).toBeNull();
     expect(parseSnapshot({ ...SNAPSHOT, kevDailyAt: 'soon' }).kevDailyAt).toBeNull();
     expect(parseSnapshot(SNAPSHOT).kevDailyAt).toBeNull();
@@ -459,14 +463,14 @@ describe('snapshot', () => {
     );
     expect(html).toContain('tabindex="0"');
     expect(html).toContain('role="img"');
-    expect(html).toContain('Today, to 05:12 UTC');
+    expect(html).toContain('<span>20 Dec 2026 (to 05:12 UTC)</span>');
     expect(html).toContain('<summary');
     expect(html).toContain('Daily numbers');
     expect(html.match(/<tr class="border-b border-border\/60">/g)).toHaveLength(30);
     expect(html).toContain('<time dateTime="2026-12-20">20 Dec 2026 (to 05:12 UTC)</time>');
     expect(html).toContain('aria-live="polite"');
     const plain = renderToStaticMarkup(createElement(KevSparkline, { days }));
-    expect(plain).not.toContain('Today, to');
+    expect(plain).not.toContain('(to ');
     expect(plain).toContain('>20 Dec 2026</span>');
   });
 

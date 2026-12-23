@@ -330,7 +330,6 @@
 .pdiag .pd-sub.is-italic {
   font-style: italic;
   font-family: inherit;
-  opacity: 0.75;
 }
 .pdiag .pd-node.pd-fill {
   display: block;
@@ -1178,25 +1177,32 @@
 .pdiag .pd-anarrow .pd-node .pd-ic {
   display: none;
 }
-.pdiag .pd-anarrow .pd-node.t-blue {
+.pdiag .pd-anarrow .pd-node.t-blue,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-blue {
   border-left: 3px solid var(--pd-blue);
 }
-.pdiag .pd-anarrow .pd-node.t-green {
+.pdiag .pd-anarrow .pd-node.t-green,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-green {
   border-left: 3px solid var(--pd-green);
 }
-.pdiag .pd-anarrow .pd-node.t-violet {
+.pdiag .pd-anarrow .pd-node.t-violet,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-violet {
   border-left: 3px solid var(--pd-violet);
 }
-.pdiag .pd-anarrow .pd-node.t-red {
+.pdiag .pd-anarrow .pd-node.t-red,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-red {
   border-left: 3px solid var(--pd-red);
 }
-.pdiag .pd-anarrow .pd-node.t-amber {
+.pdiag .pd-anarrow .pd-node.t-amber,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-amber {
   border-left: 3px solid var(--pd-amber);
 }
-.pdiag .pd-anarrow .pd-node.t-accent {
+.pdiag .pd-anarrow .pd-node.t-accent,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-accent {
   border-left: 3px solid var(--pd-accent);
 }
-.pdiag .pd-anarrow .pd-node.t-slate {
+.pdiag .pd-anarrow .pd-node.t-slate,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-slate {
   border-left: 3px solid var(--pd-slate);
 }
 .pdiag .pd-ntext {
@@ -1260,6 +1266,10 @@
 }
 .pd-dialog .pd-dialog-body:active {
   cursor: grabbing;
+}
+.pd-dialog .pd-dialog-detail {
+  margin: 10px 0 0;
+  min-height: 2.6em;
 }
 .pd-dialog .pd-zoom {
   margin: auto;
@@ -1347,6 +1357,7 @@
 .pdiag .pd-seq-line .pd-seq-head {
   fill: var(--pd-slate);
 }
+.pdiag .pd-seq-line.k-return .pd-seq-self,
 .pdiag .pd-seq-line.k-return line {
   stroke-dasharray: 6 4;
 }
@@ -1392,11 +1403,17 @@
   fill: var(--pd-muted);
   font-variant-numeric: tabular-nums;
 }
-.pdiag .pd-seq-row {
+.pdiag .pd-seq-line {
   transition: opacity 0.2s;
 }
-.pdiag .pd-seq-row.is-dim {
+/* Stepping: other rows fade their arrows; their text turns muted, which keeps 4.5:1. */
+.pdiag .pd-seq-row.is-dim .pd-seq-line {
   opacity: 0.3;
+}
+.pdiag .pd-seq-row.is-dim .pd-seq-label,
+.pdiag .pd-seq-row.is-dim .pd-seq-num,
+.pdiag .pd-seq-row.is-dim .pd-seq-dur {
+  fill: var(--pd-muted);
 }
 .pdiag .pd-seq-row.is-current .pd-seq-label {
   font-weight: 650;
@@ -1463,8 +1480,15 @@
 .pdiag .pd-seq-item.k-error .pd-seq-meta {
   color: var(--pd-red-ink);
 }
-.pdiag .pd-seq-item.is-dim {
-  opacity: 0.4;
+.pdiag .pd-seq-item.is-dim .pd-seq-text {
+  color: var(--pd-muted);
+  font-weight: 500;
+}
+.pdiag .pd-seq-item.is-dim .pd-seq-body {
+  border-color: var(--pd-line);
+}
+.pdiag .pd-seq-item.is-dim .pd-step-number {
+  color: var(--pd-muted);
 }
 .pdiag .pd-seq-item.is-current .pd-seq-body {
   border-top-color: var(--pd-accent);
@@ -1475,8 +1499,7 @@
   stroke-width: 2;
 }
 @media (prefers-reduced-motion: reduce) {
-  .pdiag .pd-seq-row,
-  .pdiag .pd-seq-item {
+  .pdiag .pd-seq-line {
     transition: none;
   }
 }

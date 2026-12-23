@@ -115,8 +115,8 @@ export interface LineChartSpec extends ChartBase {
 
 /** Index of the point an annotation marks, or -1 when it matches none. */
 export function annotationIndex(spec: { x?: Array<string | number>; series: Array<{ data: unknown[] }> }, at: unknown): number {
-  if (spec.x) return spec.x.findIndex((v) => v === at || String(v) === String(at));
-  const points = Math.max(0, ...spec.series.map((s) => (Array.isArray(s.data) ? s.data.length : 0)));
+  if (spec.x !== undefined) return Array.isArray(spec.x) ? spec.x.findIndex((v) => v === at || String(v) === String(at)) : -1;
+  const points = Math.max(0, ...(Array.isArray(spec.series) ? spec.series : []).map((s) => (Array.isArray(s?.data) ? s.data.length : 0)));
   return typeof at === 'number' && Number.isInteger(at) && at >= 1 && at <= points ? at - 1 : -1;
 }
 
@@ -517,7 +517,8 @@ function checkAnnotations(o: Obj, list: IssueList) {
       return;
     }
     list.known(a, ['x', 'label'], path);
-    list.string(a, 'label', path, true);
+    if (typeof a.label !== 'string') list.fatal(joinPath(path, 'label'), 'must be a non-empty string');
+    else list.string(a, 'label', path, true);
     if (typeof a.x !== 'string' && !isNum(a.x)) {
       list.error(joinPath(path, 'x'), 'must be an entry of x (or a point number when there is no x)');
       return;

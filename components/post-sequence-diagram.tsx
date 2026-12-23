@@ -151,11 +151,18 @@ function SelfArrow({
   const cls = 'pd-seq-line k-' + kind + (hot ? ' hot' : '');
   return (
     <g className={cls}>
-      <path d={`M${x} ${y} H${x + SELF} V${y + 20} H${x + 4}`} fill="none" />
       <path
-        className="pd-seq-head"
-        d={`M${x + 12} ${y + 15.5} L${x + 3} ${y + 20} L${x + 12} ${y + 24.5} Z`}
+        className="pd-seq-self"
+        d={`M${x} ${y} H${x + SELF} V${y + 20} H${x + 4}`}
+        fill="none"
       />
+      <path
+        className={kind === 'return' ? 'pd-seq-open' : 'pd-seq-head'}
+        d={`M${x + 12} ${y + 15.5} L${x + 3} ${y + 20} L${x + 12} ${y + 24.5}${kind === 'return' ? '' : ' Z'}`}
+      />
+      {kind === 'error' && (
+        <path className="pd-seq-x" d={`M${x + 16} ${y + 16} l8 8 M${x + 16} ${y + 24} l8 -8`} />
+      )}
     </g>
   );
 }
@@ -293,7 +300,11 @@ export function SequenceDiagram({ spec, width }: { spec: SequenceDiagramSpec; wi
                     <span key={li}>{l}</span>
                   ))}
                 </div>
-                {a.sub && <div className="pd-sub">{a.sub}</div>}
+                {a.sub && (
+                  <div className="pd-sub" title={a.sub}>
+                    {a.sub}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -350,9 +361,15 @@ export function SequenceDiagram({ spec, width }: { spec: SequenceDiagramSpec; wi
         })}
       </ol>
 
-      {kinds.length > 1 && (
-        <ul className="pd-legend" aria-label="Arrow styles">
-          {kinds.map((k) => (
+      {(kinds.length > 1 || spec.legend) && (
+        <ul className="pd-legend" aria-label="Legend">
+          {(spec.legend ?? []).map((item) => (
+            <li key={item.tone}>
+              <span className={'pd-swatch t-' + item.tone} aria-hidden="true" />
+              {item.label}
+            </li>
+          ))}
+          {(kinds.length > 1 ? kinds : []).map((k) => (
             <li key={k}>
               <svg width="30" height="10" aria-hidden="true" className={'pd-seq-line k-' + k}>
                 <line x1="1" y1="5" x2="26" y2="5" />

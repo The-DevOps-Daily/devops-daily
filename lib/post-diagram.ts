@@ -172,15 +172,16 @@ export function graphNodes(spec: GraphDiagramSpec): DiagramNode[] {
 }
 
 const TIMELINE_DATE =
-  /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$/;
+  /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$/;
 
 /** Milliseconds for sorting and gaps, or NaN when `date` is not a valid timeline date. */
 export function timelineTime(date: string): number {
   const m = TIMELINE_DATE.exec(date);
   if (!m) return NaN;
-  const [, y, mo = '01', d = '01', hh, mm, zone] = m;
+  const [, y, mo = '01', d = '01', hh, mm, ss, zone] = m;
   if (Number(mo) < 1 || Number(mo) > 12) return NaN;
-  const iso = `${y}-${mo}-${d}T${hh ?? '00'}:${mm ?? '00'}:00${zone ?? 'Z'}`;
+  if (Number(hh ?? 0) > 23 || Number(mm ?? 0) > 59 || Number(ss ?? 0) > 59) return NaN;
+  const iso = `${y}-${mo}-${d}T${hh ?? '00'}:${mm ?? '00'}:${ss ?? '00'}${zone ?? 'Z'}`;
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return NaN;
   // Date.parse rolls 2026-02-31 over to March; reject it.
@@ -194,14 +195,14 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function formatTimelineDate(date: string): string {
   const m = TIMELINE_DATE.exec(date);
   if (!m) return date;
-  const [, y, mo, d, hh, mm, zone] = m;
+  const [, y, mo, d, hh, mm, ss, zone] = m;
   if (!mo) return y;
   const month = MONTHS[Number(mo) - 1] ?? mo;
   if (!d) return `${month} ${y}`;
   const day = `${Number(d)} ${month} ${y}`;
   if (!hh) return day;
   const tz = !zone || zone === 'Z' ? 'UTC' : `UTC${zone}`;
-  return `${day}, ${hh}:${mm} ${tz}`;
+  return `${day}, ${hh}:${mm}${ss ? `:${ss}` : ''} ${tz}`;
 }
 
 /** Built-in icon names; any other icon value must be an emoji or symbol, not a word. */

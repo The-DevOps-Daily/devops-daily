@@ -89,7 +89,8 @@ function parseKevDaily(v: unknown): KevDay[] | null {
 function parseKevDailyAt(at: unknown, daily: unknown): string | null {
   const days = parseKevDaily(daily);
   if (!days || typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
-  return at.slice(0, 10) === days.at(-1)!.date ? at : null;
+  const utc = new Date(Date.parse(at)).toISOString();
+  return utc.slice(0, 10) === days.at(-1)!.date ? utc : null;
 }
 
 export function loadSnapshot(

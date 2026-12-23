@@ -335,7 +335,7 @@ function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>)
 function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec>) {
   const series = spec.series;
   const narrow = width < NARROW;
-  const height = narrow ? 240 : 300;
+  const baseHeight = narrow ? 240 : 300;
   const padR = narrow ? 10 : 18;
   const padB = 34;
   const points = Math.max(...series.map((s) => s.data.length));
@@ -350,6 +350,7 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
     : null;
   const refs = (spec.refs ?? []).filter((r) => !logAxis || r.value > 0);
   const annotations = (spec.annotations ?? [])
+    .filter((a) => typeof a?.label === 'string')
     .map((a) => ({ ...a, i: annotationIndex(spec, a.x) }))
     .filter((a) => a.i >= 0 && a.i < points)
     .sort((a, b) => a.i - b.i);
@@ -393,7 +394,9 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
     rowEnds[row] = t.right;
     annotationRows.push(row);
   });
+  // The plot keeps its height; the labels add rows above it.
   const padT = padTop + rowEnds.length * 15;
+  const height = baseHeight + rowEnds.length * 15;
   const y = (v: number) => padT + (1 - scaleY(v)) * (height - padT - padB);
   const labels = (spec.x ?? [...Array(points).keys()].map((i) => i + 1)).slice(0, points);
   const slot = Math.max(44, Math.max(...labels.map((l) => String(l).length)) * 6.6 + 14);
@@ -415,10 +418,11 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
     const present = series.flatMap((s, si) =>
       s.data[i] == null ? [] : [{ si, v: s.data[i] as number }]
     );
-    if (present.length === 0) continue;
+    const noted = annotations.some((a) => a.i === i);
+    if (present.length === 0 && !noted) continue;
     chartPoints.push({
       x: x(i),
-      y: Math.min(...present.map((p) => y(p.v))),
+      y: present.length ? Math.min(...present.map((p) => y(p.v))) : height - padB,
       group: 0,
       title: String(labels[i] ?? i + 1),
       lines: [

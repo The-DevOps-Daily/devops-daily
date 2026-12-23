@@ -267,6 +267,23 @@ describe('auto graphs, sequences and timelines', () => {
     ).toBeNull();
   });
 
+  it('checks seconds in timeline times', () => {
+    expect(
+      messages({
+        type: 'timeline',
+        events: [
+          { date: '2026-03-01T10:00:59Z', label: 'a' },
+          { date: '2026-03-01T10:00:01Z', label: 'b' },
+          { date: '2026-03-01T10:00:99Z', label: 'c' },
+        ],
+      })
+    ).toEqual([
+      'events[1].date: 2026-03-01T10:00:01Z is before events[0].date 2026-03-01T10:00:59Z; list events in date order',
+      'events[2].date: "2026-03-01T10:00:99Z" is not YYYY, YYYY-MM, YYYY-MM-DD or YYYY-MM-DDTHH:MMZ',
+    ]);
+    expect(formatTimelineDate('2026-03-01T10:00:59Z')).toBe('1 Mar 2026, 10:00:59 UTC');
+  });
+
   it('formats timeline dates as precisely as they are written', () => {
     expect(formatTimelineDate('2026-05-07')).toBe('7 May 2026');
     expect(formatTimelineDate('2026-05')).toBe('May 2026');
@@ -336,6 +353,44 @@ describe('diagram rendering', () => {
     // A legend for the arrow styles in use.
     for (const kind of ['Request', 'Response', 'Retry', 'Error'])
       expect(narrow).toContain(`</svg>${kind}</li>`);
+  });
+
+  it('labels auto graph edges by their own index when the renderer skips one', () => {
+    const html = render({
+      type: 'graph',
+      layout: 'auto',
+      nodes: [
+        { id: 'a', label: 'One' },
+        { id: 'b', label: 'Two' },
+      ],
+      edges: [
+        ['a', 'a', 'discarded'],
+        ['a', 'b', 'kept'],
+      ],
+    });
+    expect(html).toContain('>kept</tspan>');
+    expect(html).not.toContain('>discarded</tspan>');
+  });
+
+  it('draws self messages with their kind and shows an author legend on a sequence', () => {
+    const html = render({
+      type: 'sequence',
+      actors: [
+        { id: 'a', label: 'A', tone: 'blue' },
+        { id: 'b', label: 'B' },
+      ],
+      messages: [
+        { from: 'a', to: 'b', label: 'call' },
+        { from: 'a', to: 'a', label: 'fails', kind: 'error' },
+        { from: 'b', to: 'b', label: 'done', kind: 'return' },
+      ],
+      legend: [{ tone: 'blue', label: 'External service' }],
+    });
+    expect(html).toContain('External service</li>');
+    expect(html.match(/class="pd-seq-x"/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /k-return[^>]*><path class="pd-seq-self"[^>]*><\/path><path class="pd-seq-open"/
+    );
   });
 
   it('draws a timeline as an ordered list with machine-readable dates', () => {

@@ -37,6 +37,8 @@ export interface LayoutEdge {
   /** Orthogonal polyline from the source side to the target side */
   points: Array<[number, number]>;
   label?: Rect;
+  /** Index of the edge in the input, which may hold edges the layout skipped */
+  index: number;
 }
 
 export interface GraphLayout extends Size {
@@ -72,7 +74,8 @@ interface Seg {
 }
 
 /** Wraps `text` into lines of at most `max` characters, breaking long words. */
-export function wrapText(text: string, max: number): string[] {
+export function wrapText(text: string, limit: number): string[] {
+  const max = Math.max(1, Math.floor(limit));
   const lines: string[] = [];
   let line = '';
   for (const raw of text.split(/\s+/).filter(Boolean)) {
@@ -84,10 +87,10 @@ export function wrapText(text: string, max: number): string[] {
       }
       // Break identifiers after a separator when there is one.
       const cut = Math.max(
-        word.lastIndexOf('/', max),
-        word.lastIndexOf('_', max),
-        word.lastIndexOf('.', max),
-        word.lastIndexOf('-', max)
+        word.lastIndexOf('/', max - 1),
+        word.lastIndexOf('_', max - 1),
+        word.lastIndexOf('.', max - 1),
+        word.lastIndexOf('-', max - 1)
       );
       const at = cut > max / 2 ? cut + 1 : max;
       lines.push(word.slice(0, at));
@@ -400,6 +403,14 @@ export function layoutGraph(
       pts.push([r2, o2]);
     }
     // Drop repeated points where a dummy's entry and exit meet.
+    // Ports and dummies a fraction of a pixel apart count as one line: keep every segment axis-aligned.
+    for (let i = 1; i < pts.length; i++) {
+      const [pr, po] = pts[i - 1];
+      if (Math.abs(pts[i][0] - pr) > 0.01 && Math.abs(pts[i][1] - po) > 0.01) {
+        if (Math.abs(pts[i][1] - po) < 1) pts[i] = [pts[i][0], po];
+        else if (Math.abs(pts[i][0] - pr) < 1) pts[i] = [pr, pts[i][1]];
+      }
+    }
     const clean = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
     let xy = clean.map(([r, o]) => toXY(r, o));
     const original = input[e.i];
@@ -417,7 +428,8 @@ export function layoutGraph(
         const d = step * (vertical ? h * 0.75 : w * 0.4);
         if (Math.abs(d) < along / 2) candidates.push(vertical ? [cx, cy + d] : [cx + d, cy]);
       }
-      for (const step of [1, -1, 2, -2]) {
+      // Then beside the line, further out each time, for parallel edges.
+      for (const step of [1, -1, 2, -2, 3, -3, 4, -4]) {
         candidates.push(vertical ? [cx + step * (w / 2 + 6), cy] : [cx, cy + step * (h / 2 + 6)]);
       }
       const rectAt = ([x, y]: [number, number]): Rect => ({
@@ -441,13 +453,20 @@ export function layoutGraph(
       label = pick;
       placed.push(pick);
     }
-    result.push({ from: original.from, to: original.to, points: xy, ...(label ? { label } : {}) });
+    result.push({
+      from: original.from,
+      to: original.to,
+      points: xy,
+      index: e.i,
+      ...(label ? { label } : {}),
+    });
   }
 
   // 9. Shift everything to start at PAD.
   const allX: number[] = [];
   const allY: number[] = [];
-  const nodesOut: Record<string, LayoutNode> = {};
+  // No prototype: a node may be called __proto__.
+  const nodesOut: Record<string, LayoutNode> = Object.create(null);
   for (const id of ids) {
     const b = box(items.get(id)!);
     nodesOut[id] = { ...b, rank: rank.get(id)! };
