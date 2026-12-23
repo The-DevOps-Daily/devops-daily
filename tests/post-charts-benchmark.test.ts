@@ -11,6 +11,8 @@ import {
 import { chartCsv, chartStaticHtml, chartSummary, chartTable } from '@/lib/chart-data';
 import { toPortableMarkdown } from '@/lib/portable-markdown';
 import { PostChart } from '@/components/post-chart-blocks';
+import { horizontalAxis } from '@/components/chart-primitives';
+import { chartFormat } from '@/lib/post-charts';
 import {
   FACETS,
   FACETS_DOTS,
@@ -235,12 +237,10 @@ describe('facets', () => {
   });
 });
 
-describe('edge cases from review', () => {
-  const render = (spec: unknown, width = 720) =>
-    renderToStaticMarkup(
-      createElement(PostChart, { spec: spec as ChartSpec, initialWidth: width })
-    );
+const render = (spec: unknown, width = 720) =>
+  renderToStaticMarkup(createElement(PostChart, { spec: spec as ChartSpec, initialWidth: width }));
 
+describe('edge cases from review', () => {
   it('makes names the renderers print required', () => {
     expect(msgs({ ...FACETS_DOTS, panels: [{ title: 'a', series: [{ samples: [1] }] }] })).toEqual([
       'panels[0].series[0].name: must be a non-empty string (fatal)',
@@ -298,6 +298,68 @@ describe('edge cases from review', () => {
       ],
     };
     expect(chartTable(spec as unknown as ChartSpec).rows[0][3]).toBe('$1,000,000,000,001');
+  });
+});
+
+describe('log axes', () => {
+  const tickTexts = (html: string) =>
+    [...html.matchAll(/<text [^>]*font-size="(?:10\.5|11|11\.5)"[^>]*>([^<]+)<\/text>/g)].map(
+      (m) => m[1]
+    );
+
+  it('puts a tick on every decade, or every other decade when narrow', () => {
+    const values = [8.8, 40855];
+    expect(horizontalAxis(values, true, 0.05, 6).ticks).toEqual([1, 10, 100, 1000, 10000, 100000]);
+    expect(horizontalAxis(values, true, 0.05, 3).ticks).toEqual([10, 1000, 100000]);
+  });
+
+  it('lets each log tick pick a readable time unit', () => {
+    const fmt = chartFormat({ unit: 'ms' }, [8.8, 40855]);
+    expect(fmt.ticks([1, 10, 100, 1000, 10000, 100000], true)).toEqual([
+      '1ms',
+      '10ms',
+      '100ms',
+      '1s',
+      '10s',
+      '100s',
+    ]);
+    expect(fmt.ticks([0, 50000, 100000])).toEqual(['0s', '50s', '100s']);
+    expect(chartFormat({ unit: ' ms' }, [1]).ticks([0.1, 1000], true)).toEqual(['0.1 ms', '1 s']);
+  });
+
+  it('never prints 100,000ms on the facets, dots and cdf log axes', () => {
+    const dots = {
+      type: 'dots',
+      unit: 'ms',
+      log: true,
+      series: [{ name: 'a', samples: [9, 120, 40000] }],
+    };
+    const cdf = { ...dots, type: 'cdf' };
+    for (const spec of [FACETS, dots, cdf]) {
+      for (const width of [720, 340]) {
+        const ticks = tickTexts(render(spec, width));
+        expect(ticks.join(' ')).not.toMatch(/\d,\d{3}ms/);
+        expect(ticks.filter((t) => /^\d+(ms|s)$/.test(t)).length).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(tickTexts(render(FACETS, 720))).toEqual(expect.arrayContaining(['10ms', '1s', '100s']));
+  });
+});
+
+describe('chart footer', () => {
+  it('separates every link with the same spaced dot', () => {
+    const spec = {
+      ...INTERVAL,
+      method: 'm',
+      source: { label: 'Repo', url: 'https://example.com' },
+    };
+    const html = render(spec);
+    const footer = /<div class="mt-2 flex[^"]*">([\s\S]*?)<\/div>/.exec(html)![1];
+    const items = [...footer.matchAll(/<(button|a) [^>]*class="([^"]+)"[^>]*>([^<]+)</g)];
+    expect(items.map((m) => m[3])).toEqual(['View data', 'Download CSV', 'Method', 'Source']);
+    expect(new Set(items.map((m) => m[2])).size).toBe(1);
+    expect(items[0][2]).toContain('px-1');
+    expect(footer.match(/<span aria-hidden="true">·<\/span>/g)).toHaveLength(3);
   });
 });
 

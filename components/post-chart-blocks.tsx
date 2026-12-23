@@ -365,7 +365,7 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
     scaleY = (v: number) => (v - axisMin) / Math.max(Number.EPSILON, axisMax - axisMin);
   }
   const fmt = chartFormat(spec, data);
-  const yLabels = fmt.ticks(yTicks);
+  const yLabels = fmt.ticks(yTicks, !!logAxis);
   const longestYLabel = Math.max(...yLabels.map((l) => l.length), 4);
   const padL = Math.min(108, Math.max(44, longestYLabel * 7 + 14));
   const plotW = width - padL - padR;
@@ -537,7 +537,7 @@ function DotPlot({ spec, width, label, describedBy }: ChartProps<DotsChartSpec>)
   const scale = (v: number) => padX + axis.frac(v) * (width - padX * 2);
   const medians = series.map((s) => s.median ?? median(s.samples));
   const fmt = chartFormat(spec, [...all, ...medians]);
-  const tickLabels = fmt.ticks(axis.ticks);
+  const tickLabels = fmt.ticks(axis.ticks, axis.log);
   const showMedian = spec.showMedian !== false;
 
   // Beeswarm rows: dots never overlap, and dense series get smaller dots and taller rows.
@@ -696,7 +696,7 @@ function CdfChart({ spec, width, label, describedBy }: ChartProps<CdfChartSpec>)
   const x = (v: number) => padL + axis.frac(v) * (width - padL - padR);
   const y = (pct: number) => padT + (1 - pct / 100) * (height - padT - padB);
   const fmt = chartFormat(spec, all);
-  const tickLabels = fmt.ticks(axis.ticks);
+  const tickLabels = fmt.ticks(axis.ticks, axis.log);
   const multi = series.length > 1;
   // Compared curves get distinct dashes unless the author set their own.
   const autoDash = multi && !series.some((s) => s.dash);

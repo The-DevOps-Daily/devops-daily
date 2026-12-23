@@ -138,7 +138,7 @@ export function IntervalChart({ spec, width, label, describedBy }: ChartProps<In
   const plotRight = width - 4;
   const axis = horizontalAxis(all, spec.log, 0.04, narrow ? 3 : 5);
   const x = (v: number) => plotLeft + axis.frac(v) * (plotRight - plotLeft);
-  const tickLabels = fmt.ticks(axis.ticks);
+  const tickLabels = fmt.ticks(axis.ticks, axis.log);
 
   // Exact values under each interval, wrapped to the plot width.
   const valueItems = rows.map((r) =>
@@ -381,7 +381,7 @@ export function SlopeChart({ spec, width, label, describedBy }: ChartProps<Slope
     const hi = yTicks.at(-1) ?? Math.max(...data);
     frac = (v) => (v - lo) / Math.max(Number.EPSILON, hi - lo);
   }
-  const yLabels = fmt.ticks(yTicks);
+  const yLabels = fmt.ticks(yTicks, !!logAxis);
   const padL = Math.min(96, Math.max(40, Math.max(...yLabels.map((l) => l.length)) * 7 + 12));
 
   // End labels: series name and, with showDelta, its change.
@@ -996,7 +996,7 @@ export function FacetsChart({ spec, width, label, describedBy }: ChartProps<Face
   const valueLabels = isBar ? all.map(valueText) : medians.flat().map(valueText);
   const valueW = barValueColumnWidth(valueLabels, 12, 52);
   const plotW = panelW - labelW - valueW;
-  const target = plotW < 200 ? 2 : 3;
+  const target = spec.log ? Math.max(2, Math.floor(plotW / 45)) : plotW < 200 ? 2 : 3;
 
   const axisFor = (values: number[]) => {
     if (spec.log || !isBar) return horizontalAxis(values, spec.log, 0.05, target);
@@ -1102,7 +1102,7 @@ export function FacetsChart({ spec, width, label, describedBy }: ChartProps<Face
         const rows = layouts[pi];
         const bottom = oy + (rows.at(-1) ? rows.at(-1)!.top + rows.at(-1)!.h : titleH) + 2;
         const zero = !axis.log ? sx(0) : ox + labelW;
-        const tickText = fmt.ticks(axis.ticks);
+        const tickText = fmt.ticks(axis.ticks, axis.log);
         const fit = fitTickLabels(
           axis.ticks.map(sx),
           tickText,

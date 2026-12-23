@@ -778,8 +778,8 @@ function autoTimeUnit(unit: TimeUnit, values: number[]): TimeUnit {
 export interface ChartFormat {
   /** Bar values, medians: one unit for all values, precision from the data or `precision`. */
   value(v: number): string;
-  /** Axis tick labels: one unit for the axis, chosen from the ticks. */
-  ticks(ticks: number[]): string[];
+  /** Axis tick labels: one unit for the axis, chosen from the ticks; on a log axis each tick picks its own. */
+  ticks(ticks: number[], log?: boolean): string[];
   /** Tooltips and tables: the measurement as authored, in the source unit. */
   exact(v: number): string;
 }
@@ -826,7 +826,15 @@ export function chartFormat(opts: ChartFormatOptions, values: number[], unitValu
 
   return {
     value: (v) => affix(scaleValue(v), precision, nameOf(valueUnit)),
-    ticks: (ticks) => {
+    ticks: (ticks, log = false) => {
+      // Decades span units, so 10 ms, 100 ms, 1 s, 10 s each read in their own.
+      if (log && source) {
+        return ticks.map((t) => {
+          const unit = unitFor([t]);
+          const v = scaleTo(unit)(t);
+          return affix(v, decimalsOf(v, 3), nameOf(unit));
+        });
+      }
       // Ticks are round numbers, so the axis picks its own unit: 150,000 ms reads as 150 s.
       const unit = unitFor(ticks);
       const scaled = ticks.map(scaleTo(unit));

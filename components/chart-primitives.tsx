@@ -87,15 +87,17 @@ export function horizontalAxis(
     const { lo, hi } = logAxis;
     const frac = (v: number) =>
       (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
-    const ticks = logSubTicks(logAxis.ticks);
-    // Thin a crowded log axis on a narrow chart: evenly spaced, counted from the top end.
-    const step = Math.ceil(ticks.length / Math.max(2, target + 1));
-    const last = ticks.length - 1;
-    return {
-      frac,
-      ticks: ticks.filter((_, i) => (last - i) % step === 0),
-      log: true,
-    };
+    // A tick per decade (with 2x and 5x on short axes); on a narrow chart every
+    // other decade, or fewer, counted from the top end.
+    const decades = logAxis.ticks;
+    const fits = (n: number) => n <= Math.max(2, target + 1);
+    let ticks = logSubTicks(decades);
+    if (!fits(ticks.length)) {
+      let step = 1;
+      while (!fits(Math.ceil(decades.length / step))) step++;
+      ticks = decades.filter((_, i) => (decades.length - 1 - i) % step === 0);
+    }
+    return { frac, ticks, log: true };
   }
   const [min, max] = paddedDomain(Math.min(...values), Math.max(...values), pad);
   // A coarse step can leave one round tick inside the range; ask for more until two fit.
