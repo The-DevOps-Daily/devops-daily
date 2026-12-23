@@ -1,47 +1,73 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Megaphone } from 'lucide-react';
+import { onIdle } from '@/lib/idle';
 import { cn } from '@/lib/utils';
+
+const SCRIPT_ID = '_carbonads_js';
+const SCRIPT_SRC =
+  '//cdn.carbonads.com/carbon.js?serve=CE7DL53M&placement=bobbyilievcom&format=cover';
+const HOLDER_ID = 'carbon-ads-holder';
+
+declare global {
+  interface Window {
+    _carbonads?: { refresh?: () => void };
+  }
+}
+
+/**
+ * Off-screen parking for the Carbon script between pages. carbon.js reads its
+ * settings from the script tag by id while it fetches and tracks an ad, so the
+ * tag must stay in the document when the ad slot unmounts.
+ */
+function holder(): HTMLElement {
+  let el = document.getElementById(HOLDER_ID);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = HOLDER_ID;
+    el.hidden = true;
+    document.body.appendChild(el);
+  }
+  return el;
+}
 
 interface CarbonAdsProps {
   className?: string;
 }
 
 export function CarbonAds({ className }: CarbonAdsProps) {
+  // React renders this div empty and never touches its children: the script
+  // tag and the ad that carbon.js inserts next to it are managed here.
+  const slotRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
+    const slot = slotRef.current;
+    if (!slot) return;
+
     const load = () => {
+      const existing = document.getElementById(SCRIPT_ID);
+      if (existing) {
+        // Moving an already loaded script does not run it again.
+        slot.appendChild(existing);
+        // After a client navigation: ask the loaded script for a new ad here.
+        // While it is still loading, it inserts the ad here when it runs.
+        window._carbonads?.refresh?.();
+        return;
+      }
       const script = document.createElement('script');
       script.async = true;
-      script.type = 'text/javascript';
-      script.src =
-        '//cdn.carbonads.com/carbon.js?serve=CE7DL53M&placement=bobbyilievcom&format=cover';
-      script.id = '_carbonads_js';
-
-      const container = document.getElementById('carbon-ads-container');
-      if (container && !document.getElementById('_carbonads_js')) {
-        container.appendChild(script);
-      }
+      script.src = SCRIPT_SRC;
+      script.id = SCRIPT_ID;
+      slot.appendChild(script);
     };
     // Load the ad once hydration is done, so it does not delay early taps.
-    const idle = 'requestIdleCallback' in window;
-    const handle = idle
-      ? window.requestIdleCallback(load, { timeout: 3000 })
-      : window.setTimeout(load, 1500);
+    const cancel = onIdle(load, { timeout: 3000, fallbackMs: 1500 });
 
-    // Cleanup function
     return () => {
-      if (idle) window.cancelIdleCallback(handle);
-      else window.clearTimeout(handle);
-      const existingScript = document.getElementById('_carbonads_js');
-      if (existingScript) {
-        existingScript.remove();
-      }
-      // Also remove the Carbon ad element if it exists
-      const carbonAd = document.getElementById('carbonads');
-      if (carbonAd) {
-        carbonAd.remove();
-      }
+      cancel();
+      const script = document.getElementById(SCRIPT_ID);
+      if (script && slot.contains(script)) holder().appendChild(script);
     };
   }, []);
 
@@ -64,7 +90,7 @@ export function CarbonAds({ className }: CarbonAdsProps) {
 
         {/* Carbon Ads Container */}
         <div className="p-4">
-          <div id="carbon-ads-container" className="carbon-ads-wrapper" />
+          <div ref={slotRef} id="carbon-ads-container" className="carbon-ads-wrapper" />
         </div>
       </div>
 
