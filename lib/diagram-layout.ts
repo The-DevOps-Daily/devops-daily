@@ -311,7 +311,7 @@ export function layoutGraph(
       0,
       ...dag
         .filter((e) => firstGap.get(e.i) === gap && e.label)
-        .map((e) => (LR ? e.label!.width : e.label!.height) + 2 * PAD + 8)
+        .map((e) => (LR ? e.label!.width : e.label!.height) + 2 * PAD + 24)
     );
   const channelsIn = (gap: number) => segs.filter((s) => rankOf.get(s.from) === gap).length;
   const gaps = best

@@ -64,8 +64,8 @@ export function Timeline({
       <ol
         aria-label={label}
         className={cn(
-          'm-0 list-none! space-y-3 border-l pl-5!',
-          horizontal && '@xl:flex @xl:space-y-0 @xl:border-l-0 @xl:pl-0!'
+          'm-0 flex list-none! flex-col gap-3 border-l pl-5!',
+          horizontal && '@xl:flex-row @xl:gap-0 @xl:border-l-0 @xl:pl-0!'
         )}
       >
         {items.map((e, n) => {

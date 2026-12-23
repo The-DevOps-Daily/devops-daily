@@ -1175,12 +1175,45 @@
   outline: 2px solid var(--pd-accent);
   outline-offset: 2px;
 }
+.pdiag .pd-anarrow .pd-node .pd-ic {
+  display: none;
+}
+.pdiag .pd-anarrow .pd-node.t-blue {
+  border-left: 3px solid var(--pd-blue);
+}
+.pdiag .pd-anarrow .pd-node.t-green {
+  border-left: 3px solid var(--pd-green);
+}
+.pdiag .pd-anarrow .pd-node.t-violet {
+  border-left: 3px solid var(--pd-violet);
+}
+.pdiag .pd-anarrow .pd-node.t-red {
+  border-left: 3px solid var(--pd-red);
+}
+.pdiag .pd-anarrow .pd-node.t-amber {
+  border-left: 3px solid var(--pd-amber);
+}
+.pdiag .pd-anarrow .pd-node.t-accent {
+  border-left: 3px solid var(--pd-accent);
+}
+.pdiag .pd-anarrow .pd-node.t-slate {
+  border-left: 3px solid var(--pd-slate);
+}
 .pdiag .pd-ntext {
   min-width: 0;
 }
 .pdiag .pd-agraph .pd-lab,
 .pdiag .pd-agraph .pd-sub {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.pdiag .pd-elabel rect {
+  fill: var(--pd-bg);
+}
+.pdiag .pd-agraph .pd-edge-label {
+  stroke: none;
+}
+.pdiag .pd-agraph.pd-dim .pd-elabel:not(.hot) rect {
+  opacity: 0.6;
 }
 .pdiag .pd-agraph.pd-dim .pd-edge-label:not(.hot) {
   opacity: 0.1;
@@ -1223,12 +1256,14 @@
   background: var(--pd-card);
   padding: 12px;
   cursor: grab;
+  display: flex;
 }
 .pd-dialog .pd-dialog-body:active {
   cursor: grabbing;
 }
 .pd-dialog .pd-zoom {
   margin: auto;
+  flex: none;
 }
 /* sequence: lifelines and numbered messages; a list on narrow columns */
 .pdiag .pd-seq-scroll {
@@ -1262,12 +1297,18 @@
 }
 .pdiag .pd-seq-actor .pd-lab {
   font-size: 13.5px;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  line-height: 18px;
+}
+.pdiag .pd-seq-actor .pd-lab span,
+.pdiag .pd-seq-actor .pd-sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pdiag .pd-seq-actor .pd-sub {
   font-size: 11.5px;
-  overflow-wrap: anywhere;
+  line-height: 16px;
 }
 .pdiag .pd-seq-actor.t-blue {
   border-top: 3px solid var(--pd-blue);

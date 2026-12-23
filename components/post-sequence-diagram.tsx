@@ -33,18 +33,18 @@ interface Row {
 export function sequenceGeometry(spec: SequenceDiagramSpec) {
   const actors = spec.actors;
   const index = new Map(actors.map((a, i) => [a.id, i]));
-  const headerLines = actors.map((a) => wrapText(a.label, 18));
+  const headerLines = actors.map((a) => wrapText(a.label, 16));
   const boxW = actors.map((a, i) =>
     Math.min(
       ACTOR_MAX,
       Math.max(
         ACTOR_MIN,
-        Math.max(...headerLines[i].map((l) => textW(l, 7.6)), textW(a.sub ?? '', 6.8)) + 26
+        Math.max(...headerLines[i].map((l) => textW(l, 8.6)), textW(a.sub ?? '', 7.2)) + 30
       )
     )
   );
   const headerH = Math.max(
-    ...actors.map((a, i) => 20 + headerLines[i].length * 17 + (a.sub ? 16 : 0))
+    ...actors.map((a, i) => 22 + headerLines[i].length * 18 + (a.sub ? 18 : 0))
   );
   // Distance between neighbouring lifelines: room for the boxes first.
   const gaps = actors.slice(1).map((_, i) => (boxW[i] + boxW[i + 1]) / 2 + 18);
@@ -288,7 +288,11 @@ export function SequenceDiagram({ spec, width }: { spec: SequenceDiagramSpec; wi
                 className={'pd-seq-actor' + (a.tone ? ' t-' + a.tone : '')}
                 style={{ left: g.xs[i] - g.boxW[i] / 2, width: g.boxW[i], height: g.headerH - 8 }}
               >
-                <div className="pd-lab">{a.label}</div>
+                <div className="pd-lab">
+                  {g.headerLines[i].map((l, li) => (
+                    <span key={li}>{l}</span>
+                  ))}
+                </div>
                 {a.sub && <div className="pd-sub">{a.sub}</div>}
               </div>
             ))}

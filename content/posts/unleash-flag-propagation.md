@@ -299,9 +299,9 @@ every 18 s instead of every 15 s, and why the backoff steps are 33, 48, 63 s and
   "messages": [
     { "from": "sdk", "to": "nginx", "label": "GET /api/client/features" },
     { "from": "nginx", "to": "sdk", "label": "502 Bad Gateway", "kind": "error" },
-    { "from": "sdk", "to": "nginx", "label": "Retry", "kind": "retry", "duration": "after 1 s" },
+    { "from": "sdk", "to": "nginx", "label": "Same request again", "kind": "retry", "duration": "after 1 s" },
     { "from": "nginx", "to": "sdk", "label": "502 Bad Gateway", "kind": "error" },
-    { "from": "sdk", "to": "nginx", "label": "Retry", "kind": "retry", "duration": "after 2 s" },
+    { "from": "sdk", "to": "nginx", "label": "Same request again", "kind": "retry", "duration": "after 2 s" },
     { "from": "nginx", "to": "sdk", "label": "502 Bad Gateway", "kind": "error" },
     { "from": "sdk", "to": "sdk", "label": "Back off one more interval per failure in a row", "duration": "gaps 33, 48, 63 s" }
   ]

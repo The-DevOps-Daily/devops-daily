@@ -25,14 +25,15 @@ const labelSize = (lines: string[]): Size => ({
 });
 
 /** A first guess at a node's box; the real height is measured once it renders. */
-export function estimateNode(n: DiagramNode): Size {
-  const icon = n.icon ? 41 : 0;
+export function estimateNode(n: DiagramNode, max = NODE_MAX): Size {
+  // Narrow nodes (phones) leave the icon out.
+  const icon = n.icon && max >= NODE_MAX ? 41 : 0;
   const text = Math.max(n.label.length * 7.7, (n.sub?.length ?? 0) * 7.2);
-  const width = Math.round(Math.min(NODE_MAX, Math.max(124, text + 32 + icon)));
+  const width = Math.round(Math.min(max, Math.max(Math.min(124, max), text + 32 + icon)));
   const room = width - 32 - icon;
   const lines = wrapText(n.label, Math.max(6, Math.floor(room / 7.7))).length;
   const subLines = n.sub ? wrapText(n.sub, Math.max(6, Math.floor(room / 7.2))).length : 0;
-  return { width, height: Math.max(n.icon ? 56 : 46, 26 + lines * 19 + subLines * 16) };
+  return { width, height: Math.max(icon ? 56 : 46, 26 + lines * 19 + subLines * 16) };
 }
 
 export function autoGraphLayouts(spec: AutoGraphSpec, sizes: Record<string, Size>) {
@@ -47,7 +48,7 @@ export function autoGraphLayouts(spec: AutoGraphSpec, sizes: Record<string, Size
   };
 }
 
-/** The author's direction, or top-to-bottom when only that fits the column. */
+/** The author's direction while it fits the column, else whichever needs less sideways scrolling. */
 export function pickLayout(
   spec: AutoGraphSpec,
   layouts: Record<'LR' | 'TB', GraphLayout>,
@@ -55,8 +56,8 @@ export function pickLayout(
 ) {
   const preferred = layouts[spec.direction ?? 'LR'];
   const other = layouts[spec.direction === 'TB' ? 'LR' : 'TB'];
-  if (preferred.width * MIN_SCALE > width && other.width <= width) return other;
-  return preferred;
+  if (preferred.width * MIN_SCALE <= width) return preferred;
+  return other.width < preferred.width ? other : preferred;
 }
 
 interface CanvasProps {
@@ -70,6 +71,7 @@ interface CanvasProps {
   onPin?: (id: string | null) => void;
   nodeRef?: (id: string, el: HTMLDivElement | null) => void;
   traceRef?: (i: number, el: SVGPathElement | null) => void;
+  nodeMax?: number;
 }
 
 function GraphCanvas({
@@ -83,6 +85,7 @@ function GraphCanvas({
   onPin,
   nodeRef,
   traceRef,
+  nodeMax = NODE_MAX,
 }: CanvasProps) {
   const byId = new Map(spec.nodes.map((n) => [n.id!, n]));
   const hi = active
@@ -93,7 +96,9 @@ function GraphCanvas({
     : null;
   return (
     <div
-      className={'pd-agraph' + (active ? ' pd-dim' : '')}
+      className={
+        'pd-agraph' + (active ? ' pd-dim' : '') + (nodeMax < NODE_MAX ? ' pd-anarrow' : '')
+      }
       style={{ width: layout.width, height: layout.height }}
     >
       <svg className="pd-edges" width={layout.width} height={layout.height} aria-hidden="true">
@@ -138,13 +143,22 @@ function GraphCanvas({
           const cx = e.label.x + e.label.width / 2;
           const top = e.label.y + e.label.height / 2 - ((lines.length - 1) * 13) / 2;
           return (
-            <text key={'l' + i} className={'pd-edge-label' + (hot ? ' hot' : '')} x={cx} y={top}>
-              {lines.map((l, li) => (
-                <tspan key={li} x={cx} dy={li === 0 ? 0 : 13}>
-                  {l}
-                </tspan>
-              ))}
-            </text>
+            <g key={'l' + i} className={'pd-elabel' + (hot ? ' hot' : '')}>
+              <rect
+                x={e.label.x}
+                y={e.label.y}
+                width={e.label.width}
+                height={e.label.height}
+                rx={3}
+              />
+              <text className={'pd-edge-label' + (hot ? ' hot' : '')} x={cx} y={top}>
+                {lines.map((l, li) => (
+                  <tspan key={li} x={cx} dy={li === 0 ? 0 : 13}>
+                    {l}
+                  </tspan>
+                ))}
+              </text>
+            </g>
           );
         })}
       </svg>
@@ -157,9 +171,19 @@ function GraphCanvas({
             key={id}
             ref={nodeRef ? (el) => nodeRef(id, el) : undefined}
             className={
-              'pd-node pd-clickable' + (dim ? ' pd-faded' : '') + (id === active ? ' pd-hot' : '')
+              'pd-node pd-clickable' +
+              (n.tone ? ' t-' + n.tone : '') +
+              (dim ? ' pd-faded' : '') +
+              (id === active ? ' pd-hot' : '')
             }
-            style={{ left: box.x, top: box.y, width: box.width, minHeight: box.height }}
+            style={{
+              left: box.x,
+              top: box.y,
+              width: 'max-content',
+              minWidth: box.width,
+              maxWidth: Math.max(nodeMax, box.width),
+              minHeight: box.height,
+            }}
             tabIndex={onPin ? 0 : -1}
             role={onPin ? 'button' : undefined}
             aria-pressed={onPin ? pinned === id : undefined}
@@ -202,10 +226,12 @@ const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
 function Fullscreen({
   spec,
   layout,
+  nodeMax,
   onClose,
 }: {
   spec: AutoGraphSpec;
   layout: GraphLayout;
+  nodeMax: number;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -317,6 +343,7 @@ function Fullscreen({
                 arrowId={'pd-farrow-' + uid}
                 onHover={setActive}
                 onPin={setPinned}
+                nodeMax={nodeMax}
               />
             </div>
           </div>
@@ -343,9 +370,12 @@ export function AutoGraph({
   traceSignal,
   full,
   onFullClose,
+  nodeMax = NODE_MAX,
 }: {
   spec: AutoGraphSpec;
   width: number;
+  /** Widest a node gets; less on phones, so a layer of two fits side by side */
+  nodeMax?: number;
   active: string | null;
   pinned: string | null;
   detailId?: string;
@@ -358,7 +388,7 @@ export function AutoGraph({
   onFullClose: () => void;
 }) {
   const [sizes, setSizes] = useState<Record<string, Size>>(() =>
-    Object.fromEntries(spec.nodes.map((n) => [n.id!, estimateNode(n)]))
+    Object.fromEntries(spec.nodes.map((n) => [n.id!, estimateNode(n, nodeMax)]))
   );
   const layouts = useMemo(() => autoGraphLayouts(spec, sizes), [spec, sizes]);
   const layout = pickLayout(spec, layouts, width);
@@ -368,14 +398,15 @@ export function AutoGraph({
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const uid = useId().replace(/:/g, '');
 
-  // Real heights once the text has wrapped; widths stay as estimated.
+  // Real sizes once the text is laid out. Boxes only grow, so this settles.
   useIsoLayoutEffect(() => {
     let changed = false;
     const next = { ...sizes };
     nodeEls.current.forEach((el, id) => {
+      const w = el.offsetWidth;
       const h = el.offsetHeight;
-      if (h > 0 && Math.abs(h - sizes[id].height) > 1) {
-        next[id] = { width: sizes[id].width, height: h };
+      if (w > 0 && h > 0 && (w - sizes[id].width > 1 || h - sizes[id].height > 1)) {
+        next[id] = { width: Math.max(w, sizes[id].width), height: Math.max(h, sizes[id].height) };
         changed = true;
       }
     });
@@ -423,6 +454,7 @@ export function AutoGraph({
               detailId={detailId}
               onHover={onHover}
               onPin={onPin}
+              nodeMax={nodeMax}
               nodeRef={(id, el) => {
                 if (el) nodeEls.current.set(id, el);
                 else nodeEls.current.delete(id);
@@ -436,7 +468,12 @@ export function AutoGraph({
         </div>
       </div>
       {full && (
-        <Fullscreen spec={spec} layout={layouts[spec.direction ?? 'LR']} onClose={onFullClose} />
+        <Fullscreen
+          spec={spec}
+          layout={layouts[spec.direction ?? 'LR']}
+          nodeMax={nodeMax}
+          onClose={onFullClose}
+        />
       )}
     </>
   );

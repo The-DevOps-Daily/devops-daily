@@ -20,7 +20,12 @@ import { stepPoint, type ChartPoint } from '@/components/chart-tooltip';
 import { PostChart } from '@/components/post-chart-blocks';
 import { DiagramBlock } from '@/components/post-diagram-blocks';
 
-const DIAGRAM_STYLES = readFileSync(join(process.cwd(), 'app/post-diagrams.css'), 'utf8');
+// One rule per line with no optional whitespace, however the file is formatted.
+const DIAGRAM_STYLES = readFileSync(join(process.cwd(), 'app/post-diagrams.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/\s+/g, ' ')
+  .replace(/\s*([:;{},>])\s*/g, '$1')
+  .replace(/}/g, '}\n');
 import { BENCHMARK_FIXTURES } from './fixtures/benchmark-charts';
 
 const BAR: ChartSpec = {

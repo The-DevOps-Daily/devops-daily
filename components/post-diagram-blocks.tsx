@@ -1063,6 +1063,8 @@ function AutoGraphDiagram({ spec, width }: { spec: AutoGraphSpec; width: number 
         </div>
       </div>
       <AutoGraph
+        key={width < 520 ? 'narrow' : 'wide'}
+        nodeMax={width < 520 ? 150 : 210}
         spec={spec}
         width={width}
         active={active}
