@@ -1,6 +1,6 @@
 ---
 title: 'Argo CD Symlinks Into .git: Two Critical Repo-Server Bugs'
-excerpt: "On 15 December Argo CD fixed two CVSS 9.9 bugs that run commands on the repo-server: committed symlinks into .git that make git read an attacker's config file, and a Kustomize Helm release name that becomes --post-renderer=/bin/sh. Who is exposed, the .git trick in plain git, a check script and the upgrade paths, including the Helm chart that carries the fix."
+excerpt: 'Argo CD fixed two CVSS 9.9 repo-server bugs on 15 December: symlinks into .git that make git read a committed config, and a Helm release name that becomes a flag. Who is exposed, how to check, how to upgrade.'
 category:
   name: 'Security'
   slug: 'security'
@@ -18,8 +18,6 @@ tags:
   - Kubernetes
   - GitOps
   - Git
-  - Kustomize
-  - Helm
 ---
 
 On 15 December 2026, Argo CD released 3.4.19, 3.5.13 and 3.6.7 with fixes for two critical advisories. Both are rated CVSS 9.9 and both end with commands running on the repo-server, the component that turns Git repositories into manifests for every Application you have.
