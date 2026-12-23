@@ -186,14 +186,15 @@ with 100 clients some client has almost always just polled when the flip lands.
 
 ```chart
 {
-  "type": "bar",
-  "title": "Per-client lag: median, with p95 as the tick",
+  "type": "interval",
+  "title": "Per-client lag: p50, p95, p99 and max",
   "unit": "s",
   "caption": "Every client for every flip: 3,000 samples at 15 s, 4,000 at 5 s, 6,000 at 1 s. Unleash 8.4.0 OSS, unleash-client 6.12.2, 100 Node processes on one droplet.",
+  "source": { "label": "Benchmark repository", "url": "https://github.com/The-DevOps-Daily/unleash-flag-propagation" },
   "rows": [
-    { "label": "15 s (default)", "value": 7.94, "tick": 14.84, "series": "median" },
-    { "label": "5 s", "value": 3.06, "tick": 5.31, "series": "median" },
-    { "label": "1 s", "value": 1.05, "tick": 1.69, "series": "median" }
+    { "label": "15 s (default)", "n": 3000, "p50": 7.94, "p95": 14.84, "p99": 15.43, "max": 16.02 },
+    { "label": "5 s", "n": 4000, "p50": 3.06, "p95": 5.31, "p99": 5.66, "max": 5.98 },
+    { "label": "1 s", "n": 6000, "p50": 1.05, "p95": 1.69, "p99": 1.89, "max": 2.01 }
   ]
 }
 ```
