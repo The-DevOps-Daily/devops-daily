@@ -49,13 +49,20 @@ export interface DiagramGroup {
 /** A directed edge: [fromId, toId] with an optional short label (port, verb). */
 export type DiagramEdge = [string, string, string?];
 
-export type DiagramType = 'flow' | 'loop' | 'branch' | 'infra' | 'graph';
-export const DIAGRAM_TYPES: DiagramType[] = ['flow', 'loop', 'branch', 'infra', 'graph'];
+export type DiagramType = 'flow' | 'loop' | 'branch' | 'infra' | 'graph' | 'sequence' | 'timeline';
+export const DIAGRAM_TYPES: DiagramType[] = ['flow', 'loop', 'branch', 'infra', 'graph', 'sequence', 'timeline'];
+
+/** What a node color means, shown in the diagram's legend. */
+export interface DiagramLegendItem {
+  tone: DiagramTone;
+  label: string;
+}
 
 interface DiagramBase {
   title?: string;
   /** flow / branch / graph: show the Trace button and packet animation (default true). */
   trace?: boolean;
+  legend?: DiagramLegendItem[];
 }
 
 export interface FlowDiagramSpec extends DiagramBase {
@@ -88,12 +95,66 @@ export interface InfraDiagramSpec extends DiagramBase {
   flow?: DiagramNode[];
 }
 
-export interface GraphDiagramSpec extends DiagramBase {
+export type GraphDirection = 'LR' | 'TB';
+
+export interface ColumnsGraphSpec extends DiagramBase {
   type: 'graph';
+  layout?: 'columns';
   /** Columns of nodes (each node needs an id). */
   columns: DiagramNode[][];
   /** Directed edges as [fromId, toId] or [fromId, toId, label]. */
   edges: DiagramEdge[];
+}
+
+/** Nodes and edges only; lib/diagram-layout.ts places them. */
+export interface AutoGraphSpec extends DiagramBase {
+  type: 'graph';
+  layout: 'auto';
+  /** LR (default) puts the layers left to right, TB top to bottom. */
+  direction?: GraphDirection;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
+export type GraphDiagramSpec = ColumnsGraphSpec | AutoGraphSpec;
+
+export type SequenceKind = 'request' | 'return' | 'error' | 'retry';
+export const SEQUENCE_KINDS: SequenceKind[] = ['request', 'return', 'error', 'retry'];
+
+export interface SequenceActor {
+  id: string;
+  label: string;
+  sub?: string;
+  tone?: DiagramTone;
+}
+
+export interface SequenceMessage {
+  from: string;
+  to: string;
+  label: string;
+  /** request (default), return, error or retry */
+  kind?: SequenceKind;
+  /** How long the step took, as text: "0.73 s", "p50 3.4 s" */
+  duration?: string;
+}
+
+export interface SequenceDiagramSpec extends DiagramBase {
+  type: 'sequence';
+  actors: SequenceActor[];
+  messages: SequenceMessage[];
+}
+
+export interface TimelineEvent {
+  /** YYYY, YYYY-MM, YYYY-MM-DD or an ISO time (YYYY-MM-DDTHH:MMZ) */
+  date: string;
+  label: string;
+  note?: string;
+  tone?: DiagramTone;
+}
+
+export interface TimelineDiagramSpec extends DiagramBase {
+  type: 'timeline';
+  events: TimelineEvent[];
 }
 
 export type DiagramSpec =
@@ -101,7 +162,48 @@ export type DiagramSpec =
   | LoopDiagramSpec
   | BranchDiagramSpec
   | InfraDiagramSpec
-  | GraphDiagramSpec;
+  | GraphDiagramSpec
+  | SequenceDiagramSpec
+  | TimelineDiagramSpec;
+
+/** Every node of a graph, whichever way it is laid out. */
+export function graphNodes(spec: GraphDiagramSpec): DiagramNode[] {
+  return spec.layout === 'auto' ? spec.nodes : spec.columns.flat();
+}
+
+const TIMELINE_DATE =
+  /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$/;
+
+/** Milliseconds for sorting and gaps, or NaN when `date` is not a valid timeline date. */
+export function timelineTime(date: string): number {
+  const m = TIMELINE_DATE.exec(date);
+  if (!m) return NaN;
+  const [, y, mo = '01', d = '01', hh, mm, ss, zone] = m;
+  if (Number(mo) < 1 || Number(mo) > 12) return NaN;
+  if (Number(hh ?? 0) > 23 || Number(mm ?? 0) > 59 || Number(ss ?? 0) > 59) return NaN;
+  const iso = `${y}-${mo}-${d}T${hh ?? '00'}:${mm ?? '00'}:${ss ?? '00'}${zone ?? 'Z'}`;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return NaN;
+  // Date.parse rolls 2026-02-31 over to March; reject it.
+  if (new Date(Date.parse(`${y}-${mo}-${d}T00:00:00Z`)).getUTCDate() !== Number(d)) return NaN;
+  return t;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "7 May 2026", "May 2026", "2026" or "7 May 2026, 14:05 UTC", as precise as the date was written. */
+export function formatTimelineDate(date: string): string {
+  const m = TIMELINE_DATE.exec(date);
+  if (!m) return date;
+  const [, y, mo, d, hh, mm, ss, zone] = m;
+  if (!mo) return y;
+  const month = MONTHS[Number(mo) - 1] ?? mo;
+  if (!d) return `${month} ${y}`;
+  const day = `${Number(d)} ${month} ${y}`;
+  if (!hh) return day;
+  const tz = !zone || zone === 'Z' ? 'UTC' : `UTC${zone}`;
+  return `${day}, ${hh}:${mm}${ss ? `:${ss}` : ''} ${tz}`;
+}
 
 /** Built-in icon names; any other icon value must be an emoji or symbol, not a word. */
 export const DIAGRAM_ICONS = [
@@ -174,11 +276,13 @@ function edges(v: unknown): DiagramEdge[] {
 
 const NODE_FIELDS = ['id', 'label', 'sub', 'icon', 'tone', 'variant', 'status', 'detail'];
 const DIAGRAM_FIELDS: Record<DiagramType, string[]> = {
-  flow: ['type', 'title', 'trace', 'nodes'],
+  flow: ['type', 'title', 'trace', 'nodes', 'legend'],
   loop: ['type', 'title', 'nodes', 'goal', 'loopTop', 'loopBack'],
-  branch: ['type', 'title', 'trace', 'nodes', 'branch'],
-  infra: ['type', 'title', 'groups', 'flow'],
-  graph: ['type', 'title', 'trace', 'columns', 'edges'],
+  branch: ['type', 'title', 'trace', 'nodes', 'branch', 'legend'],
+  infra: ['type', 'title', 'groups', 'flow', 'legend'],
+  graph: ['type', 'title', 'trace', 'layout', 'direction', 'columns', 'nodes', 'edges', 'legend'],
+  sequence: ['type', 'title', 'actors', 'messages', 'legend'],
+  timeline: ['type', 'title', 'events'],
 };
 
 function checkEnum(o: Record<string, unknown>, key: string, allowed: readonly string[], path: string, list: IssueList) {
@@ -197,13 +301,16 @@ function checkNode(v: unknown, path: string, list: IssueList, inGraph: boolean):
   checkEnum(v, 'tone', TONES, path, list);
   checkEnum(v, 'variant', VARIANTS, path, list);
   checkEnum(v, 'status', STATUSES, path, list);
-  if (v.icon !== undefined) {
-    if (typeof v.icon !== 'string') list.error(joinPath(path, 'icon'), 'must be a string');
-    else if (/^[a-z0-9-]+$/i.test(v.icon) && !DIAGRAM_ICONS.includes(v.icon)) {
-      list.error(joinPath(path, 'icon'), `"${v.icon}" is not a built-in icon (${DIAGRAM_ICONS.join(', ')}) or an emoji`);
-    }
-  }
+  checkIcon(v, path, list);
   return true;
+}
+
+function checkIcon(v: Record<string, unknown>, path: string, list: IssueList) {
+  if (v.icon === undefined) return;
+  if (typeof v.icon !== 'string') list.error(joinPath(path, 'icon'), 'must be a string');
+  else if (/^[a-z0-9-]+$/i.test(v.icon) && !DIAGRAM_ICONS.includes(v.icon)) {
+    list.error(joinPath(path, 'icon'), `"${v.icon}" is not a built-in icon (${DIAGRAM_ICONS.join(', ')}) or an emoji`);
+  }
 }
 
 function checkNodeList(v: unknown, path: string, list: IssueList, required: boolean, inGraph = false) {
@@ -235,26 +342,44 @@ function checkGroup(v: unknown, path: string, list: IssueList) {
 }
 
 function checkGraph(o: Record<string, unknown>, list: IssueList) {
-  if (!Array.isArray(o.columns) || o.columns.length === 0) {
-    list.fatal('columns', 'must be a non-empty array of node columns');
-    return;
+  if (o.layout !== undefined && o.layout !== 'auto' && o.layout !== 'columns') {
+    list.error('layout', 'must be "auto" or "columns"');
   }
+  const auto = o.layout === 'auto';
   const ids = new Map<string, string>();
-  o.columns.forEach((col, c) => {
-    const path = joinPath('columns', c);
-    if (!Array.isArray(col) || col.length === 0) {
-      list.error(path, 'must be a non-empty array of nodes');
+  const checkIdNode = (n: unknown, nodePath: string) => {
+    if (!checkNode(n, nodePath, list, true)) return;
+    const id = (n as DiagramNode).id;
+    if (typeof id !== 'string' || id === '') list.error(joinPath(nodePath, 'id'), 'graph nodes need an id');
+    else if (ids.has(id)) list.error(joinPath(nodePath, 'id'), `"${id}" duplicates ${ids.get(id)}.id`);
+    else ids.set(id, nodePath);
+  };
+  if (auto) {
+    if (o.columns !== undefined) list.error('columns', 'is not used with "layout": "auto"; list the nodes in "nodes"');
+    if (o.direction !== undefined && o.direction !== 'LR' && o.direction !== 'TB') {
+      list.error('direction', 'must be "LR" or "TB"');
+    }
+    if (!Array.isArray(o.nodes) || o.nodes.length === 0) {
+      list.fatal('nodes', 'must be a non-empty array of nodes');
       return;
     }
-    col.forEach((n, i) => {
-      const nodePath = joinPath(path, i);
-      if (!checkNode(n, nodePath, list, true)) return;
-      const id = (n as DiagramNode).id;
-      if (typeof id !== 'string' || id === '') list.error(joinPath(nodePath, 'id'), 'graph nodes need an id');
-      else if (ids.has(id)) list.error(joinPath(nodePath, 'id'), `"${id}" duplicates ${ids.get(id)}.id`);
-      else ids.set(id, nodePath);
+    o.nodes.forEach((n, i) => checkIdNode(n, joinPath('nodes', i)));
+  } else {
+    if (o.nodes !== undefined) list.error('nodes', 'needs "layout": "auto"; without it a graph takes "columns"');
+    if (o.direction !== undefined) list.error('direction', 'needs "layout": "auto"');
+    if (!Array.isArray(o.columns) || o.columns.length === 0) {
+      list.fatal('columns', 'must be a non-empty array of node columns');
+      return;
+    }
+    o.columns.forEach((col, c) => {
+      const path = joinPath('columns', c);
+      if (!Array.isArray(col) || col.length === 0) {
+        list.error(path, 'must be a non-empty array of nodes');
+        return;
+      }
+      col.forEach((n, i) => checkIdNode(n, joinPath(path, i)));
     });
-  });
+  }
   if (o.edges === undefined) return;
   if (!Array.isArray(o.edges)) {
     list.error('edges', 'must be an array of [fromId, toId, label?]');
@@ -269,6 +394,125 @@ function checkGraph(o: Record<string, unknown>, list: IssueList) {
     e.slice(0, 2).forEach((id, k) => {
       if (!ids.has(id)) list.error(joinPath(path, k), `"${id}" is not a node id`);
     });
+    if (auto && e[0] === e[1]) list.error(path, 'connects a node to itself; the auto layout draws no loops');
+    if (e.length === 3 && e[2].trim() === '') list.error(joinPath(path, 2), 'is an empty label; leave it out');
+  });
+}
+
+function checkSequence(o: Record<string, unknown>, list: IssueList) {
+  const ids = new Map<string, string>();
+  if (!Array.isArray(o.actors) || o.actors.length < 2) {
+    list.fatal('actors', 'must be an array of at least 2 actors { id, label }');
+  } else {
+    o.actors.forEach((a, i) => {
+      const path = joinPath('actors', i);
+      if (!isObj(a)) {
+        list.fatal(path, 'must be an actor object { id, label }');
+        return;
+      }
+      list.known(a, ['id', 'label', 'sub', 'tone'], path);
+      list.string(a, 'label', path, true);
+      list.string(a, 'sub', path);
+      checkEnum(a, 'tone', TONES, path, list);
+      if (typeof a.id !== 'string' || a.id.trim() === '') list.fatal(joinPath(path, 'id'), 'must be a non-empty string');
+      else if (ids.has(a.id)) list.error(joinPath(path, 'id'), `"${a.id}" duplicates ${ids.get(a.id)}.id`);
+      else ids.set(a.id, path);
+    });
+  }
+  if (!Array.isArray(o.messages) || o.messages.length === 0) {
+    list.fatal('messages', 'must be a non-empty array of { from, to, label }');
+    return;
+  }
+  o.messages.forEach((m, i) => {
+    const path = joinPath('messages', i);
+    if (!isObj(m)) {
+      list.fatal(path, 'must be a message object { from, to, label }');
+      return;
+    }
+    list.known(m, ['from', 'to', 'label', 'kind', 'duration'], path);
+    for (const key of ['from', 'to'] as const) {
+      if (typeof m[key] !== 'string') list.fatal(joinPath(path, key), 'must be an actor id');
+      else if (ids.size > 0 && !ids.has(m[key] as string)) {
+        list.error(joinPath(path, key), `"${m[key]}" is not an actor id (${[...ids.keys()].join(', ')})`);
+      }
+    }
+    list.string(m, 'label', path, true);
+    list.string(m, 'duration', path);
+    if (typeof m.duration === 'string' && m.duration.trim() === '') list.error(joinPath(path, 'duration'), 'is empty; leave it out');
+    checkEnum(m, 'kind', SEQUENCE_KINDS, path, list);
+  });
+}
+
+function checkTimeline(o: Record<string, unknown>, list: IssueList) {
+  if (!Array.isArray(o.events) || o.events.length === 0) {
+    list.fatal('events', 'must be a non-empty array of { date, label }');
+    return;
+  }
+  let prev: { t: number; path: string; date: string } | null = null;
+  o.events.forEach((e, i) => {
+    const path = joinPath('events', i);
+    if (!isObj(e)) {
+      list.fatal(path, 'must be an event object { date, label }');
+      return;
+    }
+    list.known(e, ['date', 'label', 'note', 'tone'], path);
+    list.string(e, 'label', path, true);
+    list.string(e, 'note', path);
+    checkEnum(e, 'tone', TONES, path, list);
+    if (typeof e.date !== 'string') {
+      list.fatal(joinPath(path, 'date'), 'must be a date string like "2026-05-07"');
+      return;
+    }
+    const t = timelineTime(e.date);
+    if (Number.isNaN(t)) {
+      list.error(joinPath(path, 'date'), `"${e.date}" is not YYYY, YYYY-MM, YYYY-MM-DD or YYYY-MM-DDTHH:MMZ`);
+      return;
+    }
+    if (prev && t < prev.t) {
+      list.error(joinPath(path, 'date'), `${e.date} is before ${prev.path}.date ${prev.date}; list events in date order`);
+    }
+    prev = { t, path, date: e.date };
+  });
+}
+
+/** Every tone a legend may describe: the ones nodes or actors use. */
+function usedTones(o: Record<string, unknown>): Set<string> {
+  const tones = new Set<string>();
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (isObj(v)) {
+      if (typeof v.tone === 'string') tones.add(v.tone);
+      for (const key of ['nodes', 'columns', 'branch', 'groups', 'flow', 'actors']) walk(v[key]);
+    }
+  };
+  walk(o);
+  return tones;
+}
+
+function checkLegend(o: Record<string, unknown>, list: IssueList) {
+  if (o.legend === undefined) return;
+  if (!Array.isArray(o.legend) || o.legend.length === 0) {
+    list.error('legend', 'must be a non-empty array of { tone, label }');
+    return;
+  }
+  const used = usedTones(o);
+  const seen = new Set<string>();
+  o.legend.forEach((item, i) => {
+    const path = joinPath('legend', i);
+    if (!isObj(item)) {
+      list.error(path, 'must be an object { tone, label }');
+      return;
+    }
+    list.known(item, ['tone', 'label'], path);
+    list.string(item, 'label', path, true);
+    if (!TONES.includes(item.tone as DiagramTone)) {
+      list.error(joinPath(path, 'tone'), `must be one of ${TONES.join(', ')}`);
+    } else if (seen.has(item.tone as string)) {
+      list.error(joinPath(path, 'tone'), `"${item.tone}" is already in the legend`);
+    } else if (!used.has(item.tone as string)) {
+      list.error(joinPath(path, 'tone'), `no node uses tone "${item.tone}"`);
+    }
+    if (typeof item.tone === 'string') seen.add(item.tone);
   });
 }
 
@@ -288,8 +532,13 @@ export function diagramIssues(data: unknown): BlockIssue[] {
   for (const key of ['title', 'goal', 'loopTop', 'loopBack']) list.string(data, key, '');
   if (data.trace !== undefined && typeof data.trace !== 'boolean') list.error('trace', 'must be true or false');
 
+  checkLegend(data, list);
   if (type === 'graph') {
     checkGraph(data, list);
+  } else if (type === 'sequence') {
+    checkSequence(data, list);
+  } else if (type === 'timeline') {
+    checkTimeline(data, list);
   } else if (type === 'infra') {
     if (!Array.isArray(data.groups) || data.groups.length === 0) list.fatal('groups', 'must be a non-empty array of groups');
     else data.groups.forEach((g, i) => checkGroup(g, joinPath('groups', i), list));
@@ -305,6 +554,61 @@ export function diagramIssues(data: unknown): BlockIssue[] {
   return list.items;
 }
 
+function legend(v: unknown): DiagramLegendItem[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const items = v.filter(
+    (x): x is DiagramLegendItem =>
+      isObj(x) && TONES.includes(x.tone as DiagramTone) && typeof x.label === 'string' && x.label.trim() !== ''
+  );
+  return items.length ? items.map((x) => ({ tone: x.tone, label: x.label })) : undefined;
+}
+
+function sequence(o: Record<string, unknown>): Omit<SequenceDiagramSpec, 'title' | 'trace' | 'legend'> | null {
+  if (!Array.isArray(o.actors) || !Array.isArray(o.messages)) return null;
+  const actors: SequenceActor[] = [];
+  for (const a of o.actors) {
+    if (!isObj(a) || typeof a.id !== 'string' || typeof a.label !== 'string') continue;
+    if (actors.some((x) => x.id === a.id)) continue;
+    actors.push({
+      id: a.id,
+      label: a.label,
+      sub: str(a.sub),
+      tone: TONES.includes(a.tone as DiagramTone) ? (a.tone as DiagramTone) : undefined,
+    });
+  }
+  const ids = new Set(actors.map((a) => a.id));
+  const messages: SequenceMessage[] = o.messages
+    .filter(
+      (m): m is Record<string, unknown> =>
+        isObj(m) && ids.has(m.from as string) && ids.has(m.to as string) && typeof m.label === 'string'
+    )
+    .map((m) => ({
+      from: m.from as string,
+      to: m.to as string,
+      label: m.label as string,
+      kind: SEQUENCE_KINDS.includes(m.kind as SequenceKind) ? (m.kind as SequenceKind) : 'request',
+      duration: str(m.duration)?.trim() || undefined,
+    }));
+  if (actors.length < 2 || messages.length === 0) return null;
+  return { type: 'sequence', actors, messages };
+}
+
+function timeline(o: Record<string, unknown>): TimelineEvent[] | null {
+  if (!Array.isArray(o.events)) return null;
+  const events = o.events
+    .filter(
+      (e): e is Record<string, unknown> =>
+        isObj(e) && typeof e.date === 'string' && !Number.isNaN(timelineTime(e.date)) && typeof e.label === 'string'
+    )
+    .map((e) => ({
+      date: e.date as string,
+      label: e.label as string,
+      note: str(e.note),
+      tone: TONES.includes(e.tone as DiagramTone) ? (e.tone as DiagramTone) : undefined,
+    }));
+  return events.length ? events : null;
+}
+
 export function parseDiagramSpec(raw: string): DiagramSpec | null {
   let data: unknown;
   try {
@@ -315,23 +619,40 @@ export function parseDiagramSpec(raw: string): DiagramSpec | null {
   if (!data || typeof data !== 'object') return null;
   const o = data as Record<string, unknown>;
   const type = o.type as DiagramType;
-  if (!['flow', 'loop', 'branch', 'infra', 'graph'].includes(type)) return null;
+  if (!DIAGRAM_TYPES.includes(type)) return null;
 
   const title = str(o.title);
   const trace = o.trace !== false;
+  const base = { title, trace, ...(legend(o.legend) ? { legend: legend(o.legend) } : {}) };
 
   if (type === 'graph') {
+    if (o.layout === 'auto') {
+      const list = nodes(o.nodes).filter((n) => n.id);
+      if (list.length === 0) return null;
+      const direction: GraphDirection = o.direction === 'TB' ? 'TB' : 'LR';
+      return { type, layout: 'auto', direction, ...base, nodes: list, edges: edges(o.edges) };
+    }
     if (!Array.isArray(o.columns)) return null;
     const columns = o.columns.map(nodes).filter((c) => c.length > 0);
     if (columns.length === 0) return null;
-    return { type, title, trace, columns, edges: edges(o.edges) };
+    return { type, ...base, columns, edges: edges(o.edges) };
+  }
+
+  if (type === 'sequence') {
+    const seq = sequence(o);
+    return seq ? { ...seq, ...base } : null;
+  }
+
+  if (type === 'timeline') {
+    const events = timeline(o);
+    return events ? { type, ...base, events } : null;
   }
 
   if (type === 'infra') {
     if (!Array.isArray(o.groups)) return null;
     const groups = o.groups.map(group).filter((g): g is DiagramGroup => g !== null);
     if (groups.length === 0) return null;
-    return { type, title, trace, groups, ...(Array.isArray(o.flow) ? { flow: nodes(o.flow) } : {}) };
+    return { type, ...base, groups, ...(Array.isArray(o.flow) ? { flow: nodes(o.flow) } : {}) };
   }
 
   // flow / loop / branch all need a nodes row
@@ -340,6 +661,6 @@ export function parseDiagramSpec(raw: string): DiagramSpec | null {
   if (type === 'loop') {
     return { type, title, trace, nodes: row, goal: str(o.goal), loopTop: str(o.loopTop), loopBack: str(o.loopBack) };
   }
-  if (type === 'branch') return { type, title, trace, nodes: row, branch: nodes(o.branch) };
-  return { type, title, trace, nodes: row };
+  if (type === 'branch') return { type, ...base, nodes: row, branch: nodes(o.branch) };
+  return { type, ...base, nodes: row };
 }

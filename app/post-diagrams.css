@@ -1,0 +1,1508 @@
+/* Styles for ```diagram blocks (components/post-diagram-blocks.tsx).
+   --pd-accent marks lines and borders; text in that color uses --pd-accent-ink,
+   which keeps 4.5:1 on the diagram backgrounds in both themes. */
+.pd-card {
+  margin: 1.75rem 0;
+}
+.pdiag {
+  --pd-card: #ffffff;
+  --pd-bg: #fbfaf7;
+  --pd-ink: #1b1a17;
+  --pd-muted: #6b665c;
+  --pd-line: #e3ded4;
+  --pd-line2: #d3cdbf;
+  --pd-soft-bg: #efeae0;
+  --pd-soft-ink: #1b1a17;
+  --pd-solid-bg: #1a1a1a;
+  --pd-solid-ink: #fff;
+  --pd-accent: #e0792b;
+  --pd-accent-ink: #9a4a0c;
+  --pd-green-ink: #1f6b3d;
+  --pd-red-ink: #a8322d;
+  --pd-amber-ink: #875510;
+  --pd-blue: #2f6feb;
+  --pd-green: #2f8a52;
+  --pd-violet: #6d54c9;
+  --pd-red: #c2453f;
+  --pd-amber: #c67c1e;
+  --pd-slate: #4a5568;
+  --pd-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  border: 1px solid var(--pd-line);
+  border-radius: 16px;
+  background: var(--pd-bg);
+  padding: 24px 22px;
+  box-shadow:
+    0 1px 2px rgba(20, 18, 14, 0.03),
+    0 8px 30px -20px rgba(20, 18, 14, 0.16);
+  font-family: inherit;
+  color: var(--pd-ink);
+  container-type: inline-size;
+}
+.dark .pdiag {
+  --pd-card: #131a24;
+  --pd-bg: #0f141d;
+  --pd-ink: #e8edf6;
+  --pd-muted: #8b96ab;
+  --pd-line: #27303f;
+  --pd-line2: #33405280;
+  --pd-soft-bg: #1b2431;
+  --pd-soft-ink: #e8edf6;
+  --pd-solid-bg: #e8edf6;
+  --pd-solid-ink: #10151d;
+  --pd-accent: #f2a35a;
+  --pd-accent-ink: #f2a35a;
+  --pd-green-ink: #57d08a;
+  --pd-red-ink: #f6857f;
+  --pd-amber-ink: #e6b45e;
+  --pd-blue: #6fa8ff;
+  --pd-green: #57d08a;
+  --pd-violet: #a996f5;
+  --pd-red: #f6857f;
+  --pd-amber: #e6b45e;
+  --pd-slate: #9aa6b8;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 8px 30px -20px rgba(0, 0, 0, 0.5);
+}
+.pdiag * {
+  box-sizing: border-box;
+}
+.pdiag .pd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.pdiag .pd-title {
+  font-family: var(--pd-mono);
+  font-size: 12.5px;
+  color: var(--pd-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: 14px;
+}
+.pdiag .pd-title-inline {
+  margin-bottom: 0;
+}
+.pdiag .pd-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pdiag .pd-btn {
+  font-family: var(--pd-mono);
+  font-size: 12.5px;
+  color: var(--pd-ink);
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line2);
+  border-radius: 9px;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+.pdiag .pd-btn:hover {
+  border-color: var(--pd-accent);
+  color: var(--pd-accent-ink);
+}
+.pdiag .pd-btn:focus-visible {
+  outline: 2px solid var(--pd-accent);
+  outline-offset: 2px;
+}
+.pdiag .pd-toolbar > .pd-btn:only-child {
+  margin-left: auto;
+}
+.pdiag .pd-goal {
+  font-family: var(--pd-mono);
+  font-size: 13px;
+  background: var(--pd-soft-bg);
+  border: 1px solid var(--pd-line);
+  border-radius: 8px;
+  padding: 8px 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 22px;
+  text-align: center;
+}
+.pdiag .pd-toplabel {
+  text-align: center;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--pd-muted);
+  margin-bottom: 8px;
+}
+.pdiag .pd-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* Scroll boxes clip on both axes, so pad them (and pull the padding back with
+   a negative margin) to leave room for the hover lift and shadow. */
+.pdiag .pd-flow-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: safe center;
+  padding: 10px 18px 28px;
+  margin: -10px -18px -28px;
+}
+.pdiag .pd-flow-grid-wrap {
+  position: relative;
+}
+.pdiag .pd-flow-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 0;
+}
+.pdiag .pd-flow-link {
+  fill: none;
+  stroke: var(--pd-line2);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pdiag .pd-flow-link-head {
+  fill: none;
+  stroke: var(--pd-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pdiag .pd-flow-link-trace {
+  fill: none;
+  stroke: var(--pd-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.pdiag .pd-flow-link-trace.is-tracing {
+  opacity: 1;
+  animation: pd-flow-trace 0.52s ease-out forwards;
+}
+.pdiag.pd-static-trace .pd-flow-link-trace {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  animation: none;
+}
+@keyframes pd-flow-trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.pdiag .pd-flow-grid {
+  position: relative;
+  z-index: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  column-gap: 14px;
+  row-gap: 38px;
+}
+.pdiag .pd-flow-step {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+.pdiag .pd-step-number {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: 10px;
+  border: 1px solid color-mix(in srgb, var(--pd-accent) 42%, var(--pd-line2));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--pd-accent) 9%, var(--pd-card));
+  color: var(--pd-accent-ink);
+  font-family: var(--pd-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pdiag .pd-step-number::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 10px;
+  border-top: 1px solid var(--pd-line2);
+}
+.pdiag .pd-flow-node {
+  min-width: 0;
+  height: 100%;
+}
+.pdiag .pd-flow-node .pd-node {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+.pdiag .pd-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line2);
+  border-radius: 13px;
+  padding: 12px 15px;
+  min-width: 140px;
+  transition:
+    transform 0.22s,
+    box-shadow 0.22s,
+    border-color 0.22s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pdiag .pd-node {
+    animation: pd-enter 0.3s ease backwards;
+  }
+}
+@keyframes pd-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.pdiag .pd-node:hover {
+  transform: translateY(-3px);
+  border-color: var(--pd-accent);
+  box-shadow: 0 10px 30px -14px rgba(224, 121, 43, 0.45);
+}
+.pdiag .pd-node.pd-pulse {
+  border-color: var(--pd-accent);
+  box-shadow:
+    0 0 0 3px rgba(224, 121, 43, 0.15),
+    0 12px 30px -12px rgba(224, 121, 43, 0.5);
+  transform: translateY(-3px);
+  opacity: 1;
+}
+.pdiag.pd-static-trace .pd-edge,
+.pdiag.pd-static-trace .pd-edge-flow {
+  stroke: var(--pd-accent);
+  opacity: 1;
+}
+.pdiag.pd-static-trace .pd-edge-label {
+  fill: var(--pd-accent-ink);
+}
+.pdiag.pd-static-trace .pd-graph .pd-node {
+  border-color: color-mix(in srgb, var(--pd-accent) 62%, var(--pd-line2));
+}
+.pdiag.pd-static-trace .pd-tlink-flow {
+  stroke-width: 3.4;
+  opacity: 1;
+}
+.pdiag.pd-static-trace .pd-leg {
+  border-color: color-mix(in srgb, var(--pc) 70%, transparent);
+}
+.pdiag.pd-static-trace .pd-flow-content .pd-node {
+  border-color: color-mix(in srgb, var(--pd-accent) 62%, var(--pd-line2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-accent) 12%, transparent);
+}
+.pdiag .pd-lab {
+  font-weight: 650;
+  font-size: 14px;
+}
+.pdiag .pd-sub {
+  font-size: 12px;
+  color: var(--pd-muted);
+  font-family: var(--pd-mono);
+  margin-top: 1px;
+}
+.pdiag .pd-sub.is-italic {
+  font-style: italic;
+  font-family: inherit;
+}
+.pdiag .pd-node.pd-fill {
+  display: block;
+  text-align: center;
+  border: none;
+}
+.pdiag .pd-fill .pd-lab {
+  font-size: 15px;
+}
+.pdiag .pd-fill.v-soft {
+  background: var(--pd-soft-bg);
+  color: var(--pd-soft-ink);
+}
+.pdiag .pd-fill.v-solid {
+  background: var(--pd-solid-bg);
+  color: var(--pd-solid-ink);
+}
+.pdiag .pd-fill.v-solid .pd-sub {
+  color: var(--pd-solid-ink);
+}
+.pdiag .pd-fill.v-accent {
+  background: color-mix(in srgb, var(--pd-accent) 16%, var(--pd-card));
+  color: var(--pd-accent-ink);
+}
+.pdiag .pd-fill.v-accent .pd-sub,
+.pdiag .pd-fill.v-good .pd-sub,
+.pdiag .pd-fill.v-bad .pd-sub {
+  color: inherit;
+}
+.pdiag .pd-fill.v-good {
+  background: color-mix(in srgb, var(--pd-green) 16%, var(--pd-card));
+  color: var(--pd-green-ink);
+}
+.pdiag .pd-fill.v-bad {
+  background: color-mix(in srgb, var(--pd-red) 16%, var(--pd-card));
+  color: var(--pd-red-ink);
+}
+.pdiag .pd-fill.v-line {
+  background: var(--pd-card);
+  border: 1.5px solid var(--pd-line2);
+}
+.pdiag .pd-ic {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--pd-soft-bg);
+  color: var(--pd-slate);
+  font-size: 16px;
+}
+.pdiag .pd-ic svg {
+  width: 60%;
+  height: 60%;
+}
+.pdiag .pd-ic.t-blue {
+  color: var(--pd-blue);
+  background: color-mix(in srgb, var(--pd-blue) 14%, transparent);
+}
+.pdiag .pd-ic.t-green {
+  color: var(--pd-green);
+  background: color-mix(in srgb, var(--pd-green) 15%, transparent);
+}
+.pdiag .pd-ic.t-violet {
+  color: var(--pd-violet);
+  background: color-mix(in srgb, var(--pd-violet) 14%, transparent);
+}
+.pdiag .pd-ic.t-red {
+  color: var(--pd-red);
+  background: color-mix(in srgb, var(--pd-red) 13%, transparent);
+}
+.pdiag .pd-ic.t-amber {
+  color: var(--pd-amber);
+  background: color-mix(in srgb, var(--pd-amber) 16%, transparent);
+}
+.pdiag .pd-ic.t-accent {
+  color: var(--pd-accent);
+  background: color-mix(in srgb, var(--pd-accent) 15%, transparent);
+}
+.pdiag .pd-ic.t-slate {
+  color: var(--pd-slate);
+  background: color-mix(in srgb, var(--pd-slate) 13%, transparent);
+}
+.pdiag .pd-seg {
+  display: inline-flex;
+  align-items: stretch;
+}
+.pdiag .pd-conn {
+  width: 56px;
+  align-self: center;
+}
+.pdiag .pd-conn .base {
+  stroke: var(--pd-line2);
+  stroke-width: 2;
+}
+.pdiag .pd-conn .head {
+  fill: none;
+  stroke: var(--pd-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pdiag .pd-conn .flow {
+  stroke: var(--pd-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 4 10;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdiag .pd-node {
+    transition: none;
+  }
+}
+/* No fades while the site theme switches (components/theme-provider.tsx). */
+.theme-switching .pdiag .pd-btn,
+.theme-switching .pdiag .pd-node,
+.theme-switching .pdiag .pd-leg,
+.theme-switching .pdiag .pd-edge {
+  transition: none !important;
+}
+@keyframes pd-dash {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.pdiag .pd-loopwrap {
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+}
+.pdiag .pd-loopwide-row {
+  display: grid;
+  align-items: stretch;
+  width: 100%;
+  gap: 0;
+}
+.pdiag .pd-loopwide-row > .pd-node,
+.pdiag .pd-loopwide-row .pd-seg .pd-node {
+  width: 100%;
+  min-width: 0;
+}
+.pdiag .pd-loopwide-row .pd-seg {
+  display: contents;
+}
+.pdiag .pd-loopwide-row .pd-conn {
+  width: 100%;
+  max-width: 48px;
+  justify-self: center;
+}
+.pdiag .pd-loopcompact {
+  display: none;
+}
+.pdiag .pd-loopback {
+  position: relative;
+  height: 54px;
+  margin-top: 0;
+}
+.pdiag .pd-loopback svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pdiag .pd-loopback .track {
+  fill: none;
+  stroke: var(--pd-line2);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+.pdiag .pd-loopback .flow {
+  fill: none;
+  stroke: var(--pd-accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.008 0.022;
+  opacity: 0.7;
+  vector-effect: non-scaling-stroke;
+}
+.pdiag .pd-loopback .head {
+  fill: none;
+  stroke: var(--pd-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.pdiag .pd-lb-label {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 140px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--pd-mono);
+  font-size: 11.5px;
+  font-style: normal;
+  color: var(--pd-muted);
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  box-shadow: 0 1px 2px rgba(20, 18, 14, 0.06);
+}
+/* branch tree: parent forks into colored paths with drawn connectors */
+.pdiag .pd-tree {
+  position: relative;
+}
+.pdiag .pd-tree-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 0;
+}
+.pdiag .pd-tlink {
+  fill: none;
+  stroke: var(--pd-line2);
+  stroke-width: 2;
+}
+.pdiag .pd-tlink-flow {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pdiag .pd-tlink-flow {
+    animation: pd-draw 0.9s cubic-bezier(0.4, 0.5, 0.2, 1) forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdiag .pd-tlink-flow {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes pd-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.pdiag .pd-tree.pd-dim .pd-tlink-flow:not(.hot) {
+  opacity: 0.25;
+}
+.pdiag .pd-tree-links .pd-tlink-flow.hot {
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.pdiag .pd-prow {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+.pdiag .pd-prow .pd-node {
+  border-color: color-mix(in srgb, var(--pd-accent) 42%, var(--pd-line2));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pd-accent) 9%, transparent);
+}
+.pdiag .pd-prow .pd-ic {
+  color: var(--pd-accent);
+  background: color-mix(in srgb, var(--pd-accent) 15%, transparent);
+}
+.pdiag .pd-branch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 14px;
+  margin-top: 74px;
+  position: relative;
+  z-index: 1;
+}
+.pdiag .pd-leg {
+  position: relative;
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line2);
+  border-top: 2px solid color-mix(in srgb, var(--pc) 62%, transparent);
+  border-radius: 13px;
+  transition:
+    transform 0.24s,
+    box-shadow 0.24s,
+    border-color 0.24s,
+    opacity 0.24s;
+}
+.pdiag .pd-leg .pd-node {
+  border: none;
+  background: transparent;
+  width: 100%;
+}
+.pdiag .pd-leg:hover,
+.pdiag .pd-tree.pd-dim .pd-leg:not(.pd-faded) {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--pc) 60%, transparent);
+  box-shadow: 0 16px 38px -18px color-mix(in srgb, var(--pc) 85%, transparent);
+}
+.pdiag .pd-tree.pd-dim .pd-leg.pd-faded {
+  opacity: 0.36;
+}
+.pdiag .pd-tree.pd-dim .pd-leg.pd-faded .pd-ic {
+  opacity: 0.6;
+}
+.pdiag .pd-group {
+  border: 1.5px solid var(--pd-line2);
+  border-radius: 16px;
+  padding: 14px 16px 18px;
+  background: var(--pd-card);
+  margin-top: 16px;
+}
+.pdiag .pd-ghead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.pdiag .pd-gtitle {
+  font-weight: 700;
+  font-size: 15px;
+}
+.pdiag .pd-gsub {
+  font-size: 12.5px;
+  color: var(--pd-muted);
+  font-family: var(--pd-mono);
+}
+.pdiag .pd-gbody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pdiag .pd-nested {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pdiag .pd-nested .pd-group {
+  flex: 1;
+  min-width: 210px;
+  margin-top: 0;
+}
+.pdiag .pd-group .pd-node {
+  opacity: 1;
+  transform: none;
+}
+.pdiag .pd-graph {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 36px;
+  padding: 12px 4px;
+  min-height: 200px;
+}
+.pdiag .pd-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.pdiag .pd-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  z-index: 1;
+}
+.pdiag .pd-col.pd-col-linked {
+  gap: 52px;
+}
+.pdiag .pd-graph .pd-node {
+  min-width: 132px;
+  cursor: default;
+}
+.pdiag .pd-edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pd-muted) 55%, transparent);
+  stroke-width: 2;
+  transition:
+    stroke 0.2s,
+    opacity 0.2s;
+}
+.pdiag .pd-arrow {
+  fill: color-mix(in srgb, var(--pd-muted) 80%, transparent);
+}
+.pdiag .pd-edge-flow {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pd-accent) 55%, var(--pd-line2));
+  stroke-width: 2;
+  stroke-dasharray: 3 11;
+  opacity: 0.8;
+}
+/* Connectors stay still; only the selected path moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .pdiag .pd-edge-flow.hot {
+    animation: pd-dash 1.1s linear infinite;
+  }
+}
+.pdiag .pd-edge.hot,
+.pdiag .pd-edge-flow.hot {
+  stroke: var(--pd-accent);
+  opacity: 1;
+}
+.pdiag .pd-edge-label {
+  font-family: var(--pd-mono);
+  font-size: 11px;
+  fill: var(--pd-muted);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: var(--pd-bg);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.pdiag .pd-edge-label.hot {
+  fill: var(--pd-accent-ink);
+}
+.pdiag .pd-edge-label.pd-edge-label-side {
+  text-anchor: start;
+}
+.pdiag .pd-graph.pd-dim .pd-edge-label:not(.hot) {
+  opacity: 0.1;
+}
+.pdiag .pd-graph.pd-dim .pd-node.pd-faded {
+  opacity: 0.34;
+}
+.pdiag .pd-graph.pd-dim .pd-edge:not(.hot),
+.pdiag .pd-graph.pd-dim .pd-edge-flow:not(.hot) {
+  opacity: 0.1;
+}
+.pdiag .pd-node.pd-hot {
+  border-color: var(--pd-accent);
+  box-shadow: 0 0 0 2px rgba(224, 121, 43, 0.16);
+}
+.pdiag .pd-clickable {
+  cursor: pointer;
+}
+.pdiag .pd-graph .pd-node:focus-visible {
+  outline: 2px solid var(--pd-accent);
+  outline-offset: 2px;
+}
+.pdiag .pd-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--pd-card);
+}
+.pdiag .pd-dot.s-ok {
+  background: var(--pd-green);
+}
+.pdiag .pd-dot.s-warn {
+  background: var(--pd-amber);
+}
+.pdiag .pd-dot.s-down {
+  background: var(--pd-red);
+}
+.pdiag .pd-detail {
+  display: grid;
+  align-items: center;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--pd-muted);
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line2);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.pdiag .pd-detail-item {
+  grid-area: 1/1;
+  visibility: hidden;
+}
+.pdiag .pd-detail-item.is-on {
+  visibility: visible;
+  animation: pd-pop 0.2s ease;
+}
+.pdiag .pd-detail-hint {
+  font-style: italic;
+}
+.pdiag .pd-hint-touch {
+  display: none;
+}
+@media (hover: none) {
+  .pdiag .pd-hint-hover {
+    display: none;
+  }
+  .pdiag .pd-hint-touch {
+    display: inline;
+  }
+}
+@keyframes pd-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.pdiag .pd-detail b {
+  color: var(--pd-ink);
+  font-weight: 650;
+}
+.pdiag .pd-pkt {
+  fill: var(--pd-accent);
+}
+.pdiag .pd-gscroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 10px 18px 28px;
+  margin: -10px -18px -28px;
+  scroll-padding-inline: 18px;
+}
+.pdiag .pd-gscroll.pd-fade-r {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+.pdiag .pd-gscroll.pd-fade-l {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
+}
+.pdiag .pd-gscroll.pd-fade-l.pd-fade-r {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 56px,
+    #000 calc(100% - 56px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 56px,
+    #000 calc(100% - 56px),
+    transparent
+  );
+}
+@container (max-width:760px) {
+  .pdiag .pd-loopscroll {
+    overflow: visible;
+  }
+  .pdiag .pd-loopwrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdiag .pd-loopwide {
+    display: none;
+  }
+  .pdiag .pd-loopcompact {
+    position: relative;
+    display: block;
+    padding-left: 22px;
+  }
+  .pdiag .pd-loopcompact::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 18px;
+    bottom: 48px;
+    width: 2px;
+    border-radius: 2px;
+    background: repeating-linear-gradient(to top, var(--pd-accent) 0 6px, transparent 6px 14px);
+    background-size: 2px 14px;
+    opacity: 0.72;
+  }
+  .pdiag .pd-loopcompact::after {
+    content: '\2191';
+    position: absolute;
+    left: -2px;
+    top: 3px;
+    color: var(--pd-accent);
+    font-family: var(--pd-mono);
+    font-size: 15px;
+    line-height: 1;
+  }
+  .pdiag .pd-loopgrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 58px;
+    row-gap: 52px;
+    padding: 8px 0 4px;
+  }
+  .pdiag .pd-loopcell {
+    position: relative;
+    min-width: 0;
+  }
+  .pdiag .pd-loopcell .pd-node {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+  }
+  .pdiag .pd-loopcell .pd-conn {
+    position: absolute;
+    display: block;
+    width: 44px;
+    height: 24px;
+    margin: 0;
+    z-index: 2;
+  }
+  .pdiag .pd-loopcell:nth-child(4n + 1) .pd-conn {
+    left: calc(100% + 7px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .pdiag .pd-loopcell:nth-child(4n + 2) .pd-conn {
+    left: 50%;
+    top: calc(100% + 14px);
+    transform: translateX(-50%) rotate(90deg);
+  }
+  .pdiag .pd-loopcell:nth-child(4n + 3) .pd-conn {
+    right: calc(100% + 7px);
+    top: 50%;
+    transform: translateY(-50%) rotate(180deg);
+  }
+  .pdiag .pd-loopcell:nth-child(4n) .pd-conn {
+    left: 50%;
+    top: calc(100% + 14px);
+    transform: translateX(-50%) rotate(90deg);
+  }
+  .pdiag .pd-loopfeedback {
+    margin-top: 18px;
+    text-align: center;
+  }
+  .pdiag .pd-loopfeedback .pd-lb-label {
+    position: static;
+    display: inline-block;
+    transform: none;
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+@container (max-width:520px) {
+  .pdiag .pd-loopgrid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 48px;
+    column-gap: 0;
+  }
+  .pdiag .pd-loopgrid .pd-loopcell {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+  .pdiag .pd-loopgrid .pd-loopcell .pd-conn {
+    left: 50%;
+    right: auto;
+    top: calc(100% + 12px);
+    transform: translateX(-50%) rotate(90deg);
+  }
+}
+@media (max-width: 760px) {
+  .pdiag .pd-toolbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .pdiag .pd-flow-links {
+    display: none;
+  }
+  .pdiag .pd-flow-grid {
+    row-gap: 12px;
+  }
+  .pdiag .pd-flow-step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 14px;
+    top: 40px;
+    bottom: -12px;
+    border-left: 1px solid var(--pd-line2);
+  }
+  /* Simple flows stack; they read fine as a vertical list without arrows.
+     display:contents flattens the segment so its node stacks like the rest. */
+  .pdiag .pd-row {
+    flex-direction: column;
+  }
+  .pdiag .pd-flow-row {
+    overflow-x: visible;
+  }
+  .pdiag .pd-seg {
+    display: contents;
+  }
+  .pdiag .pd-conn {
+    display: none;
+  }
+  /* Complex graph diagrams keep their real layout and scroll sideways so
+     their edges remain meaningful. Loop diagrams stack via the container rule. */
+  .pdiag .pd-graph {
+    width: max-content;
+    min-width: 100%;
+    gap: 26px;
+  }
+  .pdiag .pd-col {
+    flex: none;
+  }
+  /* branch: connectors can't fan on a phone, so hide them and stack the
+     color-coded cards with a colored edge instead. */
+  .pdiag .pd-tree-links {
+    display: none;
+  }
+  .pdiag .pd-prow {
+    justify-content: flex-start;
+  }
+  .pdiag .pd-branch {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .pdiag .pd-leg {
+    border-top: 1px solid var(--pd-line2);
+    border-left: 3px solid color-mix(in srgb, var(--pc) 65%, transparent);
+  }
+  .pdiag .pd-gscroll {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+  }
+  .pdiag .pd-gscroll > * {
+    scroll-snap-align: start;
+  }
+}
+/* Toolbar controls shared by graphs, sequences and the full screen view */
+.pdiag .pd-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.pdiag .pd-step-count {
+  font-family: var(--pd-mono);
+  font-size: 12px;
+  color: var(--pd-muted);
+  min-width: 5.5ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pdiag .pd-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pdiag .pd-btn:disabled:hover {
+  border-color: var(--pd-line2);
+  color: var(--pd-ink);
+}
+/* Legend: the tone meanings an author gives, and the status dots in use */
+.pdiag .pd-legend {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12.5px;
+  color: var(--pd-muted);
+}
+.pdiag .pd-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+.pdiag .pd-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--pd-slate);
+}
+.pdiag .pd-swatch.t-blue {
+  background: var(--pd-blue);
+}
+.pdiag .pd-swatch.t-green {
+  background: var(--pd-green);
+}
+.pdiag .pd-swatch.t-violet {
+  background: var(--pd-violet);
+}
+.pdiag .pd-swatch.t-red {
+  background: var(--pd-red);
+}
+.pdiag .pd-swatch.t-amber {
+  background: var(--pd-amber);
+}
+.pdiag .pd-swatch.t-accent {
+  background: var(--pd-accent);
+}
+.pdiag .pd-dot.pd-dot-inline {
+  position: static;
+  box-shadow: none;
+}
+/* Connections: every graph edge as text */
+.pdiag .pd-connections {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--pd-muted);
+}
+.pdiag .pd-connections summary {
+  cursor: pointer;
+  font-family: var(--pd-mono);
+  font-size: 12px;
+  width: fit-content;
+  border-radius: 4px;
+}
+.pdiag .pd-connections summary:hover {
+  color: var(--pd-ink);
+}
+.pdiag .pd-connections summary:focus-visible {
+  outline: 2px solid var(--pd-accent);
+  outline-offset: 2px;
+}
+.pdiag .pd-connections ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--pd-ink);
+}
+.pdiag .pd-connections li {
+  margin: 2px 0;
+}
+.pdiag .pd-conn-label {
+  font-family: var(--pd-mono);
+  font-size: 12px;
+  color: var(--pd-muted);
+  margin-left: 8px;
+}
+/* graph with "layout": "auto": boxes and routes from lib/diagram-layout.ts */
+.pdiag .pd-ascale {
+  margin: 0 auto;
+}
+.pdiag .pd-agraph {
+  position: relative;
+}
+.pdiag .pd-agraph .pd-node {
+  position: absolute;
+  min-width: 0;
+  padding: 11px 14px;
+}
+.pdiag .pd-agraph .pd-node:hover {
+  transform: none;
+  box-shadow: none;
+}
+.pdiag .pd-agraph .pd-node:focus-visible {
+  outline: 2px solid var(--pd-accent);
+  outline-offset: 2px;
+}
+.pdiag .pd-anarrow .pd-node .pd-ic {
+  display: none;
+}
+.pdiag .pd-anarrow .pd-node.t-blue,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-blue {
+  border-left: 3px solid var(--pd-blue);
+}
+.pdiag .pd-anarrow .pd-node.t-green,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-green {
+  border-left: 3px solid var(--pd-green);
+}
+.pdiag .pd-anarrow .pd-node.t-violet,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-violet {
+  border-left: 3px solid var(--pd-violet);
+}
+.pdiag .pd-anarrow .pd-node.t-red,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-red {
+  border-left: 3px solid var(--pd-red);
+}
+.pdiag .pd-anarrow .pd-node.t-amber,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-amber {
+  border-left: 3px solid var(--pd-amber);
+}
+.pdiag .pd-anarrow .pd-node.t-accent,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-accent {
+  border-left: 3px solid var(--pd-accent);
+}
+.pdiag .pd-anarrow .pd-node.t-slate,
+.pdiag .pd-agraph .pd-node.pd-noicon.t-slate {
+  border-left: 3px solid var(--pd-slate);
+}
+.pdiag .pd-ntext {
+  min-width: 0;
+}
+.pdiag .pd-agraph .pd-lab,
+.pdiag .pd-agraph .pd-sub {
+  overflow-wrap: break-word;
+}
+.pdiag .pd-elabel rect {
+  fill: var(--pd-bg);
+}
+.pdiag .pd-agraph .pd-edge-label {
+  stroke: none;
+}
+.pdiag .pd-agraph.pd-dim .pd-elabel:not(.hot) rect {
+  opacity: 0.6;
+}
+.pdiag .pd-agraph.pd-dim .pd-edge-label:not(.hot) {
+  opacity: 0.1;
+}
+.pdiag .pd-agraph.pd-dim .pd-node.pd-faded {
+  opacity: 0.34;
+}
+.pdiag .pd-agraph.pd-dim .pd-edge:not(.hot) {
+  opacity: 0.1;
+}
+.pd-dialog {
+  width: min(96vw, 1400px);
+  height: min(92vh, 1000px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+}
+.pd-dialog::backdrop {
+  background: rgba(12, 12, 12, 0.55);
+}
+.pd-dialog .pd-dialog-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  box-shadow: none;
+}
+.pd-dialog .pd-dialog-bar {
+  flex-wrap: wrap;
+}
+.pd-dialog .pd-dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--pd-line);
+  border-radius: 10px;
+  background: var(--pd-card);
+  padding: 12px;
+  cursor: grab;
+  display: flex;
+}
+.pd-dialog .pd-dialog-body:active {
+  cursor: grabbing;
+}
+.pd-dialog .pd-dialog-detail {
+  margin: 10px 0 0;
+  min-height: 2.6em;
+}
+.pd-dialog .pd-elabel rect {
+  fill: var(--pd-card);
+}
+.pd-dialog .pd-zoom {
+  margin: auto;
+  flex: none;
+}
+/* sequence: lifelines and numbered messages; a list on narrow columns */
+.pdiag .pd-seq-scroll {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-x: auto;
+}
+.pdiag .pd-seq-svg {
+  display: block;
+  overflow: visible;
+}
+.pdiag .pd-seq-actors {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.pdiag .pd-seq-actor {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line2);
+  border-radius: 11px;
+  padding: 6px 10px;
+}
+.pdiag .pd-seq-actor .pd-lab {
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.pdiag .pd-seq-actor .pd-lab span,
+.pdiag .pd-seq-actor .pd-sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pdiag .pd-seq-actor .pd-sub {
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.pdiag .pd-seq-actor.t-blue {
+  border-top: 3px solid var(--pd-blue);
+}
+.pdiag .pd-seq-actor.t-green {
+  border-top: 3px solid var(--pd-green);
+}
+.pdiag .pd-seq-actor.t-violet {
+  border-top: 3px solid var(--pd-violet);
+}
+.pdiag .pd-seq-actor.t-red {
+  border-top: 3px solid var(--pd-red);
+}
+.pdiag .pd-seq-actor.t-amber {
+  border-top: 3px solid var(--pd-amber);
+}
+.pdiag .pd-seq-actor.t-accent {
+  border-top: 3px solid var(--pd-accent);
+}
+.pdiag .pd-seq-actor.t-slate {
+  border-top: 3px solid var(--pd-slate);
+}
+.pdiag .pd-lifeline {
+  stroke: var(--pd-line2);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.pdiag .pd-seq-line line,
+.pdiag .pd-seq-line path {
+  stroke: var(--pd-slate);
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pdiag .pd-seq-line .pd-seq-head {
+  fill: var(--pd-slate);
+}
+.pdiag .pd-seq-line.k-return .pd-seq-self,
+.pdiag .pd-seq-line.k-return line {
+  stroke-dasharray: 6 4;
+}
+.pdiag .pd-seq-line.k-retry line,
+.pdiag .pd-seq-line.k-retry path:first-child {
+  stroke: var(--pd-amber);
+  stroke-dasharray: 1.5 4;
+}
+.pdiag .pd-seq-line.k-retry .pd-seq-head {
+  fill: var(--pd-amber);
+  stroke: var(--pd-amber);
+}
+.pdiag .pd-seq-line.k-error line,
+.pdiag .pd-seq-line.k-error path {
+  stroke: var(--pd-red);
+}
+.pdiag .pd-seq-line.k-error .pd-seq-head {
+  fill: var(--pd-red);
+}
+.pdiag .pd-seq-line.hot line,
+.pdiag .pd-seq-line.hot path {
+  stroke: var(--pd-accent);
+}
+.pdiag .pd-seq-line.hot .pd-seq-head {
+  fill: var(--pd-accent);
+}
+.pdiag .pd-seq-label {
+  font-size: 12.5px;
+  fill: var(--pd-ink);
+}
+.pdiag .pd-seq-label.k-error {
+  fill: var(--pd-red-ink);
+}
+.pdiag .pd-seq-num {
+  font-family: var(--pd-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--pd-accent-ink);
+}
+.pdiag .pd-seq-dur {
+  font-family: var(--pd-mono);
+  font-size: 11.5px;
+  fill: var(--pd-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pdiag .pd-seq-line {
+  transition: opacity 0.2s;
+}
+/* Stepping: other rows fade their arrows; their text turns muted, which keeps 4.5:1. */
+.pdiag .pd-seq-row.is-dim .pd-seq-line {
+  opacity: 0.3;
+}
+.pdiag .pd-seq-row.is-dim .pd-seq-label,
+.pdiag .pd-seq-row.is-dim .pd-seq-num,
+.pdiag .pd-seq-row.is-dim .pd-seq-dur {
+  fill: var(--pd-muted);
+}
+.pdiag .pd-seq-row.is-current .pd-seq-label {
+  font-weight: 650;
+}
+.pdiag .pd-seq-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.pdiag .pd-seq-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  transition: opacity 0.2s;
+}
+.pdiag .pd-seq-item .pd-step-number {
+  margin-top: 4px;
+}
+.pdiag .pd-seq-item .pd-step-number::after {
+  display: none;
+}
+.pdiag .pd-seq-body {
+  min-width: 0;
+  background: var(--pd-card);
+  border: 1px solid var(--pd-line2);
+  border-left: 3px solid var(--pd-slate);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.pdiag .pd-seq-item.k-return .pd-seq-body {
+  border-left-style: dashed;
+}
+.pdiag .pd-seq-item.k-retry .pd-seq-body {
+  border-left-style: dotted;
+  border-left-color: var(--pd-amber);
+}
+.pdiag .pd-seq-item.k-error .pd-seq-body {
+  border-left-color: var(--pd-red);
+}
+.pdiag .pd-seq-item.is-back .pd-seq-body {
+  margin-left: 22px;
+}
+.pdiag .pd-seq-route {
+  font-family: var(--pd-mono);
+  font-size: 11.5px;
+  color: var(--pd-muted);
+  overflow-wrap: anywhere;
+}
+.pdiag .pd-seq-text {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.pdiag .pd-seq-meta {
+  font-family: var(--pd-mono);
+  font-size: 11.5px;
+  color: var(--pd-muted);
+  margin-top: 3px;
+}
+.pdiag .pd-seq-item.k-error .pd-seq-meta {
+  color: var(--pd-red-ink);
+}
+.pdiag .pd-seq-item.is-dim .pd-seq-text {
+  color: var(--pd-muted);
+  font-weight: 500;
+}
+.pdiag .pd-seq-item.is-dim .pd-seq-body {
+  border-color: var(--pd-line);
+}
+.pdiag .pd-seq-item.is-dim .pd-step-number {
+  color: var(--pd-muted);
+}
+.pdiag .pd-seq-item.is-current .pd-seq-body {
+  border-top-color: var(--pd-accent);
+  border-right-color: var(--pd-accent);
+  border-bottom-color: var(--pd-accent);
+}
+.pdiag .pd-legend .pd-seq-line line {
+  stroke-width: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdiag .pd-seq-line {
+    transition: none;
+  }
+}
