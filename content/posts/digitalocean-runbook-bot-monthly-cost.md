@@ -250,15 +250,17 @@ At three usage levels, with 30 days in a month:
 
 ```chart
 {
-  "type": "line",
+  "type": "stacked-bar",
   "title": "Monthly cost of the runbook bot",
   "unit": "$",
-  "caption": "List prices, Dec 2026. Tokens: measured means per answer (n=100). OpenSearch: the smallest plan, which DigitalOcean picked for our 23 KB of runbooks.",
+  "precision": 2,
+  "caption": "List prices, Dec 2026. Tokens: measured means per answer (n=100). OpenSearch: the smallest plan, which DigitalOcean picked for our 23 KB of runbooks. Totals are the sum of the two parts.",
   "x": ["20 questions/day", "200 questions/day", "2,000 questions/day"],
   "series": [
-    { "name": "Retrieve-then-answer", "data": [19.90, 22.59, 49.51], "color": "#10b981" },
-    { "name": "OpenSearch alone", "data": [19.60, 19.60, 19.60], "color": "#94a3b8", "dash": "6 5" }
-  ]
+    { "name": "OpenSearch", "data": [19.6, 19.6, 19.6] },
+    { "name": "Tokens", "data": [0.3, 2.99, 29.91] }
+  ],
+  "showPercentages": true
 }
 ```
 

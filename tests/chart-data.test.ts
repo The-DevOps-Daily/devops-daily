@@ -7,6 +7,7 @@ import { parseMarkdown } from '@/lib/markdown';
 import { toPortableMarkdown } from '@/lib/portable-markdown';
 import { findBlocks } from '@/lib/post-blocks';
 import {
+  CHART_TYPES,
   chartIssues,
   chartColor,
   contrastRatio,
@@ -18,6 +19,7 @@ import { chartCsv, chartStaticHtml, chartSummary, chartTable, csvFileName } from
 import { stepPoint, type ChartPoint } from '@/components/chart-tooltip';
 import { PostChart } from '@/components/post-chart-blocks';
 import { DiagramBlock, DIAGRAM_STYLES } from '@/components/post-diagram-blocks';
+import { BENCHMARK_FIXTURES } from './fixtures/benchmark-charts';
 
 const BAR: ChartSpec = {
   type: 'bar',
@@ -264,18 +266,43 @@ function contentFiles(dir: string): string[] {
 
 const BROKEN = /="[^"]*\b(NaN|undefined|Infinity)\b[^"]*"|>[^<]*\b(NaN|undefined)\b[^<]*</;
 
+const VARIANTS: Record<string, object> = {
+  interval: { log: true },
+  slope: {
+    x: ['a', 'b', 'c'],
+    series: [{ name: 's', data: [1, 3, 2] }],
+    showDelta: false,
+    summaryStatistic: 'median',
+  },
+  'stacked-bar': { normalized: true, showTotals: false },
+  bar: { refs: [{ value: 100, label: 'budget' }] },
+  facets: { sharedScale: false },
+};
+
 describe('every chart and diagram in content/', () => {
   const blocks = contentFiles(join(process.cwd(), 'content')).flatMap((file) => {
     const text = readFileSync(file, 'utf8');
     return /```(chart|diagram)/.test(text) ? findBlocks(text).map((b) => ({ ...b, file })) : [];
   });
-  const charts = blocks.flatMap((b) => {
-    const spec = b.kind === 'chart' ? parseChartSpec(b.body) : null;
-    return spec ? [{ ...b, spec }] : [];
-  });
+  const charts = [
+    ...blocks.flatMap((b) => {
+      const spec = b.kind === 'chart' ? parseChartSpec(b.body) : null;
+      return spec ? [{ ...b, spec }] : [];
+    }),
+    // Every chart type renders here even before a post uses it.
+    ...Object.entries(BENCHMARK_FIXTURES).flatMap(([name, fixture]) =>
+      [fixture, { ...fixture, title: `${name} variant`, ...VARIANTS[fixture.type] }].map((f) => ({
+        file: `fixture ${name}`,
+        line: 0,
+        spec: parseChartSpec(JSON.stringify(f)) as ChartSpec,
+      }))
+    ),
+  ];
 
-  it('finds the published charts', () => {
+  it('finds the published charts and covers every chart type', () => {
     expect(charts.length).toBeGreaterThan(100);
+    expect(charts.every((c) => c.spec)).toBe(true);
+    expect(new Set(charts.map((c) => c.spec.type))).toEqual(new Set(CHART_TYPES));
   });
 
   it('renders each chart on desktop and phone widths without NaN or undefined', () => {

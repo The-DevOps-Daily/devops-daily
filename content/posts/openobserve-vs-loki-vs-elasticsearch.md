@@ -205,6 +205,34 @@ Elasticsearch led on anything an index can answer, Loki only where its labels di
 
 Times are measured by the client and include the network round trip. For Q2 and Q7, Loki searches the whole line for a substring while the others match one field; the generator checks that the answers are the same on this dataset.
 
+```chart
+{
+  "type": "facets",
+  "chart": "bar",
+  "title": "Warm query latency, p50 of 30 rounds",
+  "unit": "ms",
+  "log": true,
+  "caption": "Client-side time including the network round trip. One panel per query, all on the same log scale. Loki took 7 to 41 s on every query except Q8.",
+  "method": "2 untimed passes, then 30 rounds of all 8 queries in a new random order every round, on s-4vcpu-8gb engine droplets.",
+  "source": { "label": "Benchmark repository", "url": "https://github.com/The-DevOps-Daily/log-engine-benchmark" },
+  "panels": [
+    { "title": "Q1 exact match", "rows": [{ "label": "Elasticsearch", "value": 11.8 }, { "label": "Loki", "value": 20121 }, { "label": "OpenObserve", "value": 201.4 }] },
+    { "title": "Q2 full text", "rows": [{ "label": "Elasticsearch", "value": 9.4 }, { "label": "Loki", "value": 20799 }, { "label": "OpenObserve", "value": 23.5 }] },
+    { "title": "Q3 count of one hour", "rows": [{ "label": "Elasticsearch", "value": 8.8 }, { "label": "Loki", "value": 7283 }, { "label": "OpenObserve", "value": 12.0 }] },
+    { "title": "Q4 top-N by status", "rows": [{ "label": "Elasticsearch", "value": 1576 }, { "label": "Loki", "value": 38909 }, { "label": "OpenObserve", "value": 663.0 }] },
+    { "title": "Q5 top 10 URIs", "rows": [{ "label": "Elasticsearch", "value": 174.6 }, { "label": "Loki", "value": 40855 }, { "label": "OpenObserve", "value": 854.6 }] },
+    { "title": "Q6 regex on uri", "rows": [{ "label": "Elasticsearch", "value": 16.2 }, { "label": "Loki", "value": 20796 }, { "label": "OpenObserve", "value": 981.7 }] },
+    { "title": "Q7 one request_id", "rows": [{ "label": "Elasticsearch", "value": 11.6 }, { "label": "Loki", "value": 18822 }, { "label": "OpenObserve", "value": 65.5 }] },
+    { "title": "Q8 newest 100 lines of checkout", "rows": [{ "label": "Elasticsearch", "value": 47.9 }, { "label": "Loki", "value": 35.5 }, { "label": "OpenObserve", "value": 41.3 }] }
+  ],
+  "colors": [
+    { "name": "OpenObserve", "color": "#8b5cf6" },
+    { "name": "Loki", "color": "#10b981" },
+    { "name": "Elasticsearch", "color": "#f59e0b" }
+  ]
+}
+```
+
 | Warm, ms (p50 / p95)              | Elasticsearch     | Loki            | OpenObserve       |
 | --------------------------------- | ----------------- | --------------- | ----------------- |
 | Q1 exact match: `status = 502`    | **11.8 / 16.0**   | 20,121 / 22,483 | 201.4 / 272.1     |

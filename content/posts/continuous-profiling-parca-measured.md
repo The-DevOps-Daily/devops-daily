@@ -174,16 +174,22 @@ A compiled `*regexp.Regexp` is safe for concurrent use, so this needs no locking
 
 ```chart
 {
-  "type": "dots",
-  "title": "Service CPU at 200 requests/s, each dot one 60 s run",
+  "type": "slope",
+  "title": "Service CPU at 200 requests/s, before and after the fix, agent off",
   "unit": " cores",
-  "caption": "Cgroup CPU of the service, 5 runs per cell, s-4vcpu-8gb droplet (shared vCPU), kernel 6.8. The marker is the median. Raw data: results/runs/ in the repo.",
+  "precision": 3,
+  "caption": "Cgroup CPU of the service in each of the 5 repetitions: one 60 s run of each build, agent off, s-4vcpu-8gb droplet (shared vCPU), kernel 6.8. A line joins the two runs of one repetition. Raw data: results/runs/ in the repo.",
+  "source": { "label": "Benchmark repository", "url": "https://github.com/The-DevOps-Daily/continuous-profiling-demo" },
+  "x": ["Before fix", "After fix"],
   "series": [
-    { "name": "Before, agent off", "samples": [1.041, 1.02, 0.902, 0.995, 0.916], "median": 0.995, "color": "#ef4444" },
-    { "name": "Before, agent on", "samples": [1.14, 0.95, 1.139, 1.044, 0.87], "median": 1.044, "color": "#f97316" },
-    { "name": "After, agent off", "samples": [0.388, 0.378, 0.35, 0.414, 0.389], "median": 0.388, "color": "#10b981" },
-    { "name": "After, agent on", "samples": [0.429, 0.396, 0.372, 0.393, 0.321], "median": 0.393, "color": "#38bdf8" }
-  ]
+    { "name": "Rep 1", "data": [1.040599, 0.387958] },
+    { "name": "Rep 2", "data": [1.020219, 0.377831] },
+    { "name": "Rep 3", "data": [0.901724, 0.350223] },
+    { "name": "Rep 4", "data": [0.995188, 0.414086] },
+    { "name": "Rep 5", "data": [0.916231, 0.388663] }
+  ],
+  "showDelta": true,
+  "summaryStatistic": "mean"
 }
 ```
 
