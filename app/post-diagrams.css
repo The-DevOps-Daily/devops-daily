@@ -1271,6 +1271,9 @@
   margin: 10px 0 0;
   min-height: 2.6em;
 }
+.pd-dialog .pd-elabel rect {
+  fill: var(--pd-card);
+}
 .pd-dialog .pd-zoom {
   margin: auto;
   flex: none;

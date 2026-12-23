@@ -351,15 +351,17 @@ function Fullscreen({
             </div>
           </div>
         </div>
-        <p className="pd-detail pd-dialog-detail" aria-live="polite">
-          {shown ? (
-            <>
-              <b>{shown.label}</b> {shown.detail}
-            </>
-          ) : (
-            '\u00a0'
-          )}
-        </p>
+        {spec.nodes.some((n) => n.detail) && (
+          <p className="pd-detail pd-dialog-detail" aria-live="polite">
+            {shown ? (
+              <>
+                <b>{shown.label}</b> {shown.detail}
+              </>
+            ) : (
+              <span className="pd-detail-hint">Select a node to see what it does.</span>
+            )}
+          </p>
+        )}
       </div>
     </dialog>
   );
