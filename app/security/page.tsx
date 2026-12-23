@@ -62,7 +62,7 @@ export default function SecurityPage() {
         kevDate
         empty="CISA added no CVEs to its Known Exploited Vulnerabilities catalog in the last 7 days."
       >
-        {snap.kevDaily && <KevSparkline days={snap.kevDaily} />}
+        {snap.kevDaily && <KevSparkline days={snap.kevDaily} asOf={snap.kevDailyAt} />}
       </SecurityList>
 
       <SecurityList
