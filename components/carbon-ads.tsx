@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Megaphone } from 'lucide-react';
 import { onIdle } from '@/lib/idle';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,9 @@ const SCRIPT_ID = '_carbonads_js';
 const SCRIPT_SRC =
   '//cdn.carbonads.com/carbon.js?serve=CE7DL53M&placement=bobbyilievcom&format=cover';
 const HOLDER_ID = 'carbon-ads-holder';
+
+// The one Carbon script tag of the page, kept across client navigations.
+let carbonScript: HTMLScriptElement | null = null;
 
 declare global {
   interface Window {
@@ -41,33 +44,33 @@ export function CarbonAds({ className }: CarbonAdsProps) {
   // tag and the ad that carbon.js inserts next to it are managed here.
   const slotRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // A layout effect, so the cleanup parks the script before React takes the
+  // slot out of the document.
+  useLayoutEffect(() => {
     const slot = slotRef.current;
     if (!slot) return;
 
     const load = () => {
-      const existing = document.getElementById(SCRIPT_ID);
-      if (existing) {
+      if (carbonScript) {
         // Moving an already loaded script does not run it again.
-        slot.appendChild(existing);
+        slot.appendChild(carbonScript);
         // After a client navigation: ask the loaded script for a new ad here.
         // While it is still loading, it inserts the ad here when it runs.
         window._carbonads?.refresh?.();
         return;
       }
-      const script = document.createElement('script');
-      script.async = true;
-      script.src = SCRIPT_SRC;
-      script.id = SCRIPT_ID;
-      slot.appendChild(script);
+      carbonScript = document.createElement('script');
+      carbonScript.async = true;
+      carbonScript.src = SCRIPT_SRC;
+      carbonScript.id = SCRIPT_ID;
+      slot.appendChild(carbonScript);
     };
     // Load the ad once hydration is done, so it does not delay early taps.
     const cancel = onIdle(load, { timeout: 3000, fallbackMs: 1500 });
 
     return () => {
       cancel();
-      const script = document.getElementById(SCRIPT_ID);
-      if (script && slot.contains(script)) holder().appendChild(script);
+      if (carbonScript && slot.contains(carbonScript)) holder().appendChild(carbonScript);
     };
   }, []);
 
