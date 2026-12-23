@@ -4,14 +4,7 @@
   "title": "Helm vs Kustomize",
   "description": "A detailed comparison of Helm and Kustomize for Kubernetes configuration management. Covers templating vs overlays, packaging, GitOps compatibility, and real-world use cases to help you choose the right tool for managing K8s manifests.",
   "category": "Kubernetes Configuration",
-  "tags": [
-    "Helm",
-    "Kustomize",
-    "Kubernetes",
-    "K8s",
-    "GitOps",
-    "DevOps"
-  ],
+  "tags": ["Helm", "Kustomize", "Kubernetes", "K8s", "GitOps", "DevOps"],
   "createdDate": "2026-04-14T10:00:00Z",
   "updatedDate": "2026-04-14T10:00:00Z",
   "estimatedReadTime": "10 min read",
@@ -294,14 +287,7 @@
     "toolBScore": 3.9,
     "recommendation": "Use Helm for installing third-party charts, building reusable packages, and teams that need release management. Use Kustomize for your own application manifests, GitOps workflows, and teams that prefer plain YAML over templating. The best answer for most teams is to use both."
   },
-  "relatedTags": [
-    "Helm",
-    "Kustomize",
-    "Kubernetes",
-    "GitOps",
-    "Containers",
-    "DevOps"
-  ],
+  "relatedTags": ["Helm", "Kustomize", "Kubernetes", "GitOps", "Containers", "DevOps"],
   "relatedLinks": [
     {
       "label": "Helm Charts and Kubernetes Package Management",
@@ -314,6 +300,10 @@
     {
       "label": "How to Publish a Helm Chart",
       "href": "/posts/how-to-publish-helm-chart"
+    },
+    {
+      "label": "Kubernetes 1.38 IP Validation: Scan Charts Before Upgrading",
+      "href": "/posts/kubernetes-1-38-ip-validation"
     },
     {
       "label": "Kubernetes ConfigMaps and Secrets: Configure Apps Without Rebuilds",
