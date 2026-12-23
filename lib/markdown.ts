@@ -7,7 +7,8 @@ import { AFFILIATE_LINK_PATTERNS } from './affiliate-links';
 import { parseChartSpec } from './post-charts';
 import { chartStaticHtml } from './chart-data';
 import { parseTerminalSpec, parseTabsSpec } from './post-interactive';
-import { parseDiagramSpec } from './post-diagram';
+import { parseDiagramSpec, type DiagramSpec } from './post-diagram';
+import { diagramStaticHtml } from './post-diagram-static';
 
 // Import specific languages for better support
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -237,8 +238,13 @@ marked.use({
       if (fence) {
         if (fence.valid(text)) {
           const data = JSON.parse(text);
-          // Charts carry their data table, readable before (or without) JavaScript.
-          const inner = lang === 'chart' ? chartStaticHtml(data) : '';
+          // Charts carry their data table and diagrams their text, readable before (or without) JavaScript.
+          const inner =
+            lang === 'chart'
+              ? chartStaticHtml(data)
+              : lang === 'diagram'
+                ? diagramStaticHtml(parseDiagramSpec(text) as DiagramSpec)
+                : '';
           return `<div class="${fence.className} not-prose" ${fence.attr}="${escapeHtml(JSON.stringify(data))}">${inner}</div>`;
         }
         // malformed or incomplete spec: a visible code block makes the
@@ -370,7 +376,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     'em', 'strong', 'del', 's', 'b', 'i', 'u', 'mark', 'small', 'sub', 'sup', 'kbd', 'abbr', 'br', 'hr',
     'span', 'div', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
     'dl', 'dt', 'dd', 'details', 'summary', 'figure', 'figcaption', 'input', 'button', 'svg', 'path', 'circle',
-    'video', 'source',
+    'video', 'source', 'time',
   ],
   allowedAttributes: {
     '*': ['class', 'id', 'title', 'aria-hidden', 'aria-label', 'role'],
@@ -388,6 +394,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     details: ['open'],
     video: ['src', 'poster', 'controls', 'preload', 'playsinline', 'muted', 'loop', 'width', 'height'],
     source: ['src', 'type'],
+    time: ['datetime'],
   },
   // Keep attribute case: the SVG viewBox on heading and callout icons must survive.
   parser: { lowerCaseAttributeNames: false },

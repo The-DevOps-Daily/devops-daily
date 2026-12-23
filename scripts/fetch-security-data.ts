@@ -266,6 +266,7 @@ export async function fetchAll(
       latestCritical,
       stats,
       kevDaily: allKev ? kevDays(allKev, now) : null,
+      kevDailyAt: allKev ? now.toISOString() : null,
       patchFirst: patch,
     },
     kev: allKev,
@@ -352,6 +353,7 @@ async function main() {
       latestCritical: null,
       stats: null,
       kevDaily: null,
+      kevDailyAt: null,
       patchFirst: null,
     };
   }

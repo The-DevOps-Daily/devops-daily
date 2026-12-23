@@ -22,6 +22,7 @@ import {
   median,
   percentile,
 } from './post-charts';
+import { formatTimelineDate } from './post-diagram';
 import { chartTable } from './chart-data';
 
 /** Runs `fn` over the body of every fence with the given language. */
@@ -90,7 +91,13 @@ interface DiagramSpec {
   flow?: DiagramNode[];
   columns?: DiagramNode[][];
   edges?: Array<[string, string, string?]>;
+  layout?: string;
+  actors?: Array<{ id?: string; label?: string }>;
+  messages?: Array<{ from?: string; to?: string; label?: string; kind?: string; duration?: string }>;
+  events?: Array<{ date?: string; label?: string; note?: string }>;
 }
+
+const MESSAGE_KIND: Record<string, string> = { return: 'response', error: 'error', retry: 'retry' };
 
 function nodeText(node: DiagramNode): string {
   const label = node.label ?? '';
@@ -127,8 +134,21 @@ function diagramToMarkdown(body: string): string {
   if (spec.title) out.push(`**${spec.title}**`, '');
   if (spec.goal) out.push(`*Goal: ${spec.goal}*`, '');
 
-  if (spec.type === 'graph') {
-    const nodes = (spec.columns ?? []).flat();
+  if (spec.type === 'timeline') {
+    for (const ev of spec.events ?? []) {
+      if (!ev?.date || !ev.label) continue;
+      out.push(`- **${formatTimelineDate(ev.date)}**: ${ev.label}${ev.note ? `. ${ev.note}` : ''}`);
+    }
+  } else if (spec.type === 'sequence') {
+    const actor = new Map((spec.actors ?? []).map((a) => [a.id, a.label ?? a.id]));
+    (spec.messages ?? []).forEach((m, i) => {
+      const extra = [MESSAGE_KIND[m.kind ?? ''], m.duration].filter(Boolean).join(', ');
+      out.push(
+        `${i + 1}. ${actor.get(m.from) ?? m.from} -> ${actor.get(m.to) ?? m.to}: ${m.label ?? ''}${extra ? ` (${extra})` : ''}`
+      );
+    });
+  } else if (spec.type === 'graph') {
+    const nodes = spec.layout === 'auto' ? (spec.nodes ?? []) : (spec.columns ?? []).flat();
     const labelOf = new Map(nodes.filter((n) => n.id).map((n) => [n.id as string, n.label ?? n.id]));
     out.push(...numbered(nodes));
     const edges = (spec.edges ?? []).filter((e) => Array.isArray(e) && e.length >= 2);
@@ -180,6 +200,7 @@ interface ChartSpec {
   x?: Array<string | number>;
   series?: Array<{ name?: string; data?: Array<number | null>; samples?: number[]; median?: number }>;
   refs?: Array<{ value?: number; label?: string }>;
+  annotations?: Array<{ x?: string | number; label?: string }>;
   method?: string;
   source?: { label?: string; url?: string };
 }
@@ -248,6 +269,12 @@ function chartToMarkdown(body: string): string {
   for (const ref of spec.refs ?? []) {
     if (ref && ref.value !== undefined) {
       out.push('', `*${ref.label ?? 'Reference'}: ${withUnit(ref.value, unit)}*`);
+    }
+  }
+
+  if (spec.type === 'line') {
+    for (const a of spec.annotations ?? []) {
+      if (a?.label && a.x !== undefined) out.push('', `*At ${a.x}: ${a.label}*`);
     }
   }
 

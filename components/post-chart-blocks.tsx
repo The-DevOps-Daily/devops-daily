@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
+import { useContainerWidth } from '@/components/use-container-width';
 import {
+  annotationIndex,
   type ChartSpec,
   type BarChartSpec,
   type LineChartSpec,
@@ -333,7 +335,7 @@ function BarChart({ spec, width, label, describedBy }: ChartProps<BarChartSpec>)
 function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec>) {
   const series = spec.series;
   const narrow = width < NARROW;
-  const height = narrow ? 240 : 300;
+  const baseHeight = narrow ? 240 : 300;
   const padR = narrow ? 10 : 18;
   const padB = 34;
   const points = Math.max(...series.map((s) => s.data.length));
@@ -347,7 +349,13 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
     ? logAxisTicks([...data, ...(spec.refs ?? []).map((r) => r.value).filter((v) => v > 0)])
     : null;
   const refs = (spec.refs ?? []).filter((r) => !logAxis || r.value > 0);
-  const padT = logAxis ? 26 : 12;
+  const annotations = (spec.annotations ?? [])
+    .filter((a) => typeof a?.label === 'string')
+    .map((a) => ({ ...a, i: annotationIndex(spec, a.x) }))
+    .filter((a) => a.i >= 0 && a.i < points)
+    .sort((a, b) => a.i - b.i);
+  const annotationRows: number[] = [];
+  const padTop = logAxis ? 26 : 12;
   const all = [...data, ...refs.map((r) => r.value)];
   let yTicks: number[];
   let scaleY: (v: number) => number;
@@ -370,6 +378,25 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
   const padL = Math.min(108, Math.max(44, longestYLabel * 7 + 14));
   const plotW = width - padL - padR;
   const x = (i: number) => padL + (i / Math.max(1, points - 1)) * plotW;
+  // Annotation labels sit above the plot, one row each until they stop overlapping.
+  const annotationText = annotations.map((a) => {
+    const w = a.label.length * 6.3 + 6;
+    const cx = x(a.i);
+    const anchor: 'start' | 'middle' | 'end' =
+      cx - w / 2 < 0 ? 'start' : cx + w / 2 > width ? 'end' : 'middle';
+    const left = anchor === 'start' ? cx - 3 : anchor === 'end' ? cx - w + 3 : cx - w / 2;
+    return { anchor, left, right: left + w };
+  });
+  const rowEnds: number[] = [];
+  annotationText.forEach((t) => {
+    let row = rowEnds.findIndex((end) => t.left > end + 6);
+    if (row < 0) row = rowEnds.length;
+    rowEnds[row] = t.right;
+    annotationRows.push(row);
+  });
+  // The plot keeps its height; the labels add rows above it.
+  const padT = padTop + rowEnds.length * 15;
+  const height = baseHeight + rowEnds.length * 15;
   const y = (v: number) => padT + (1 - scaleY(v)) * (height - padT - padB);
   const labels = (spec.x ?? [...Array(points).keys()].map((i) => i + 1)).slice(0, points);
   const slot = Math.max(44, Math.max(...labels.map((l) => String(l).length)) * 6.6 + 14);
@@ -391,17 +418,21 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
     const present = series.flatMap((s, si) =>
       s.data[i] == null ? [] : [{ si, v: s.data[i] as number }]
     );
-    if (present.length === 0) continue;
+    const noted = annotations.some((a) => a.i === i);
+    if (present.length === 0 && !noted) continue;
     chartPoints.push({
       x: x(i),
-      y: Math.min(...present.map((p) => y(p.v))),
+      y: present.length ? Math.min(...present.map((p) => y(p.v))) : height - padB,
       group: 0,
       title: String(labels[i] ?? i + 1),
-      lines: series.map((s, si) => ({
-        name: s.name,
-        value: s.data[i] == null ? 'no value' : fmt.exact(s.data[i] as number),
-        color: colorOf(si),
-      })),
+      lines: [
+        ...series.map((s, si) => ({
+          name: s.name,
+          value: s.data[i] == null ? 'no value' : fmt.exact(s.data[i] as number),
+          color: colorOf(si),
+        })),
+        ...annotations.filter((a) => a.i === i).map((a) => ({ value: a.label })),
+      ],
       marks: present.map((p) => ({ x: x(i), y: y(p.v) })),
       guide: 'x',
     });
@@ -457,6 +488,34 @@ function LineChart({ spec, width, label, describedBy }: ChartProps<LineChartSpec
           </text>
         ) : null
       )}
+      {annotations.map((a, k) => (
+        <g key={`note-${a.i}`}>
+          <line
+            x1={x(a.i)}
+            y1={padTop + annotationRows[k] * 15 + 4}
+            x2={x(a.i)}
+            y2={height - padB}
+            className="stroke-muted-foreground"
+            strokeOpacity={0.7}
+            strokeDasharray="2 3"
+          />
+          <text
+            x={
+              annotationText[k].anchor === 'start'
+                ? x(a.i) - 3
+                : annotationText[k].anchor === 'end'
+                  ? x(a.i) + 3
+                  : x(a.i)
+            }
+            y={padTop + annotationRows[k] * 15}
+            fontSize={11}
+            textAnchor={annotationText[k].anchor}
+            className="fill-muted-foreground"
+          >
+            {a.label}
+          </text>
+        </g>
+      ))}
       {refs.map((ref) => (
         <g key={`ref-${ref.value}`}>
           <line
@@ -1138,27 +1197,6 @@ function ChartFooter({ spec, sourceRel }: { spec: ChartSpec; sourceRel?: string 
 /* ------------------------------------------------------------------ */
 /* figure                                                              */
 /* ------------------------------------------------------------------ */
-
-const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-/** The content width of `ref`, tracked with a ResizeObserver; `initial` until measured. */
-function useContainerWidth(ref: React.RefObject<HTMLElement | null>, initial: number): number {
-  const [width, setWidth] = useState(initial);
-  useIsoLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => {
-      const w = Math.round(el.clientWidth);
-      if (w > 0) setWidth(Math.max(240, w));
-    };
-    update();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return width;
-}
 
 const KIND_LABEL: Record<ChartSpec['type'], string> = {
   bar: 'Bar chart',
