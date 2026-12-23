@@ -131,6 +131,24 @@ Indexing cost $0.0001 at BGE-M3's $0.02 per million tokens, and the pricing page
 
 Each question takes two calls. The first asks the knowledge base retrieve endpoint for the top 3 chunks. The second sends the base instruction, the 3 chunks and the question to `anthropic-claude-5.5-haiku` with `max_tokens` 3000. The retrieve endpoint takes the same API token as the rest of the GenAI API; for a real bot, give it a token scoped to GenAI read only.
 
+```diagram
+{
+  "type": "sequence",
+  "title": "One question, two calls (median times from 100 answers)",
+  "actors": [
+    { "id": "bot", "label": "Runbook bot", "sub": "client" },
+    { "id": "kb", "label": "Knowledge base", "sub": "retrieve endpoint" },
+    { "id": "llm", "label": "Claude Haiku 5.5", "sub": "Serverless Inference" }
+  ],
+  "messages": [
+    { "from": "bot", "to": "kb", "label": "Question, num_results 3" },
+    { "from": "kb", "to": "bot", "label": "Top 3 runbook chunks", "kind": "return", "duration": "0.73 s" },
+    { "from": "bot", "to": "llm", "label": "Instruction, 3 chunks and the question" },
+    { "from": "llm", "to": "bot", "label": "Answer", "kind": "return", "duration": "3.36 s" }
+  ]
+}
+```
+
 ```tabs
 {
   "title": "One question: retrieve, then answer",

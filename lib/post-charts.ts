@@ -95,6 +95,13 @@ export interface BarChartSpec extends ChartBase {
   grouped?: boolean;
 }
 
+/** A labelled moment on a line chart's x axis (a deploy, a disclosure). */
+export interface ChartAnnotation {
+  /** An entry of `x`, or the 1-based point number when the chart has no `x` */
+  x: string | number;
+  label: string;
+}
+
 export interface LineChartSpec extends ChartBase {
   type: 'line';
   x?: Array<string | number>;
@@ -103,6 +110,14 @@ export interface LineChartSpec extends ChartBase {
   log?: boolean;
   /** Horizontal reference lines on the value axis (e.g. an SLO) */
   refs?: ChartRef[];
+  annotations?: ChartAnnotation[];
+}
+
+/** Index of the point an annotation marks, or -1 when it matches none. */
+export function annotationIndex(spec: { x?: Array<string | number>; series: Array<{ data: unknown[] }> }, at: unknown): number {
+  if (spec.x) return spec.x.findIndex((v) => v === at || String(v) === String(at));
+  const points = Math.max(0, ...spec.series.map((s) => (Array.isArray(s.data) ? s.data.length : 0)));
+  return typeof at === 'number' && Number.isInteger(at) && at >= 1 && at <= points ? at - 1 : -1;
 }
 
 export interface DotsChartSpec extends ChartBase {
@@ -366,7 +381,7 @@ export function isHttpUrl(url: unknown): url is string {
 const COMMON_FIELDS = ['type', 'title', 'caption', 'summary', 'method', 'source', 'unit', 'precision', 'displayUnit'];
 const CHART_FIELDS: Record<ChartType, string[]> = {
   bar: [...COMMON_FIELDS, 'rows', 'tickLabel', 'refs', 'series', 'grouped'],
-  line: [...COMMON_FIELDS, 'x', 'series', 'log', 'refs'],
+  line: [...COMMON_FIELDS, 'x', 'series', 'log', 'refs', 'annotations'],
   dots: [...COMMON_FIELDS, 'series', 'log', 'layout', 'showCount', 'showMedian'],
   cdf: [...COMMON_FIELDS, 'series', 'log'],
   interval: [...COMMON_FIELDS, 'rows', 'log'],
@@ -485,6 +500,39 @@ function checkLine(o: Obj, list: IssueList, log: boolean) {
     }
   });
   checkNames(series, list);
+  checkAnnotations(o, list);
+}
+
+function checkAnnotations(o: Obj, list: IssueList) {
+  if (o.annotations === undefined) return;
+  if (!Array.isArray(o.annotations)) {
+    list.fatal('annotations', 'must be an array of { x, label }');
+    return;
+  }
+  const seen = new Map<number, number>();
+  o.annotations.forEach((a, i) => {
+    const path = joinPath('annotations', i);
+    if (!isObj(a)) {
+      list.fatal(path, 'must be an object { x, label }');
+      return;
+    }
+    list.known(a, ['x', 'label'], path);
+    list.string(a, 'label', path, true);
+    if (typeof a.x !== 'string' && !isNum(a.x)) {
+      list.error(joinPath(path, 'x'), 'must be an entry of x (or a point number when there is no x)');
+      return;
+    }
+    if (!Array.isArray(o.series) || !o.series.every((s) => isObj(s) && Array.isArray(s.data))) return;
+    const idx = annotationIndex(o as { x?: Array<string | number>; series: Array<{ data: unknown[] }> }, a.x);
+    if (idx < 0) {
+      list.error(
+        joinPath(path, 'x'),
+        Array.isArray(o.x) ? `${JSON.stringify(a.x)} is not in x` : `${JSON.stringify(a.x)} is not a point number (1 to the number of values)`
+      );
+    } else if (seen.has(idx)) {
+      list.error(joinPath(path, 'x'), `marks the same point as annotations[${seen.get(idx)}]; join the labels`);
+    } else seen.set(idx, i);
+  });
 }
 
 function checkSamples(series: unknown, list: IssueList, log: boolean, dots: boolean, base = 'series', namesRequired = false) {

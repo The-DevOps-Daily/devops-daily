@@ -43,6 +43,7 @@ const EMPTY: SecuritySnapshot = {
   latestCritical: null,
   stats: null,
   kevDaily: null,
+  kevDailyAt: null,
   patchFirst: null,
 };
 
@@ -66,6 +67,7 @@ export function parseSnapshot(raw: unknown): SecuritySnapshot {
     latestCritical: Array.isArray(o.latestCritical) ? o.latestCritical.filter(isListItem) : null,
     stats: isStats(o.stats) ? o.stats : null,
     kevDaily: parseKevDaily(o.kevDaily),
+    kevDailyAt: parseKevDailyAt(o.kevDailyAt, o.kevDaily),
     patchFirst: parsePatchFirst(o.patchFirst),
   };
 }
@@ -81,6 +83,13 @@ function parseKevDaily(v: unknown): KevDay[] | null {
       d.count >= 0
   );
   return ok ? v.map((d) => ({ date: d.date, count: d.count })) : null;
+}
+
+/** The count time, only when it falls on the last counted day. */
+function parseKevDailyAt(at: unknown, daily: unknown): string | null {
+  const days = parseKevDaily(daily);
+  if (!days || typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
+  return at.slice(0, 10) === days.at(-1)!.date ? at : null;
 }
 
 export function loadSnapshot(

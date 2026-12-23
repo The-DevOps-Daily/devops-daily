@@ -1290,7 +1290,8 @@ html {
   --chart-mark: #fbbf24;
 }
 
-/* Build-time chart data (lib/chart-data.ts). Visible without JavaScript;
+/* Build-time chart data (lib/chart-data.ts) and diagram text
+   (lib/post-diagram-static.ts). Visible without JavaScript;
    with it, only screen readers get it until the chart replaces it. */
 .post-chart-static {
   margin: 2rem 0;
@@ -1326,7 +1327,8 @@ html {
   white-space: nowrap;
 }
 @media (scripting: enabled) {
-  .post-chart > .post-chart-static {
+  .post-chart > .post-chart-static,
+  .post-diagram > .post-chart-static {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1338,7 +1340,8 @@ html {
     border: 0;
   }
   /* No invisible focus stop before the chart mounts; its footer has the link. */
-  .post-chart > .post-chart-static a {
+  .post-chart > .post-chart-static a,
+  .post-diagram > .post-chart-static a {
     visibility: hidden;
   }
 }

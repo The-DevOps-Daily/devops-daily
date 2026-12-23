@@ -259,7 +259,7 @@ describe('interactive fence validation', () => {
 
   it('keeps a valid diagram spec as a placeholder', () => {
     const html = parseMarkdown('```diagram\n{"type":"flow","nodes":[{"label":"a"},{"label":"b"}]}\n```');
-    expect(html).toMatch(/<div class="post-diagram not-prose" data-diagram="[^"]+"><\/div>/);
+    expect(html).toMatch(/<div class="post-diagram not-prose" data-diagram="[^"]+"><figure class="post-chart-static"><ol><li>a<\/li><li>b<\/li><\/ol><\/figure><\/div>/);
   });
 });
 
@@ -494,5 +494,61 @@ describe('chartIssues', () => {
       'precision: must be an integer from 0 to 6',
       'displayUnit: needs a time unit (us, ms, s, min, h)',
     ]);
+  });
+});
+
+describe('line chart annotations', () => {
+  const LINE = {
+    type: 'line',
+    unit: 's',
+    x: ['2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'],
+    series: [{ name: 'lag', data: [1, 2, 9, 3] }],
+    annotations: [
+      { x: '2026-05-07', label: 'Public disclosure' },
+      { x: '2026-05-08', label: 'Fix merged' },
+    ],
+  };
+
+  it('accepts annotations on x entries or point numbers', () => {
+    expect(chartIssues(LINE)).toEqual([]);
+    const { x: _x, ...noX } = LINE;
+    expect(chartIssues({ ...noX, annotations: [{ x: 3, label: 'deploy' }] })).toEqual([]);
+  });
+
+  it('reports annotations that mark no point or the same point twice', () => {
+    expect(
+      chartIssues({
+        ...LINE,
+        annotations: [
+          { x: '2026-06-01', label: 'later' },
+          { x: '2026-05-07', label: 'a' },
+          { x: '2026-05-07', label: 'b', color: 'red' },
+          { x: true, label: '' },
+        ],
+      }).map((i) => `${i.path}: ${i.message}`)
+    ).toEqual([
+      'annotations[0].x: "2026-06-01" is not in x',
+      'annotations[2].color: unknown field "color"; allowed: x, label',
+      'annotations[2].x: marks the same point as annotations[1]; join the labels',
+      'annotations[3].label: must be a non-empty string',
+      'annotations[3].x: must be an entry of x (or a point number when there is no x)',
+    ]);
+    expect(chartIssues({ ...LINE, annotations: 'x' })[0].fatal).toBe(true);
+    expect(chartIssues({ type: 'bar', rows: [{ label: 'a', value: 1 }], annotations: [] })[0].message).toMatch(/unknown field/);
+  });
+
+  it('draws the marks and keeps the labels in the static table notes', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { PostChart } = await import('@/components/post-chart-blocks');
+    const spec = parseChartSpec(JSON.stringify(LINE))!;
+    for (const width of [720, 340]) {
+      const svg = renderToStaticMarkup(createElement(PostChart, { spec, initialWidth: width }));
+      expect(svg).toContain('>Public disclosure</text>');
+      expect(svg).toContain('>Fix merged</text>');
+      expect(svg.match(/stroke-dasharray="2 3"/g)).toHaveLength(2);
+    }
+    const html = parseMarkdown('```chart\n' + JSON.stringify(LINE) + '\n```');
+    expect(html).toContain('<p>At 2026-05-07: Public disclosure</p>');
   });
 });

@@ -14,11 +14,13 @@ import {
   parseChartSpec,
   type ChartSpec,
 } from '@/lib/post-charts';
-import { parseDiagramSpec } from '@/lib/post-diagram';
+import { graphNodes, parseDiagramSpec } from '@/lib/post-diagram';
 import { chartCsv, chartStaticHtml, chartSummary, chartTable, csvFileName } from '@/lib/chart-data';
 import { stepPoint, type ChartPoint } from '@/components/chart-tooltip';
 import { PostChart } from '@/components/post-chart-blocks';
-import { DiagramBlock, DIAGRAM_STYLES } from '@/components/post-diagram-blocks';
+import { DiagramBlock } from '@/components/post-diagram-blocks';
+
+const DIAGRAM_STYLES = readFileSync(join(process.cwd(), 'app/post-diagrams.css'), 'utf8');
 import { BENCHMARK_FIXTURES } from './fixtures/benchmark-charts';
 
 const BAR: ChartSpec = {
@@ -232,6 +234,43 @@ describe('chart colors', () => {
     for (const bg of ['#fbfaf7', '#ffffff', '#efeae0'])
       expect(contrastRatio(muted, bg)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('keeps diagram text in accent and tone colors at 4.5:1 in both themes', () => {
+    const [light, dark] = DIAGRAM_STYLES.split('.dark .pdiag{');
+    const token = (css: string, name: string) =>
+      new RegExp(`--pd-${name}:(#[0-9a-f]{6})`).exec(css)![1];
+    // Tinted step-number and fill backgrounds: the tone mixed 16% into the card.
+    const tint = (tone: string, card: string, p = 0.16) =>
+      '#' +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(tone.slice(i, i + 2), 16) * p + parseInt(card.slice(i, i + 2), 16) * (1 - p)
+          )
+            .toString(16)
+            .padStart(2, '0')
+        )
+        .join('');
+    for (const [css, card, bg] of [
+      [light, '#ffffff', '#fbfaf7'],
+      [dark, '#131a24', '#0f141d'],
+    ]) {
+      for (const [ink, tone] of [
+        ['accent-ink', 'accent'],
+        ['green-ink', 'green'],
+        ['red-ink', 'red'],
+        ['amber-ink', 'amber'],
+      ]) {
+        const c = token(css, ink);
+        for (const b of [card, bg, tint(token(css, tone), card)])
+          expect(contrastRatio(c, b), `${ink} ${c} on ${b}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // The accent itself never colors text.
+    expect(DIAGRAM_STYLES).not.toMatch(
+      /\.pd-(step-number|edge-label|seq-num|seq-label)[^{]*\{[^}]*(?:[^-]color|fill):var\(--pd-accent\)/
+    );
+  });
 });
 
 describe('tooltip keyboard navigation', () => {
@@ -323,14 +362,20 @@ describe('every chart and diagram in content/', () => {
     }
   }, 300_000);
 
-  it('renders each diagram, with every graph node focusable', () => {
+  it('renders each diagram at desktop and phone widths, with every graph node focusable', () => {
     for (const b of blocks.filter((x) => x.kind === 'diagram')) {
       const spec = parseDiagramSpec(b.body);
+      expect(spec, `${b.file}:${b.line}`).not.toBeNull();
       if (!spec) continue;
+      for (const width of [720, 500, 340]) {
+        const html = renderToStaticMarkup(
+          createElement(DiagramBlock, { spec, initialWidth: width })
+        );
+        expect(html, `${b.file}:${b.line} at ${width}px`).not.toMatch(BROKEN);
+      }
       const html = renderToStaticMarkup(createElement(DiagramBlock, { spec }));
-      expect(html, `${b.file}:${b.line}`).not.toMatch(BROKEN);
       if (spec.type === 'graph') {
-        const nodes = spec.columns.flat().length;
+        const nodes = graphNodes(spec).length;
         expect(
           html.match(/class="pd-node pd-clickable[^"]*"[^>]*tabindex="0"[^>]*role="button"/g)
             ?.length,

@@ -27,6 +27,7 @@ import {
   patchWhy,
 } from '@/lib/security/patch-first';
 import { daysBetween, timelineEvents } from '@/components/security/cve-article';
+import { KevSparkline } from '@/components/security/kev-sparkline';
 import {
   EMPTY_PARAM,
   getProductPages,
@@ -440,6 +441,33 @@ describe('snapshot', () => {
       parseSnapshot({ ...SNAPSHOT, kevDaily: SNAPSHOT.kevDaily!.map((d) => ({ ...d, count: -1 })) })
         .kevDaily
     ).toBeNull();
+    // The count time is kept only when it falls on the last counted day.
+    expect(parseSnapshot({ ...SNAPSHOT, kevDailyAt: '2026-12-20T05:12:00Z' }).kevDailyAt).toBe(
+      '2026-12-20T05:12:00Z'
+    );
+    expect(
+      parseSnapshot({ ...SNAPSHOT, kevDailyAt: '2026-12-19T05:12:00Z' }).kevDailyAt
+    ).toBeNull();
+    expect(parseSnapshot({ ...SNAPSHOT, kevDailyAt: 'soon' }).kevDailyAt).toBeNull();
+    expect(parseSnapshot(SNAPSHOT).kevDailyAt).toBeNull();
+  });
+
+  it('shows the KEV days with a readable table, a tooltip and the partial current day', () => {
+    const days = SNAPSHOT.kevDaily!;
+    const html = renderToStaticMarkup(
+      createElement(KevSparkline, { days, asOf: '2026-12-20T05:12:00Z' })
+    );
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('role="img"');
+    expect(html).toContain('Today, to 05:12 UTC');
+    expect(html).toContain('<summary');
+    expect(html).toContain('Daily numbers');
+    expect(html.match(/<tr class="border-b border-border\/60">/g)).toHaveLength(30);
+    expect(html).toContain('<time dateTime="2026-12-20">20 Dec 2026 (to 05:12 UTC)</time>');
+    expect(html).toContain('aria-live="polite"');
+    const plain = renderToStaticMarkup(createElement(KevSparkline, { days }));
+    expect(plain).not.toContain('Today, to');
+    expect(plain).toContain('>20 Dec 2026</span>');
   });
 
   it('falls back to no pages when the snapshot is missing', () => {
@@ -518,6 +546,7 @@ describe('build-time fetch', () => {
       latestCritical: null,
       stats: null,
       kevDaily: null,
+      kevDailyAt: null,
     });
   });
 

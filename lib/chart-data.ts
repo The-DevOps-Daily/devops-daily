@@ -8,6 +8,7 @@ import {
   type DotSeries,
   type IntervalRow,
   type StackedBarChartSpec,
+  annotationIndex,
   chartFormat,
   chartSource,
   decimalsOf,
@@ -120,7 +121,12 @@ function exactFormatter(spec: ChartSpec) {
 
 function refNotes(spec: ChartSpec, exact: (v: number) => string): string[] {
   if (spec.type !== 'bar' && spec.type !== 'line') return [];
-  return (spec.refs ?? []).map((r) => `${r.label ?? 'Reference'}: ${exact(r.value)}`);
+  const refs = (spec.refs ?? []).map((r) => `${r.label ?? 'Reference'}: ${exact(r.value)}`);
+  if (spec.type !== 'line') return refs;
+  const notes = (spec.annotations ?? [])
+    .filter((a) => annotationIndex(spec, a.x) >= 0)
+    .map((a) => `At ${String(a.x)}: ${a.label}`);
+  return [...refs, ...notes];
 }
 
 export function chartTable(spec: ChartSpec): ChartTable {

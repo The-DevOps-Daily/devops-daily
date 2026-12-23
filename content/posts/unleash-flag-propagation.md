@@ -288,6 +288,26 @@ In both cases we tested, each failed poll also took about 3 seconds before the S
 response up to twice, waiting 1 s and then 2 s. That is why the direct client polled
 every 18 s instead of every 15 s, and why the backoff steps are 33, 48, 63 s and so on.
 
+```diagram
+{
+  "type": "sequence",
+  "title": "One failed poll behind nginx while Unleash is down (15 s interval)",
+  "actors": [
+    { "id": "sdk", "label": "Node SDK client" },
+    { "id": "nginx", "label": "nginx", "sub": "Unleash killed" }
+  ],
+  "messages": [
+    { "from": "sdk", "to": "nginx", "label": "GET /api/client/features" },
+    { "from": "nginx", "to": "sdk", "label": "502 Bad Gateway", "kind": "error" },
+    { "from": "sdk", "to": "nginx", "label": "Retry", "kind": "retry", "duration": "after 1 s" },
+    { "from": "nginx", "to": "sdk", "label": "502 Bad Gateway", "kind": "error" },
+    { "from": "sdk", "to": "nginx", "label": "Retry", "kind": "retry", "duration": "after 2 s" },
+    { "from": "nginx", "to": "sdk", "label": "502 Bad Gateway", "kind": "error" },
+    { "from": "sdk", "to": "sdk", "label": "Back off one more interval per failure in a row", "duration": "gaps 33, 48, 63 s" }
+  ]
+}
+```
+
 After ten minutes behind nginx, every client had failed 8 times in a row, so its next poll was
 135 s after its last failure. The backoff also unwinds slowly: each successful poll removes
 only one step, so the poll after the first success came **120 s** later, for all 100 clients.

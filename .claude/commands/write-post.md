@@ -125,12 +125,12 @@ Pick the chart from the shape of the data:
 - Additive costs or other parts of a total: `stacked-bar`.
 - Alternative scenarios compared across the same options: `bar` with `"grouped": true`.
 - Several workloads or queries measured on the same systems: `facets`.
-- Measurements over time or another ordered axis: `line`.
+- Measurements over time or another ordered axis: `line`, with `annotations` for the moments the text talks about (a deploy, an outage).
 - One number per category: `bar`.
+- Dated events (report, disclosure, fix, release): `timeline` diagram.
+- Requests and responses between services, with retries and errors: `sequence` diagram.
 - Infrastructure boundaries: `infra` diagram.
-- Service dependencies: `graph` diagram.
-
-Not available yet, so use a table or the nearest type above: dated events (timeline) and requests and responses (sequence diagram; for now a `flow`).
+- Service dependencies: `graph` diagram, with `"layout": "auto"` unless you need exact columns.
 
 ### Chart fields
 
@@ -139,7 +139,7 @@ Every type takes `type`, `title`, `caption`, `summary`, `method`, `source`, `uni
 | Type          | Required                                                                        | Optional                                          |
 | ------------- | ------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `bar`         | `rows: [{ label, value, tick?, series? }]`                                      | `tickLabel`, `refs`, `series: [{ name, color }]`  |
-| `line`        | `series: [{ name, data, color?, dash? }]`                                       | `x`, `log`, `refs`                                |
+| `line`        | `series: [{ name, data, color?, dash? }]`                                       | `x`, `log`, `refs`, `annotations`                 |
 | `dots`        | `series: [{ name, samples, median?, color? }]`                                  | `log`, `showCount`, `showMedian`, `layout`        |
 | `cdf`         | `series: [{ name, samples, color?, dash? }]`                                    | `log`                                             |
 | `interval`    | `rows: [{ label, n, p50, p95, p99?, min?, max? }]`                              | `log`                                             |
@@ -159,6 +159,7 @@ Every type takes `type`, `title`, `caption`, `summary`, `method`, `source`, `uni
 - `displayUnit` (time units only): `auto` (default) moves values from us to ms to s only when every value stays at 1 or more. Axis ticks pick their own unit, so a 0 to 150,000 ms axis reads 0 s to 150 s. Set `"s"` or `"min"` to force one unit everywhere.
 - `log: true` (line, dots, cdf, interval, slope, facets): a log10 axis, labelled "log scale". Every value and ref must be above 0.
 - `refs` (bar and line): reference lines, e.g. `"refs": [{ "value": 200, "label": "SLO" }]`, with optional `color` and `dash`. Horizontal on line charts, vertical on bar charts.
+- `annotations` (line): labelled moments on the x axis, e.g. `"annotations": [{ "x": "2026-05-07", "label": "Public disclosure" }]`. `x` must be an entry of `x` (or the 1-based point number when the chart has no `x`), one annotation per point. Each draws a dotted vertical line with its label above the plot, and the label also appears in the tooltip, the data table notes and the Markdown copy.
 - Line `data` has one value per `x` label. Use `null` where a series has no value, for example a line that stops when a model runs out of context.
 - `dash` on a line or cdf series (e.g. `"6 5"`) marks projected or experimental series; the legend shows the pattern.
 - `series` names must be unique. Bar `series` colors must match a `rows[].series` name. Colors are CSS colors; leave them out to use the palette, which has light and dark theme values. A hex color you set is darkened or lightened until it keeps 3:1 contrast on both themes. Compared series also get distinct marker shapes (and dashes on `cdf`), so the chart still reads without color.
@@ -293,15 +294,20 @@ https://github.com/The-DevOps-Daily/devops-daily
 
 The body can be a full `https://github.com/owner/repo` URL or just `owner/repo`. Data is fetched at view time (the site is statically exported), cached per session, and degrades to a simple link card if the GitHub API is unreachable or rate-limited. Use it once where the repo matters rather than after every mention.
 
-**Diagram**: ` ```diagram ` renders a clean, theme-aware diagram from JSON: step flows, loops, branches, infrastructure groups, and small node/edge graphs. Connectors stay still, nodes lift on hover, and flow, branch and graph diagrams get a Trace button that animates the path, or highlights it without motion under `prefers-reduced-motion`. A bad spec falls back to a code block. Use it for architecture, request paths, and process loops instead of an ASCII diagram or a screenshot.
+**Diagram**: ` ```diagram ` renders a clean, theme-aware diagram from JSON: step flows, loops, branches, infrastructure groups, node/edge graphs, sequence diagrams and timelines. Connectors stay still, nodes lift on hover, and flow, branch and graph diagrams get a Trace button that animates the path, or highlights it without motion under `prefers-reduced-motion`. A bad spec falls back to a code block. Use it for architecture, request paths, and process loops instead of an ASCII diagram or a screenshot.
 
 Pick a `type`:
 
-- **`flow`** — a row of steps with flowing arrows. `nodes: [{ label, sub?, icon?, tone? }]`. Trace button on by default.
-- **`loop`** — a flow with a labelled loop-back arc and an optional `goal` bar. Adds `goal?`, `loopTop?`, `loopBack?`. Nodes usually use a `variant` fill (`soft` / `solid` / `accent`) instead of an icon.
-- **`branch`** — a flow that splits into outcomes. Adds `branch: [{ label, variant }]` (use `good` / `bad` variants).
-- **`infra`** — host/cluster diagrams. `groups: [{ label, sub?, icon?, tone?, nodes?: [...], groups?: [...] }]` (groups nest), plus an optional top `flow: [...]` request path.
-- **`graph`** — a non-linear DAG. `columns: [[{ id, label, sub?, icon?, tone? }]]` and `edges: [[fromId, toId]]` (or `[fromId, toId, "label"]` to put a port or verb on the edge); edges are drawn between columns, hover a node to isolate its path, Trace fires request packets.
+- **`flow`**: a row of steps with flowing arrows. `nodes: [{ label, sub?, icon?, tone? }]`. Trace button on by default.
+- **`loop`**: a flow with a labelled loop-back arc and an optional `goal` bar. Adds `goal?`, `loopTop?`, `loopBack?`. Nodes usually use a `variant` fill (`soft` / `solid` / `accent`) instead of an icon.
+- **`branch`**: a flow that splits into outcomes. Adds `branch: [{ label, variant }]` (use `good` / `bad` variants).
+- **`infra`**: host/cluster diagrams. `groups: [{ label, sub?, icon?, tone?, nodes?: [...], groups?: [...] }]` (groups nest), plus an optional top `flow: [...]` request path.
+- **`graph`**: a non-linear graph. `edges: [[fromId, toId]]` (or `[fromId, toId, "label"]` to put a port or verb on the edge); hover or tap a node to isolate its path, Trace shows the requests.
+  - With `"layout": "auto"`, list the nodes in `nodes: [{ id, label, sub?, icon?, tone?, status?, detail? }]` and the layout does the rest: layers in edge order, orthogonal edges, labels placed off the nodes and wrapped, long names wrapped. `"direction": "LR"` (default) or `"TB"`. On a phone a left-to-right graph turns top to bottom when that fits, and a Full screen button opens it with zoom, fit and reset. Cycles are fine; an edge from a node to itself is not.
+  - Without `layout`, you place the nodes yourself in `columns: [[{ id, label, ... }]]`, left to right. Use it when the exact arrangement matters.
+  - Every graph lists its edges as text under a Connections toggle, for readers who cannot follow lines.
+- **`sequence`**: who calls whom, in order. `actors: [{ id, label, sub?, tone? }]` (2 or more) and `messages: [{ from, to, label, kind?, duration? }]`. `kind` is `request` (default, solid arrow), `return` (dashed), `error` (red with a cross) or `retry` (dotted). `duration` is short text shown beside the message (`"0.73 s"`, `"after 2 s"`); use measured numbers from the post. A message with `from` equal to `to` is a step inside one actor (a backoff, a cache write). On narrow screens it becomes a numbered list; Previous and Next step through the messages in both layouts.
+- **`timeline`**: dated events in order. `events: [{ date, label, note?, tone? }]`, `date` as `YYYY-MM-DD` (or `YYYY-MM`, `YYYY`, `YYYY-MM-DDTHH:MMZ`), oldest first. `tone` colors the dot (`red` for the exploit or outage, `green` for the fix); the label must say what happened without the color. Up to 5 events sit in a row on wide screens; more, or a narrow screen, makes a vertical list.
 
 Nodes take an `icon` (a name from the built-in set or any emoji) and a `tone` (`slate` / `blue` / `green` / `violet` / `red` / `amber` / `accent`). Built-in icons: `globe`, `box`, `database`, `queue`, `cpu`, `server`, `net`, `branch`, `gear`, `check`, `rocket`, `activity`, `pod`, `k8s`, `cloud`, `shield`, `lock`. A node can also carry a `status` (`ok` / `warn` / `down`, drawn as a small coloured dot, handy for incident diagrams) and, in a `graph`, a `detail` string that is revealed in a strip below the diagram when you hover or tap the node.
 
@@ -338,9 +344,12 @@ Diagram fields are strict too, and `pnpm validate:blocks` fails on anything the 
 - `icon` is a built-in name or an emoji. `tone`, `variant` and `status` must be one of the values above.
 - An `infra` group has either `nodes` or child `groups`, not both.
 - A `branch` needs at least one outcome in `branch`.
-- In a `graph`, every node needs a unique `id`, and every edge must name existing ids.
+- In a `graph`, every node needs a unique `id`, and every edge must name existing ids. `nodes` and `direction` need `"layout": "auto"`; `columns` cannot be used with it.
+- In a `sequence`, every `from` and `to` must be an actor `id`, every message needs a `label`, and actor ids are unique.
+- In a `timeline`, dates must be real dates in order, oldest first.
+- `legend` (flow, branch, infra, graph, sequence): `[{ "tone": "red", "label": "Fails open" }]` says what a node color means. Each tone must be used by a node. Status dots get their legend (OK, Warning, Down) automatically.
 
-Keep diagrams to a handful of nodes so they stay readable. For a sprawling topology that needs auto-routing, a plain image is still the better choice.
+Keep diagrams to about a dozen nodes so they stay readable. For anything larger, split it into two diagrams.
 
 ## Internal links
 
