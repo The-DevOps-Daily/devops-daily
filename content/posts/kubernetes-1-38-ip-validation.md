@@ -1,6 +1,6 @@
 ---
 title: 'Kubernetes 1.38 IP Validation: Scan Charts Before Upgrading'
-excerpt: 'Kubernetes 1.38 locks strict IP and CIDR validation on. We rendered the top 50 Helm charts, pushed rejected values through their own knobs and replayed the results against a real v1.38.0 API server. Defaults carried no rejected value, 41 of 49 charts passed a bad value straight through, and a Deployment that already stores one could not even be scaled.'
+excerpt: 'Kubernetes 1.38 locks strict IP validation on. We scanned the top 50 Helm charts: 41 of 49 pass rejected IPs through, and a stored one blocks scaling.'
 category:
   name: 'Kubernetes'
   slug: 'kubernetes'
@@ -14,10 +14,9 @@ author:
 featured: false
 tags:
   - Kubernetes
-  - Helm
-  - Upgrades
   - Networking
-  - Kubernetes 1.38
+  - Upgrades
+  - Security
   - Validation
 ---
 
