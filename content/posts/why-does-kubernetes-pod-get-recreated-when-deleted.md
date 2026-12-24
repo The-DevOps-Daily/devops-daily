@@ -316,6 +316,8 @@ kubectl rollout restart deployment/web -n shop
 
 If the events do not make the cause clear, pull the image on the node itself. On a node where you can log in, `sudo crictl pull <image>` shows the error without Kubernetes in between. It does not use the pod's pull secret, so pass the same credentials for a private image (`--creds <user>:<token>`). If a DNS, proxy or certificate error appears there too, the problem is the node, not the pod spec. One related status is `ErrImageNeverPull`: the pod has `imagePullPolicy: Never` and the image is not on the node, which happens with local images on minikube or kind ([use local images with minikube](/posts/how-to-restart-container-within-pod#h2-how-do-i-use-local-docker-images-with-minikube)).
 
+We reproduced each of these errors on a lab cluster, along with broken pull secrets, a cached image the kubelet would not share and a stale `:latest`: see [ImagePullBackOff in Kubernetes: 9 causes, reproduced](/posts/kubernetes-imagepullbackoff) for the exact event text of each.
+
 ## How Do I Clean Up Old ReplicaSets?
 
 You usually do not need to. Each rollout leaves the old ReplicaSet in place, scaled to 0 replicas. It holds no pods and uses no resources apart from a small object in etcd. It is what `kubectl rollout undo` goes back to.
