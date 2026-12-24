@@ -58,7 +58,6 @@ export function CarbonAds({ className }: CarbonAdsProps) {
         // After a client navigation: ask the loaded script for a new ad here.
         // While it is still loading, it inserts the ad here when it runs.
         window._carbonads?.refresh?.();
-        holder().replaceChildren();
         return;
       }
       carbonScript = document.createElement('script');
