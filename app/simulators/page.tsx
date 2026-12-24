@@ -94,7 +94,18 @@ export default async function SimulatorsPage() {
           { label: 'topics', value: groups.length },
         ]}
         aside={<HeroArt name="simulators" />}
-      />
+      >
+        <p className="ml-16 text-sm text-muted-foreground">
+          Not sure where to start? Try{' '}
+          <Link
+            href="/posts/practice-devops-online"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            one task in each lab, plus a two-week plan
+          </Link>
+          .
+        </p>
+      </PageHero>
 
       <section className="container mx-auto px-4 py-8">
         <SimulatorsHub groups={groups} />
