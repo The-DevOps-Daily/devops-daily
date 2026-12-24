@@ -4,9 +4,9 @@ excerpt: 'We built a private CA and a TLS registry, then reproduced "x509: certi
 category:
   name: 'Docker'
   slug: 'docker'
-date: '2027-01-08'
-publishedAt: '2027-01-08T09:00:00Z'
-updatedAt: '2027-01-08T09:00:00Z'
+date: '2027-01-05'
+publishedAt: '2027-01-05T07:07:00Z'
+updatedAt: '2027-01-05T07:07:00Z'
 readingTime: '13 min read'
 author:
   name: 'DevOps Daily Team'
