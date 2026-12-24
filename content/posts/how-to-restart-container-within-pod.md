@@ -194,6 +194,8 @@ kubectl logs web-7d4b9c-x2kqz -c app --previous   # the log of the container tha
 | `Completed`, 0                  | The command finished                          | Run a long-running process, or use a Job             |
 | Liveness probe failed in Events | The probe killed it                           | Check the probe path, port and `initialDelaySeconds` |
 
+Exit code 137 is not always memory: a failed probe or a stop timeout also ends in SIGKILL. Our post on [exit code 137 and OOMKilled](/posts/exit-code-137-oomkilled) shows how to tell them apart, and which limit killed the container.
+
 Two settings cause many of these restarts. A memory **limit** below what the app needs gets the container killed, while a **request** decides where the pod is scheduled and how early it is evicted under memory pressure, but is not a cap. A liveness probe that checks a dependency, such as the database, restarts healthy containers whenever that dependency is slow. Keep liveness probes about the process itself, and use readiness probes for "can serve traffic". For work that should finish, use a Job or CronJob instead of keeping a container alive.
 
 ## How Do I Run Multiple Commands in a Kubernetes Container?
