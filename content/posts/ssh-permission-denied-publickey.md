@@ -4,9 +4,9 @@ excerpt: 'We reproduced every common cause of "Permission denied (publickey)" on
 category:
   name: 'Linux'
   slug: 'linux'
-date: '2027-01-07'
-publishedAt: '2027-01-07T09:00:00Z'
-updatedAt: '2027-01-07T09:00:00Z'
+date: '2026-12-31'
+publishedAt: '2026-12-31T15:00:00Z'
+updatedAt: '2026-12-31T15:00:00Z'
 readingTime: '13 min read'
 author:
   name: 'DevOps Daily Team'
