@@ -16,6 +16,7 @@ import {
   getProductPages,
   getStaticCve,
   getStaticCves,
+  isIndexedCve,
   loadSnapshot,
   withPlaceholder,
 } from '@/lib/security/snapshot';
@@ -64,7 +65,7 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     };
   }
-  return withSecurityFeed(
+  const meta = withSecurityFeed(
     detailPageMetadata({
       path: cvePath(cve.id),
       title: `${headline(cve)} | DevOps Daily`,
@@ -80,6 +81,9 @@ export async function generateMetadata({
       },
     })
   );
+  return isIndexedCve(cve, loadSnapshot())
+    ? meta
+    : { ...meta, robots: { index: false, follow: true } };
 }
 
 function techArticle(cve: CveDetail) {
