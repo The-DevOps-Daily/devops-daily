@@ -4,9 +4,9 @@ excerpt: 'We put a read replica next to a busy primary on Neon and measured it: 
 category:
   name: 'Cloud'
   slug: 'cloud'
-date: '2027-01-05'
-publishedAt: '2027-01-05T07:07:00Z'
-updatedAt: '2027-01-05T07:07:00Z'
+date: '2027-01-06'
+publishedAt: '2027-01-06T07:07:00Z'
+updatedAt: '2027-01-06T07:07:00Z'
 readingTime: '16 min read'
 author:
   name: 'DevOps Daily Team'
@@ -24,11 +24,15 @@ trackCampaign: 'neon'
 coverArt: blueprint
 ---
 
-A read replica is the usual answer when a read-heavy API outgrows its database: send the reads somewhere else and let the primary handle writes. On Neon, a read replica is a second compute that reads the same storage as the primary, so adding one copies no data. That makes it cheap to try. It does not tell you how far behind the primary the replica runs, whether it helps when the primary is busy, or when it is cheaper than one bigger primary.
+A read replica is the usual answer when a read-heavy API outgrows its database: send the reads somewhere else and let the primary handle writes. On Neon, a read replica is a second compute that reads the same storage as the primary, so adding one copies no data.
 
-So we measured it. We loaded an API's data (100,000 customers, 2 million orders) into a Neon project in Frankfurt, added a read replica, and ran each experiment three to five times against both computes: replica lag under write loads from idle to 48 MB/s of WAL, read latency on each compute, heavy reports on the primary or on the replica, scale to zero and wake, and the time to add a replica. Every number comes from the [companion repo](https://github.com/The-DevOps-Daily/neon-read-replicas).
+That makes it cheap to try. It does not tell you how far behind the primary the replica runs, whether it helps when the primary is busy, or when it is cheaper than one bigger primary.
 
-The short version: the replica was a few milliseconds behind the primary at every load we tried short of saturating the primary, it woke from zero in about 1.4 seconds with the primary's latest row already visible, and it kept answering while the primary was suspended. It costs the same per CU-hour as the primary, so we would add one to keep heavy reads away from the API, or to scale reads past the 16 CU autoscaling limit. We would not add one to save money on a small API.
+So we measured it. We loaded an API's data (100,000 customers, 2 million orders) into a Neon project in Frankfurt, added a read replica, and ran each experiment three to five times against both computes. Every number comes from the [companion repo](https://github.com/The-DevOps-Daily/neon-read-replicas).
+
+The replica was a few milliseconds behind the primary at every load short of saturating the primary. It woke from zero in about 1.4 seconds with the primary's latest row already visible, and it kept answering while the primary was suspended.
+
+It costs the same per CU-hour as the primary, so we would add one to keep heavy reads away from the API, or to scale reads past the 16 CU autoscaling limit. We would not add one to save money on a small API.
 
 ## Key numbers
 
@@ -49,7 +53,9 @@ The short version: the replica was a few milliseconds behind the primary at ever
 
 ## How a Neon read replica gets its data
 
-A Neon read replica is a read-only compute on the same branch as the primary, and it never holds its own copy of the database. Neon's [read replica docs](https://neon.com/docs/introduction/read-replicas) put it plainly: "Neon's read replicas do not replicate or duplicate data." Pages come from the pageservers that also serve the primary, and the safekeepers that make each commit durable also keep the replica current by sending it the WAL.
+A Neon read replica is a read-only compute on the same branch as the primary, and it never holds its own copy of the database. Neon's [read replica docs](https://neon.com/docs/introduction/read-replicas) put it plainly: "Neon's read replicas do not replicate or duplicate data."
+
+Pages come from the pageservers that also serve the primary. The safekeepers that make each commit durable also keep the replica current by sending it the WAL.
 
 ```diagram
 {
@@ -78,9 +84,11 @@ Our earlier [Neon vs Supabase operational benchmarks](/posts/neon-vs-supabase-op
 https://github.com/The-DevOps-Daily/neon-read-replicas
 ```
 
-The setup is one Neon project on Lakebase Postgres 18 in `aws-eu-central-1`, with a primary and one read replica, both fixed at 1 CU so autoscaling could not move the numbers. The data is the read side of an order API: 100,000 customers and 2 million orders, 409 MB with indexes. The hot read is "a customer's 20 latest orders as JSON", an index scan on `(customer_id, created_at DESC)`.
+The setup is one Neon project on Lakebase Postgres 18 in `aws-eu-central-1`, with a primary and one read replica, both fixed at 1 CU so autoscaling could not move the numbers.
 
-Measuring lag in milliseconds needs a clock you can trust, and the client was in Bulgaria, about 31 ms from Frankfurt. So the lag probe runs inside the primary. It commits a heartbeat row, then asks the replica over a [dblink](https://www.postgresql.org/docs/current/dblink.html) connection, in a tight loop, until the row is visible:
+The data is the read side of an order API: 100,000 customers and 2 million orders, 409 MB with indexes. The hot read is "a customer's 20 latest orders as JSON", an index scan on `(customer_id, created_at DESC)`.
+
+Measuring lag in milliseconds needs a clock you can trust, and our client was about 31 ms of round trip from Frankfurt. So the lag probe runs inside the primary. It commits a heartbeat row, then asks the replica over a [dblink](https://www.postgresql.org/docs/current/dblink.html) connection, in a tight loop, until the row is visible:
 
 ```sql
 CREATE OR REPLACE PROCEDURE probe(
@@ -108,7 +116,9 @@ BEGIN
 END $$;
 ```
 
-Both timestamps come from the primary's clock, so no clock skew between computes enters the result. The number is an upper bound on the time from `COMMIT` returning to the row being visible: the row became visible before or during the last poll, a poll typically took about 2 ms, and on a busy primary the probe also waits for the primary's CPU. Every fifth probe also asked the replica for `pg_last_wal_replay_lsn()` to record how many bytes of WAL it still had to replay.
+Both timestamps come from the primary's clock, so no clock skew between computes enters the result. The number is an upper bound on the time from `COMMIT` returning to the row being visible: the row became visible before or during the last poll, and a poll typically took about 2 ms.
+
+On a busy primary the probe also waits for the primary's CPU. Every fifth probe also asked the replica for `pg_last_wal_replay_lsn()` to record how many bytes of WAL it still had to replay.
 
 The rest of the method, in short:
 
@@ -117,7 +127,7 @@ The rest of the method, in short:
 - Each run rotates the order of the levels and the targets, so neither compute always goes first.
 - Five runs of lag and reads, five wake cycles, five replica adds, three capacity runs and three runs of the report experiment, all on 22 December 2026. Smoke runs and two attempts with cold caches are in `results/trial/` and are not counted.
 
-## Median replica lag p99 stays under 10 ms until the primary saturates
+## Replica lag stays under 10 ms until the primary saturates
 
 At every write load short of saturating the primary, the replica showed a new row within a few milliseconds of the commit. The median was about 2 ms at idle, at 100 rows per second and at 10,000 rows per second. Since one poll takes about 2 ms, most rows were already visible on the first poll.
 
@@ -143,9 +153,11 @@ At every write load short of saturating the primary, the replica showed a new ro
 | 10,000 rows/s                 |  4.6 MB/s |  2.1 ms | 8.2 ms (6.1 to 11.6) |                             51 KB |
 | unpaced, about 106,000 rows/s |   48 MB/s |  6.6 ms | 20 ms (16.5 to 22.7) |                            650 KB |
 
-The unpaced load is an extreme: a single session inserting batches of 1,000 rows as fast as a 1 CU primary can commit them. Even there, no probe in 1,000 waited more than 57 ms, and the sampled WAL gap peaked at about 0.92 MB. The probe itself runs on that saturated primary, so the 6.6 ms may include the primary's own wait for CPU.
+The unpaced load is an extreme: a single session inserting batches of 1,000 rows as fast as a 1 CU primary can commit them. Even there, no probe in 1,000 waited more than 57 ms, and the sampled WAL gap peaked at about 0.92 MB. The probe itself runs on that saturated primary, so the 6.6 ms may include its own wait for CPU.
 
-What this means for your API is narrower than "replicas are consistent". A user who writes and then reads within the same few milliseconds can still miss their own write on the replica. A follow-up request from a browser or a mobile app will usually take longer than that, though we did not measure it. A backend that writes and immediately reads in the same handler can, so route that read to the primary or check the LSN first:
+A user who writes and then reads within the same few milliseconds can still miss their own write on the replica. A follow-up request from a browser or a mobile app usually takes longer than that, though we did not measure it.
+
+A backend that writes and then reads in the same handler can miss it, so route that read to the primary or check the LSN first:
 
 ```sql
 -- On the primary, right after the write:
@@ -159,7 +171,7 @@ SELECT pg_last_wal_replay_lsn() >= '0/3A2F1C8'::pg_lsn AS caught_up;
 
 On a normal day, the replica and the primary served the hot read in the same time. With 100 rows per second of writes, the server's own time for a read was 0.16 to 0.17 ms at the median on both, and the p99 was a little lower on the replica.
 
-The picture changed when the primary was saturated with writes, using the unpaced writer from the lag runs (it reached about 48 MB/s of WAL there; we did not record its rate during the read runs). Reads on the primary slowed at the tail, and reads on the replica slowed more:
+The picture changed when we saturated the primary with the unpaced writer from the lag runs (about 48 MB/s of WAL there; we did not record its rate during the read runs). Reads on the primary slowed at the tail, and reads on the replica slowed more:
 
 | Target  | Condition            | server p50 |      server p99 (runs) | client p99 |
 | ------- | -------------------- | ---------: | ---------------------: | ---------: |
@@ -168,13 +180,15 @@ The picture changed when the primary was saturated with writes, using the unpace
 | primary | busy, unpaced writer |    0.31 ms |    3.7 ms (3.5 to 4.0) |    40.5 ms |
 | replica | busy, unpaced writer |    0.30 ms |    6.1 ms (5.7 to 6.8) |    44.4 ms |
 
-That is the part of "offload reads to a replica" that is easy to miss. A replica takes read load off the primary, but it does not take write load off anything: it has to receive and process the primary's whole WAL stream, on its own CPU, while it serves your reads. The replica's p99 was worse than the primary's in all five busy runs. If your problem is a write-heavy primary, a replica does not hide it.
+A replica takes read load off the primary, but it does not take write load off anything. It has to receive and process the primary's whole WAL stream on its own CPU while it serves your reads.
 
-The client column is mostly the network: the client was about 31 ms away. An app in the same region would spend far less time on the network; we did not measure from one.
+The replica's p99 was worse than the primary's in all five busy runs. If your problem is a write-heavy primary, a replica does not hide it.
+
+The client column is mostly the network round trip of about 31 ms. An app in the same region would spend far less time there; we did not measure from one.
 
 ## Moving reports to the replica protects the API
 
-This is the job a replica does well. We ran the hot read on the primary from 8 connections while two sessions looped a reporting query, a scan and aggregate of all 2 million orders that takes over a second. In one layout the reports ran on the primary too; in the other they ran on the replica.
+This is the job a replica does well. We ran the hot read on the primary from 8 connections while two sessions looped a reporting query: a scan and aggregate of all 2 million orders that takes over a second. In one layout the reports ran on the primary too; in the other they ran on the replica.
 
 ```chart
 {
@@ -190,31 +204,37 @@ This is the job a replica does well. We ran the hot read on the primary from 8 c
 }
 ```
 
-With the reports on the primary, the API's server p99 rose from 0.25 ms to 1.9 ms (1.8 to 2.1 across the three runs). With the reports on the replica, it stayed at 0.26 ms, nearly the same as with no reports at all. The reports ran faster too: a median of 1.19 seconds on the replica against 1.34 seconds on the primary, where they had to share the CPU with the API.
+With the reports on the primary, the API's server p99 rose from 0.25 ms to 1.9 ms. With the reports on the replica, it stayed at 0.26 ms, nearly the same as with no reports at all. The reports ran faster too: a median of 1.19 seconds on the replica against 1.34 on the primary, where they shared the CPU with the API.
 
 The numbers are small because the test is small: one 1 CU compute and two reports. The shape is what scales: reads that scan a lot compete with the API for the same CPU and cache, and on Neon a replica gives them their own without copying the data.
 
 ## Scale to zero: the replica wakes in 1.4 seconds and is current
 
-We set the replica to suspend after 60 seconds idle and closed every connection to it. Neon reported it idle a median of 70 seconds after the last connection closed (68 to 88 across the five cycles). While it slept, the primary kept running and committed 50 new rows in one statement. Then one request woke the replica.
+We set the replica to suspend after 60 seconds idle and closed every connection to it. Neon reported it idle a median of 70 seconds after the last connection closed. While it slept, the primary kept running and committed 50 new rows in one statement; then one request woke the replica.
 
-The first answer (connect plus one query) arrived in a median of 1.4 seconds (1.3 to 2.8 across the five cycles), and it already included the primary's latest row in all five. That matches what the docs promise, that a replica that scales to zero is "up to date with your primary read-write compute almost instantly" when it starts. Lag probes after the first 50 reads had a median of 2.2 ms, and the slowest of 100 took 17.5 ms, within the range we saw on a replica that never slept.
+The first answer (connect plus one query) arrived in a median of 1.4 seconds (1.3 to 2.8 across the five cycles), and it included the primary's latest row in all five. That matches the docs, which say a replica that scales to zero is "up to date with your primary read-write compute almost instantly" when it starts.
+
+Lag probes after the first 50 reads had a median of 2.2 ms, and the slowest of 100 took 17.5 ms, within the range we saw on a replica that never slept.
 
 :::warning
 A woken replica is current but its cache is cold. The first API read took 4.8 ms on the server, reads 2 to 10 about 1.5 ms, and reads 11 to 50 about 1.1 ms, against 0.16 ms on a warm replica. Pages the cache does not hold come from the pageservers, so reads stay slower until the cache fills. If the replica serves user-facing reads, set a suspend timeout longer than your quiet periods, or warm it with your hot queries after it wakes.
 :::
 
-We saw the same cold-cache effect by accident. Our first capacity run started soon after the wake test had suspended both computes, and with one session it served 3,054 to 3,586 reads per second, against about 16,000 with one session on a warm cache. We moved that run to `results/trial/` and added a warm-up to the script. Our autoscaler measurements found the same pattern after a scale-up: the compute is ready in seconds, the cache takes longer.
+We saw the same cold-cache effect by accident. Our first capacity run started soon after the wake test had suspended both computes, and one session served 3,054 to 3,586 reads per second, against about 16,000 on a warm cache.
+
+We moved that run to `results/trial/` and added a warm-up to the script. Our autoscaler measurements found the same pattern after a scale-up: the compute is ready in seconds, the cache takes longer.
 
 ## The replica keeps serving while the primary sleeps
 
-A replica on Neon does not need the primary to be running. We suspended the primary, then sent 20 reads to the replica, three times. All 60 reads succeeded with a normal client p50 of about 36 ms, and the primary stayed suspended in all three cycles: reading from the replica did not wake it.
+A replica on Neon does not need the primary to be running. We suspended the primary, then sent 20 reads to the replica, three times. All 60 reads succeeded with a normal client p50 of about 36 ms, and reading from the replica did not wake the primary in any cycle.
 
-A new connection and a first query woke the primary in a median of 1.4 seconds, and lag probes right after had a median of 2.3 ms. For an internal dashboard or a read-mostly app that writes rarely, this means the primary can scale to zero during quiet hours while reads keep working. If you are not sure what keeps your computes awake, see [what keeps a Neon compute awake](/posts/what-keeps-a-neon-compute-awake).
+A new connection then woke the primary in a median of 1.4 seconds, and lag probes right after had a median of 2.3 ms. For an internal dashboard or a read-mostly app, the primary can scale to zero during quiet hours while reads keep working. If you are not sure what keeps your computes awake, see [what keeps a Neon compute awake](/posts/what-keeps-a-neon-compute-awake).
 
 ## Adding a replica takes about a second
 
-Adding a read replica is one API call, and on our 409 MB database it was usable almost at once. The call answered in a median of 0.37 seconds, the first query succeeded 1.2 seconds after the call, and the first read of the primary's data 1.6 seconds after it. Neon's operations for the new compute finished within 2 seconds in all five runs, and each first read saw a row committed on the primary just before the call.
+Adding a read replica is one API call, and on our 409 MB database it was usable almost at once. The call answered in a median of 0.37 seconds, the first query succeeded 1.2 seconds after the call, and the first read of the primary's data 1.6 seconds after it.
+
+Neon's operations for the new compute finished within 2 seconds in all five runs, and each first read saw a row committed on the primary just before the call.
 
 ```terminal
 {
@@ -236,28 +256,26 @@ curl -s -X POST "https://console.neon.tech/api/v2/projects/$PROJECT_ID/endpoints
        "suspend_timeout_seconds": 300}}'
 ```
 
-Deleting it answered in 0.3 seconds. The speed matters less for planned capacity than for incidents: when a heavy query is hurting the primary, you can have a replica to move it to within a couple of seconds, without a copy of the data to wait for.
+Deleting it answered in 0.3 seconds. The speed matters most in an incident: when a heavy query is hurting the primary, you can have a replica to move it to within a couple of seconds.
 
 ## What a read-heavy API costs: replicas vs a bigger primary
 
-A read replica costs the same as the primary: Neon bills it as a compute, in CU-hours while it runs, at $0.222 per CU-hour on Scale and $0.106 on Launch ([pricing](https://neon.com/pricing), read 22 December 2026). It adds no storage cost, because it reads the primary's storage. So "replica or bigger primary" is not a question of the price per CU. It comes down to how many CU-hours each layout runs.
+A read replica costs the same as the primary: Neon bills it as a compute, in CU-hours while it runs, at $0.222 per CU-hour on Scale and $0.106 on Launch ([pricing](https://neon.com/pricing), read 22 December 2026). It adds no storage cost, because it reads the primary's storage. So the choice between a replica and a bigger primary comes down to how many CU-hours each layout runs.
 
-We modelled a read-heavy API at three sizes. The model needs the reads per second a compute serves, and we measured two numbers on a 1 CU compute. A server-side loop of the hot read did about 15,500 reads per second with 1, 2 or 4 sessions, so 1 CU gave us one core's worth of reads. The read's median server time over the wire, 0.16 ms, would allow about 6,250 per second if the CPU did nothing else. That is not a measured throughput, but it includes the protocol work the loop skips, so we use it as the cautious sizing input and run each compute at 60% of it.
+We modelled a read-heavy API at three sizes: 2,000, 20,000 and 100,000 reads per second at peak. A server-side loop of the hot read did about 15,500 reads per second on a 1 CU compute with 1, 2 or 4 sessions, one core's worth of reads.
 
-| Size   | peak reads/s | 1. bigger primary, fixed | 2. bigger primary, autoscaling | 3. primary + replicas, autoscaling |
-| ------ | -----------: | -----------------------: | -----------------------------: | ---------------------------------: |
-| small  |        2,000 |              $324 (2 CU) |                           $142 |                   $142 (1 replica) |
-| medium |       20,000 |            $1,296 (8 CU) |                           $770 |                   $770 (1 replica) |
-| large  |      100,000 |           $5,186 (32 CU) |                   not possible |                $3,140 (3 replicas) |
+The read's median server time over the wire, 0.16 ms, would allow about 6,250 per second if the CPU did nothing else. That is not a measured throughput, but it includes the protocol work the loop skips, so we use it as the cautious sizing input and run each compute at 60% of it.
 
-Monthly compute on Scale, from `scripts/08-cost.mjs`. The assumptions are constants at the top of the script: 12 hours a day at peak and 12 at a quarter of it, writes needing 0.5, 2 and 4 CU on the primary at the three sizes, and option 3 using the cheapest number of replicas. The model gives a replica no extra CPU for processing the primary's WAL, which the busy read runs suggest it may need on a write-heavy primary.
+The costs come from `scripts/08-cost.mjs`, monthly compute on Scale. The model assumes 12 hours a day at peak and 12 at a quarter of it, writes needing 0.5, 2 and 4 CU on the primary at the three sizes, and the cheapest number of replicas.
+
+It gives a replica no extra CPU for processing the primary's WAL, which the busy read runs suggest it may need on a write-heavy primary.
 
 ```chart
 {
   "type": "bar",
   "title": "Monthly compute for a read-heavy API on Neon (Scale)",
   "unit": "$",
-  "caption": "Modelled from list prices (neon.com/pricing, read 2026-12-22) and the measured reads/s per CU. 12 h peak, 12 h at 25%. Autoscaling cannot go above 16 CU, so the large API cannot use option 2.",
+  "caption": "Modelled from list prices (neon.com/pricing, read 2026-12-22) and the measured reads/s per CU. 12 h peak, 12 h at 25%. Autoscaling cannot go above 16 CU, so the large API has no autoscaling-primary bar.",
   "rows": [
     { "label": "small: fixed primary", "value": 324, "series": "bigger primary, fixed" },
     { "label": "small: autoscaling primary", "value": 142, "series": "bigger primary, autoscaling" },
@@ -271,19 +289,27 @@ Monthly compute on Scale, from `scripts/08-cost.mjs`. The assumptions are consta
 }
 ```
 
-At the small and medium sizes, an autoscaling primary and a primary plus a replica cost the same here, to the dollar: the CU-hours are the same work split across two computes. With other inputs a replica can cost a little more, because each compute has its own minimum size. Either way, a replica is not a cost saving at these sizes. It is isolation for about the same money. The fixed primary costs 1.7 to 2.3 times as much, because it runs at peak size all night.
+At the small and medium sizes, an autoscaling primary and a primary plus a replica cost the same here, to the dollar: the CU-hours are the same work split across two computes. With other inputs a replica can cost a little more, because each compute has its own minimum size.
 
-The large API is where the layouts part. It needs about 31 CU at peak, and Neon's autoscaling stops at 16 CU, so one primary has to be a fixed 32 CU compute running all month. A small autoscaling primary for writes plus three autoscaling replicas for reads costs about 40% less, because the replicas shrink at night. The saving comes from autoscaling; the replicas are what make autoscaling possible above 16 CU.
+So at these sizes a replica buys isolation for about the same money. A fixed primary costs 1.7 to 2.3 times as much, because it runs at peak size all night.
 
-The capacity number moves the boundary. With the server-side loop's 16,311 reads per second per CU instead, the large API needs about 14 CU and fits one autoscaling primary ($1,661 a month). A primary plus one replica still comes out cheaper ($1,459), because an autoscaling compute's minimum can be at most 8 CU below its maximum, and two smaller computes can shrink further at night. At the small size the replica then costs more ($101 against $81). Both tables are in `results/cost.md`.
+The large API is where the layouts part. It needs about 31 CU at peak, and Neon's autoscaling stops at 16 CU, so one primary has to be a fixed 32 CU compute running all month.
 
-Two cautions on the model. Our reads per CU are for one indexed read on a warm cache with synthetic data; measure your own hot queries before you size anything. And the autoscaling columns assume the computes track the load closely, which the [autoscaler measurements](/posts/neon-autoscaler-measured) show takes seconds per step.
+A small autoscaling primary for writes plus three autoscaling replicas for reads costs about 40% less, because the replicas shrink at night. The saving comes from autoscaling; the replicas are what make autoscaling possible above 16 CU.
+
+The capacity number moves the boundary. With the server-side loop's 16,311 reads per second per CU instead, the large API needs about 14 CU and fits one autoscaling primary ($1,661 a month).
+
+A primary plus one replica still comes out cheaper ($1,459), because an autoscaling compute's minimum can be at most 8 CU below its maximum, and two smaller computes can shrink further at night. At the small size the replica then costs more ($101 against $81). Both sets of numbers are in `results/cost.md`.
+
+Two cautions on the model. Our reads per CU are for one indexed read on a warm cache with synthetic data, so measure your own hot queries before you size anything. And the autoscaling options assume the computes track the load closely, which the [autoscaler measurements](/posts/neon-autoscaler-measured) show takes seconds per step.
 
 ## What we would do
 
-For a read-heavy API on Neon, we would start with one autoscaling primary and add a read replica when one of three things happens. Reports, exports or AI agents start running heavy queries next to the API, and you want them on their own compute; our [read-only agent post](/posts/neon-read-only-role-agent-probes) shows a replica also keeps an agent's long reads from holding locks on the primary. Reads need more than the 16 CU an autoscaling compute can reach. Or reads must keep working while the primary scales to zero, for a dashboard or a read-mostly tool.
+For a read-heavy API on Neon, we would start with one autoscaling primary and add a read replica in three cases. The first is heavy queries from reports, exports or AI agents next to the API; our [read-only agent post](/posts/neon-read-only-role-agent-probes) shows a replica also keeps an agent's long reads from holding locks on the primary.
 
-We would not add a replica just to make reads faster on a primary that is not busy: a warm replica served the hot read in 0.16 ms at the median, against 0.17 ms on the primary. We would not add one to rescue a primary that is drowning in writes either, because the replica processes the same WAL stream and its tail latency was worse than the primary's.
+The second is reads that need more than the 16 CU an autoscaling compute can reach. The third is reads that must keep working while the primary scales to zero, for a dashboard or a read-mostly tool.
+
+We would not add a replica just to make reads faster on a primary that is not busy: a warm replica served the hot read in 0.16 ms at the median, against 0.17 ms on the primary. Nor would we add one to rescue a primary drowning in writes, because the replica processes the same WAL stream and its tail latency was worse.
 
 When we do add one, we would route reads that must see their own write to the primary, or check `pg_last_wal_replay_lsn()` first. We would give a user-facing replica a suspend timeout longer than its quiet periods, because it wakes current but cold. And we would watch the replication delay graphs in the Neon Console, which show both bytes and seconds for a replica compute.
 
@@ -299,4 +325,6 @@ When we do add one, we would route reads that must see their own write to the pr
 
 ## Cleanup
 
-`node scripts/99-cleanup.mjs --project` deletes every read replica in the demo project, then the project, and checks that no project with the demo's name is left. We ran it after the last run. Neon's compute-time counter for the project showed about 2.4 CU-hours for the whole session, including the smoke runs and the replicas we added and deleted: about $0.53 at the Scale list price.
+`node scripts/99-cleanup.mjs --project` deletes every read replica in the demo project, then the project, and checks that no project with the demo's name is left. We ran it after the last run.
+
+Neon's compute-time counter showed about 2.4 CU-hours for the whole session, including smoke runs and the replicas we added and deleted: about $0.53 at the Scale list price.
