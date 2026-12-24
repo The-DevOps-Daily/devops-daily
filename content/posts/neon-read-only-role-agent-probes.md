@@ -256,7 +256,7 @@ Ranges are over three runs of each variant. With nothing in the way, one insert 
 }
 ```
 
-The replica fix works because a read replica is a separate compute: a lock taken there is not a lock on the primary. It moves the conflict, it does not remove it. The `ALTER` still has to be replayed on the replica, where it waits for the agent's read or cancels it. In all 3 replica runs, the agent's read finished without being cancelled.
+The replica fix works because a read replica is a separate compute: a lock taken there is not a lock on the primary. It moves the conflict, it does not remove it. The `ALTER` still has to be replayed on the replica, where it waits for the agent's read or cancels it. In all 3 replica runs, the agent's read finished without being cancelled. How far behind the primary a Neon replica runs, and when one pays for itself, is in [Neon read replicas, measured](/posts/neon-read-replicas-measured).
 
 `lock_timeout` is the fix on the migration side. The `ALTER` gave up after 2.1 seconds with `55P03` instead of holding the app for 12.8, and the migration tool can retry. The app still waited about 2 seconds, which is the price of finding out. This is the same advice as in [rehearsing migrations on a Neon branch](/posts/rehearse-migrations-on-a-neon-branch): every migration should set a `lock_timeout`.
 
