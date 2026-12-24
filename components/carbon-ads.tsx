@@ -45,7 +45,7 @@ export function CarbonAds({ className }: CarbonAdsProps) {
   // tag and the ad that carbon.js inserts next to it are managed here.
   const slotRef = useRef<HTMLDivElement>(null);
 
-  // A layout effect, so the cleanup parks the script before React takes the
+  // A layout effect, so the cleanup parks the script and ad before React takes the
   // slot out of the document.
   useLayoutEffect(() => {
     const slot = slotRef.current;
