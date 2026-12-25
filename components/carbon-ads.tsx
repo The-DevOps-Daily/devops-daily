@@ -1,47 +1,77 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Megaphone } from 'lucide-react';
+import { onIdle } from '@/lib/idle';
 import { cn } from '@/lib/utils';
+
+const SCRIPT_ID = '_carbonads_js';
+const SCRIPT_SRC =
+  '//cdn.carbonads.com/carbon.js?serve=CE7DL53M&placement=bobbyilievcom&format=cover';
+const HOLDER_ID = 'carbon-ads-holder';
+
+// The one Carbon script tag of the page, kept across client navigations.
+let carbonScript: HTMLScriptElement | null = null;
+
+declare global {
+  interface Window {
+    _carbonads?: { refresh?: () => void };
+  }
+}
+
+/**
+ * Hidden parking for the Carbon script and its ad between pages. carbon.js
+ * reads its settings from the script tag by id, and its viewability checks
+ * look up nodes next to the ad, for as long as it tracks an ad, so these
+ * must stay in the document when the ad slot unmounts.
+ */
+function holder(): HTMLElement {
+  let el = document.getElementById(HOLDER_ID);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = HOLDER_ID;
+    el.hidden = true;
+    document.body.appendChild(el);
+  }
+  return el;
+}
 
 interface CarbonAdsProps {
   className?: string;
 }
 
 export function CarbonAds({ className }: CarbonAdsProps) {
-  useEffect(() => {
-    const load = () => {
-      const script = document.createElement('script');
-      script.async = true;
-      script.type = 'text/javascript';
-      script.src =
-        '//cdn.carbonads.com/carbon.js?serve=CE7DL53M&placement=bobbyilievcom&format=cover';
-      script.id = '_carbonads_js';
+  // React renders this div empty and never touches its children: the script
+  // tag and the ad that carbon.js inserts next to it are managed here.
+  const slotRef = useRef<HTMLDivElement>(null);
 
-      const container = document.getElementById('carbon-ads-container');
-      if (container && !document.getElementById('_carbonads_js')) {
-        container.appendChild(script);
+  // A layout effect, so the cleanup parks the script and ad before React takes the
+  // slot out of the document.
+  useLayoutEffect(() => {
+    const slot = slotRef.current;
+    if (!slot) return;
+
+    const load = () => {
+      if (carbonScript) {
+        // Moving an already loaded script does not run it again.
+        slot.appendChild(carbonScript);
+        // After a client navigation: ask the loaded script for a new ad here.
+        // While it is still loading, it inserts the ad here when it runs.
+        window._carbonads?.refresh?.();
+        return;
       }
+      carbonScript = document.createElement('script');
+      carbonScript.async = true;
+      carbonScript.src = SCRIPT_SRC;
+      carbonScript.id = SCRIPT_ID;
+      slot.appendChild(carbonScript);
     };
     // Load the ad once hydration is done, so it does not delay early taps.
-    const idle = 'requestIdleCallback' in window;
-    const handle = idle
-      ? window.requestIdleCallback(load, { timeout: 3000 })
-      : window.setTimeout(load, 1500);
+    const cancel = onIdle(load, { timeout: 3000, fallbackMs: 1500 });
 
-    // Cleanup function
     return () => {
-      if (idle) window.cancelIdleCallback(handle);
-      else window.clearTimeout(handle);
-      const existingScript = document.getElementById('_carbonads_js');
-      if (existingScript) {
-        existingScript.remove();
-      }
-      // Also remove the Carbon ad element if it exists
-      const carbonAd = document.getElementById('carbonads');
-      if (carbonAd) {
-        carbonAd.remove();
-      }
+      cancel();
+      if (carbonScript && slot.contains(carbonScript)) holder().append(...slot.childNodes);
     };
   }, []);
 
@@ -64,7 +94,7 @@ export function CarbonAds({ className }: CarbonAdsProps) {
 
         {/* Carbon Ads Container */}
         <div className="p-4">
-          <div id="carbon-ads-container" className="carbon-ads-wrapper" />
+          <div ref={slotRef} id="carbon-ads-container" className="carbon-ads-wrapper" />
         </div>
       </div>
 

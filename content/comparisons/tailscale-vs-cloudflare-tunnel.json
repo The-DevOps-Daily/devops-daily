@@ -327,6 +327,10 @@
   "relatedTags": ["Tailscale", "Cloudflare", "WireGuard", "Zero Trust", "Networking", "VPN"],
   "relatedLinks": [
     {
+      "label": "Tailscale vs Cloudflare Tunnel vs WireGuard on a Droplet",
+      "href": "/posts/tailscale-cloudflare-tunnel-wireguard-droplet"
+    },
+    {
       "label": "We Took Down Our Mesh VPN Control Plane. Here Is What Kept Working",
       "href": "/posts/mesh-vpn-control-plane-outage-what-keeps-working"
     },

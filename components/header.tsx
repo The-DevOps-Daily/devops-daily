@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useCallback, startTransition } from 'react
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/logo';
 import { cn } from '@/lib/utils';
+import { onIdle } from '@/lib/idle';
 import { Menu, Search } from 'lucide-react';
 import { DesktopNavigation } from './header/desktop-navigation';
 import { MobileMenu } from './header/mobile-menu';
@@ -67,13 +68,10 @@ export function Header() {
   // yields to a tap that comes in meanwhile.
   useEffect(() => {
     if (window.matchMedia('(min-width: 1024px)').matches) return;
-    const mount = () => startTransition(() => setMobileMenuMounted(true));
-    if ('requestIdleCallback' in window) {
-      const handle = window.requestIdleCallback(mount, { timeout: 4000 });
-      return () => window.cancelIdleCallback(handle);
-    }
-    const timer = setTimeout(mount, 2000);
-    return () => clearTimeout(timer);
+    return onIdle(() => startTransition(() => setMobileMenuMounted(true)), {
+      timeout: 4000,
+      fallbackMs: 2000,
+    });
   }, []);
 
   const openMobileMenu = useCallback(() => {
