@@ -1,0 +1,257 @@
+{
+  "id": "kubernetes-operators",
+  "slug": "kubernetes-operators",
+  "title": "Kubernetes Operators Production Checklist",
+  "description": "What to get right before you run a custom operator in production. Covers CRD schemas, status and conditions, idempotent reconciles, ownership, finalizers, RBAC, leader election, observability, version upgrades, and testing.",
+  "category": "Kubernetes",
+  "difficulty": "advanced",
+  "estimatedTime": "2-3 hours",
+  "tags": ["kubernetes", "operators", "crd", "controller-runtime", "kubebuilder"],
+  "items": [
+    {
+      "id": "reconcile-is-idempotent",
+      "title": "Make Reconcile idempotent and level-triggered",
+      "description": "Reconcile can run any number of times for the same object: after restarts, resyncs, retries, and events you did not expect. Compute the desired state from the current spec and cluster state on every run instead of reacting to what changed. If running Reconcile twice in a row does anything different from running it once, it will eventually corrupt state.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Fetch, ignore deleted objects, converge",
+          "code": "func (r *DatabaseReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {\n\tvar db appsv1alpha1.Database\n\tif err := r.Get(ctx, req.NamespacedName, &db); err != nil {\n\t\t// Deleted before we got here: nothing to do\n\t\treturn ctrl.Result{}, client.IgnoreNotFound(err)\n\t}\n\n\tsts := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: db.Name, Namespace: db.Namespace}}\n\t_, err := controllerutil.CreateOrUpdate(ctx, r.Client, sts, func() error {\n\t\tsts.Spec.Replicas = db.Spec.Replicas\n\t\t// ...set the rest of the desired spec\n\t\treturn controllerutil.SetControllerReference(&db, sts, r.Scheme)\n\t})\n\treturn ctrl.Result{}, err\n}"
+        }
+      ]
+    },
+    {
+      "id": "crd-schema-validation",
+      "title": "Validate the CRD with a structural schema",
+      "description": "The API server is the cheapest place to reject bad input. Add OpenAPI validation, defaults, and CEL rules to the CRD so invalid objects never reach your controller, and users get the error from kubectl instead of a vague status condition later.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Kubebuilder validation markers",
+          "code": "// +kubebuilder:validation:XValidation:rule=\"!has(self.highAvailability) || !self.highAvailability || self.replicas >= 3\",message=\"highAvailability needs at least 3 replicas\"\ntype DatabaseSpec struct {\n\t// +kubebuilder:validation:Minimum=1\n\t// +kubebuilder:validation:Maximum=9\n\t// +kubebuilder:default=1\n\tReplicas *int32 `json:\"replicas,omitempty\"`\n\n\t// +kubebuilder:validation:Enum=\"16\";\"17\";\"18\"\n\tVersion string `json:\"version\"`\n\n\t// +kubebuilder:validation:XValidation:rule=\"self == oldSelf\",message=\"storageClass is immutable\"\n\tStorageClass string `json:\"storageClass\"`\n\n\tHighAvailability bool `json:\"highAvailability,omitempty\"`\n}"
+        },
+        {
+          "language": "bash",
+          "label": "Confirm the API server rejects bad input",
+          "code": "make manifests && make install\nkubectl apply --dry-run=server -f config/samples/apps_v1alpha1_database.yaml"
+        }
+      ]
+    },
+    {
+      "id": "status-subresource-conditions",
+      "title": "Report progress through the status subresource and conditions",
+      "description": "Enable the status subresource so spec and status are written separately and a status update never bumps metadata.generation. Report state with standard conditions and set observedGeneration, so users and tools like kubectl wait or Argo CD can tell whether the latest spec has actually been applied.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Status type with conditions",
+          "code": "// +kubebuilder:object:root=true\n// +kubebuilder:subresource:status\n// +kubebuilder:printcolumn:name=\"Ready\",type=string,JSONPath=`.status.conditions[?(@.type==\"Ready\")].status`\ntype Database struct {\n\tmetav1.TypeMeta   `json:\",inline\"`\n\tmetav1.ObjectMeta `json:\"metadata,omitempty\"`\n\n\tSpec   DatabaseSpec   `json:\"spec,omitempty\"`\n\tStatus DatabaseStatus `json:\"status,omitempty\"`\n}\n\ntype DatabaseStatus struct {\n\tObservedGeneration int64              `json:\"observedGeneration,omitempty\"`\n\tConditions         []metav1.Condition `json:\"conditions,omitempty\"`\n}"
+        },
+        {
+          "language": "go",
+          "label": "Set a condition and write status only",
+          "code": "meta.SetStatusCondition(&db.Status.Conditions, metav1.Condition{\n\tType:               \"Ready\",\n\tStatus:             metav1.ConditionTrue,\n\tReason:             \"ReplicasReady\",\n\tMessage:            \"all replicas are ready\",\n\tObservedGeneration: db.Generation,\n})\ndb.Status.ObservedGeneration = db.Generation\nif err := r.Status().Update(ctx, &db); err != nil {\n\treturn ctrl.Result{}, err\n}"
+        }
+      ]
+    },
+    {
+      "id": "owner-references",
+      "title": "Set owner references on every child resource",
+      "description": "A controller owner reference lets the garbage collector delete children when the parent goes away, and lets Owns() trigger a reconcile when someone edits or deletes a child. Without it you leak resources and miss drift. Owner references only work within the same namespace, or from a cluster-scoped owner.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Watch owned resources",
+          "code": "func (r *DatabaseReconciler) SetupWithManager(mgr ctrl.Manager) error {\n\treturn ctrl.NewControllerManagedBy(mgr).\n\t\tFor(&appsv1alpha1.Database{}).\n\t\tOwns(&appsv1.StatefulSet{}).\n\t\tOwns(&corev1.Service{}).\n\t\tComplete(r)\n}"
+        },
+        {
+          "language": "bash",
+          "label": "Check the owner on a child",
+          "code": "kubectl get statefulset my-db -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'"
+        }
+      ]
+    },
+    {
+      "id": "finalizers-for-external-cleanup",
+      "title": "Use finalizers only for cleanup outside the cluster",
+      "description": "Owner references already clean up in-cluster children. Add a finalizer only when deletion must also remove something Kubernetes cannot see, such as a cloud volume, DNS record, or database user. Make the cleanup idempotent and remove the finalizer as soon as it succeeds, or objects get stuck in Terminating forever.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Add, run, and remove a finalizer",
+          "code": "const finalizer = \"apps.example.com/cleanup\"\n\nif db.DeletionTimestamp.IsZero() {\n\tif controllerutil.AddFinalizer(&db, finalizer) {\n\t\tif err := r.Update(ctx, &db); err != nil {\n\t\t\treturn ctrl.Result{}, err\n\t\t}\n\t}\n} else {\n\tif controllerutil.ContainsFinalizer(&db, finalizer) {\n\t\tif err := r.deleteExternalBackups(ctx, &db); err != nil {\n\t\t\treturn ctrl.Result{}, err // retried with backoff\n\t\t}\n\t\tcontrollerutil.RemoveFinalizer(&db, finalizer)\n\t\tif err := r.Update(ctx, &db); err != nil {\n\t\t\treturn ctrl.Result{}, err\n\t\t}\n\t}\n\treturn ctrl.Result{}, nil\n}"
+        },
+        {
+          "language": "bash",
+          "label": "Find objects stuck on a finalizer",
+          "code": "kubectl get databases -A -o json | jq -r '.items[] | select(.metadata.deletionTimestamp) | \"\\(.metadata.namespace)/\\(.metadata.name) \\(.metadata.finalizers)\"'"
+        }
+      ]
+    },
+    {
+      "id": "requeue-and-errors",
+      "title": "Return errors for retries and RequeueAfter for polling",
+      "description": "Returning an error requeues the request with exponential backoff, which is what you want for transient failures. Use RequeueAfter only when you are waiting on something with no watch event, such as an external API. Never sleep or loop inside Reconcile: it blocks a worker and hides failures from the metrics.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Pick the right return value",
+          "code": "// Transient error: backoff and retry\nif err != nil {\n\treturn ctrl.Result{}, fmt.Errorf(\"creating service: %w\", err)\n}\n\n// Waiting on an external system with no watch\nif !backup.Done {\n\treturn ctrl.Result{RequeueAfter: 30 * time.Second}, nil\n}\n\n// Converged: wait for the next event\nreturn ctrl.Result{}, nil"
+        }
+      ]
+    },
+    {
+      "id": "patch-to-avoid-conflicts",
+      "title": "Patch instead of update to avoid write conflicts",
+      "description": "Update sends the whole object and fails with a conflict whenever anything else changed it since your read. A merge patch sends only your change, so it does not clobber fields written by other controllers or users. Conflicts on Update are still normal: return the error and let the next reconcile read a fresh copy.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Merge patch from the original object",
+          "code": "orig := db.DeepCopy()\nif db.Annotations == nil {\n\tdb.Annotations = map[string]string{}\n}\ndb.Annotations[\"apps.example.com/last-backup\"] = time.Now().UTC().Format(time.RFC3339)\nif err := r.Patch(ctx, &db, client.MergeFrom(orig)); err != nil {\n\treturn ctrl.Result{}, err\n}"
+        }
+      ]
+    },
+    {
+      "id": "filter-events-with-predicates",
+      "title": "Filter noisy events with predicates",
+      "description": "By default every status write and resync triggers another reconcile of the same object. GenerationChangedPredicate skips events where only status or metadata changed, which cuts load on the API server and makes reconcile loops caused by your own status writes much less likely. It also drops your own finalizer and annotation writes, so do not return after one and rely on the next event to finish the work.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Reconcile only on spec changes",
+          "code": "return ctrl.NewControllerManagedBy(mgr).\n\tFor(&appsv1alpha1.Database{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).\n\tOwns(&appsv1.StatefulSet{}).\n\tComplete(r)"
+        }
+      ]
+    },
+    {
+      "id": "least-privilege-rbac",
+      "title": "Grant the controller least-privilege RBAC",
+      "description": "An operator often runs with a ClusterRole, so a bug or a compromised image can do whatever that role allows. Declare exactly the verbs and resources each controller needs with RBAC markers, regenerate the role, and review the diff in every PR. Keep a blank line between the markers and the Reconcile doc comment: controller-gen silently skips markers that are part of a function's doc comment. Avoid wildcard verbs and do not read Secrets cluster-wide unless you really must.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "RBAC markers above Reconcile",
+          "code": "// +kubebuilder:rbac:groups=apps.example.com,resources=databases,verbs=get;list;watch;update;patch\n// +kubebuilder:rbac:groups=apps.example.com,resources=databases/status,verbs=get;update;patch\n// +kubebuilder:rbac:groups=apps.example.com,resources=databases/finalizers,verbs=update\n// +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch;create;update;patch;delete\n// +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch\n\n// Reconcile drives a Database toward its spec.\nfunc (r *DatabaseReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {"
+        },
+        {
+          "language": "bash",
+          "label": "Check what the service account can do",
+          "code": "make manifests\nkubectl auth can-i --list --as=system:serviceaccount:database-operator-system:database-operator-controller-manager"
+        }
+      ]
+    },
+    {
+      "id": "leader-election",
+      "title": "Enable leader election before running more than one replica",
+      "description": "Two active controllers reconciling the same objects fight over state and double every external side effect. Leader election makes extra replicas wait on a Lease and take over only when the leader stops renewing it, so you get fast failover without split-brain.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Manager options",
+          "code": "mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{\n\tScheme:                 scheme,\n\tLeaderElection:         true,\n\tLeaderElectionID:       \"database-operator.apps.example.com\",\n\tHealthProbeBindAddress: \":8081\",\n})"
+        },
+        {
+          "language": "bash",
+          "label": "See who holds the lease",
+          "code": "kubectl -n database-operator-system get lease database-operator.apps.example.com -o jsonpath='{.spec.holderIdentity}'"
+        }
+      ]
+    },
+    {
+      "id": "health-probes-and-resources",
+      "title": "Add health probes and resource limits to the manager",
+      "description": "Without probes, a manager that lost its API server connection or deadlocked keeps running and silently stops reconciling. Set requests and limits too: the informer cache grows with the number of watched objects, and an operator that gets OOM-killed in a loop takes every managed resource with it.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Register health checks",
+          "code": "if err := mgr.AddHealthzCheck(\"healthz\", healthz.Ping); err != nil {\n\treturn err\n}\nif err := mgr.AddReadyzCheck(\"readyz\", healthz.Ping); err != nil {\n\treturn err\n}"
+        },
+        {
+          "language": "yaml",
+          "label": "Manager container",
+          "code": "livenessProbe:\n  httpGet:\n    path: /healthz\n    port: 8081\n  initialDelaySeconds: 15\nreadinessProbe:\n  httpGet:\n    path: /readyz\n    port: 8081\n  initialDelaySeconds: 5\nresources:\n  requests:\n    cpu: 100m\n    memory: 128Mi\n  limits:\n    memory: 512Mi"
+        }
+      ]
+    },
+    {
+      "id": "scope-the-cache",
+      "title": "Scope the informer cache to what you manage",
+      "description": "The manager caches every object of every type it watches, across all namespaces. In a large cluster, watching all Secrets or Pods can cost gigabytes of memory. Limit the cache to the namespaces or labels your operator actually owns.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Watch only selected namespaces and labeled objects",
+          "code": "mgr, err := ctrl.NewManager(cfg, ctrl.Options{\n\tCache: cache.Options{\n\t\tDefaultNamespaces: map[string]cache.Config{\n\t\t\t\"team-a\": {},\n\t\t\t\"team-b\": {},\n\t\t},\n\t\tByObject: map[client.Object]cache.ByObject{\n\t\t\t&corev1.Secret{}: {\n\t\t\t\tLabel: labels.SelectorFromSet(labels.Set{\"app.kubernetes.io/managed-by\": \"database-operator\"}),\n\t\t\t},\n\t\t},\n\t},\n})"
+        }
+      ]
+    },
+    {
+      "id": "metrics-and-events",
+      "title": "Expose metrics and emit Kubernetes events",
+      "description": "controller-runtime already exports reconcile counts, errors, latency, and workqueue depth. Scrape them and alert on a growing error rate or queue. Record events for state changes users care about, so kubectl describe shows what the operator did and why without anyone reading controller logs.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Record an event",
+          "code": "// In main.go\nRecorder: mgr.GetEventRecorder(\"database-controller\"),\n\n// In Reconcile\nr.Recorder.Eventf(&db, nil, corev1.EventTypeWarning, \"BackupFailed\", \"Backup\", \"backup to %s failed: %v\", db.Spec.BackupBucket, err)"
+        },
+        {
+          "language": "promql",
+          "label": "Useful PromQL",
+          "code": "# Reconcile error rate per controller\nsum by (controller) (rate(controller_runtime_reconcile_errors_total[5m]))\n\n# Work waiting in the queue\nworkqueue_depth{name=\"database\"}\n\n# p99 reconcile latency\nhistogram_quantile(0.99, sum by (le, controller) (rate(controller_runtime_reconcile_time_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "id": "crd-versioning",
+      "title": "Plan CRD version upgrades before you ship v1",
+      "description": "Once users have objects stored, you cannot simply rename or remove fields. Mark exactly one storage version, add a conversion webhook when the schemas differ, and only drop an old version after migrating stored objects. Removing a version that still has stored objects makes them unreadable.",
+      "critical": true,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "Mark the storage version",
+          "code": "// api/v1beta1/database_types.go\n// +kubebuilder:object:root=true\n// +kubebuilder:subresource:status\n// +kubebuilder:storageversion\ntype Database struct { /* ... */ }"
+        },
+        {
+          "language": "bash",
+          "label": "Check which versions still have stored objects",
+          "code": "kubectl get crd databases.apps.example.com -o jsonpath='{.status.storedVersions}'"
+        }
+      ]
+    },
+    {
+      "id": "test-with-envtest-and-kind",
+      "title": "Test against a real API server with envtest and kind",
+      "description": "Fake clients skip validation, defaulting, admission, and garbage collection, so they pass tests that fail in a real cluster. Run controller tests against envtest's real kube-apiserver and etcd, then run end-to-end tests that deploy the operator image into a kind cluster.",
+      "critical": false,
+      "codeBlocks": [
+        {
+          "language": "go",
+          "label": "envtest setup",
+          "code": "testEnv := &envtest.Environment{\n\tCRDDirectoryPaths:     []string{filepath.Join(\"..\", \"..\", \"config\", \"crd\", \"bases\")},\n\tErrorIfCRDPathMissing: true,\n}\ncfg, err := testEnv.Start()\nExpect(err).NotTo(HaveOccurred())\nDeferCleanup(testEnv.Stop)"
+        },
+        {
+          "language": "bash",
+          "label": "End-to-end run in kind",
+          "code": "kind create cluster --name operator-e2e\nmake docker-build IMG=database-operator:e2e\nkind load docker-image database-operator:e2e --name operator-e2e\nmake install deploy IMG=database-operator:e2e\nkubectl -n database-operator-system rollout status deploy/database-operator-controller-manager\nkubectl apply -f config/samples/\nkubectl wait database/database-sample --for=condition=Ready --timeout=5m"
+        }
+      ]
+    }
+  ]
+}
