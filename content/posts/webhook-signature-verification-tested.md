@@ -86,7 +86,7 @@ All ten use HMAC, which mixes a shared secret into a hash so only the key holder
 | GitHub                   | body                                 | no timestamp                             | `X-GitHub-Delivery` header, not signed    |
 | Shopify                  | body                                 | no timestamp                             | `X-Shopify-Webhook-Id` header, not signed |
 
-The dedupe column is the ID our simulated receiver used, picked from each provider's docs. Linear also sends an unsigned `Linear-Delivery` UUID, but its SDK says to skip requests with a `linear-signature` you already saw. Zoom's docs describe no such ID.
+The dedupe column is the ID our simulated receiver used, picked from each provider's docs. Linear also sends an unsigned `Linear-Delivery` UUID, but its SDK says to skip requests with a `linear-signature` you already saw. Zoom's docs describe no stable dedupe key.
 
 Twilio's row is for incoming Messaging webhooks, where `MessageSid` identifies the message. Square's signed body carries `created_at`, but its docs suggest no age check, so we made none.
 
@@ -109,7 +109,7 @@ The Standard Webhooks spec puts all three parts a receiver cares about under one
 
 The first four attacks are what people usually mean by "verify the signature". We changed one payload value from 4200 to 4201, removed the signature header, signed with a secret the receiver never had, and signed only with a secret that had been rotated out.
 
-All ten verifiers rejected all four, and so did the libraries, with one catch. On the missing header, Slack's `verifySlackRequest`, Paddle's `isSignatureValid` and Linear's `verify` threw a `TypeError` instead of their own verification error.
+All ten verifiers rejected all four. The libraries rejected them too, except on the missing header: there, Slack's `verifySlackRequest`, Paddle's `isSignatureValid` and Linear's `verify` threw a `TypeError` instead of their own verification error.
 
 That matters when you call those functions yourself and map errors to status codes. Bolt's Express receiver and Linear's `createHandler` check for the header first and answer 401 and 400. GitHub's Octokit throws a `TypeError` too, but on purpose, as its documented argument check.
 
@@ -168,9 +168,9 @@ Adding our own 5-minute window on that timestamp stopped the 10-minute and 24-ho
 
 ### Without a timestamp, the ID store has to remember forever
 
-Square and Twilio sign an ID an attacker cannot change, so the ID store stopped every replay. The catch is retention: without a window, any ID you expire can be replayed later.
+Square and Twilio sign an ID an attacker cannot change, so the ID store stopped every replay. The catch is retention: without a window, a captured request stays valid as long as the secret does, so any ID you expire can be replayed.
 
-With a signed timestamp, a captured request dies with the window, and the store only has to absorb real retries. On Svix's published schedule, those span a little over 27 hours. This part is reasoning, not a measurement, because our ID store never expired anything.
+With an enforced window, a captured request dies with the window, and the store covers replays inside it plus real retries. Svix's published retries span a little over 27 hours. This part is reasoning, not a measurement, because our ID store never expired anything.
 
 ### Tight windows cost clock tolerance
 
@@ -217,11 +217,11 @@ The attack cases only mean something if they can catch a broken verifier. So the
 - Using a `whsec_` secret as text instead of base64-decoding it rejected every genuine Svix delivery.
 - For Linear, reading the age from the unsigned `Linear-Timestamp` header let a 24-hour-old replay through with only that header refreshed.
 
-Re-serialization is the pitfall the docs warn about most. Middleware such as `express.json()` parses the body before your handler runs, and Stripe's docs list the frameworks that do it. Verify the raw bytes, then parse; our earlier post on [delivering webhooks in production](/posts/reliable-webhook-delivery-retries-signatures-idempotency) has the Express setup.
+Re-serialization is a documented pitfall. Middleware such as `express.json()` parses the body before your handler runs, and Stripe's docs list the frameworks that do it. Verify the raw bytes, then parse; our earlier post on [delivering webhooks in production](/posts/reliable-webhook-delivery-retries-signatures-idempotency) has the Express setup.
 
 ## A Standard Webhooks receiver example
 
-The library handles the timestamp and the signature list. You add a durable record of the signed ID, written before you answer 200, so a crash cannot lose an event and a retry cannot run it twice.
+The library handles the timestamp and the signature list. You add a durable record of the signed ID, written before you answer 200. A crash before that point cannot lose an event, and a retry adds no second row; the worker that processes rows still has to be idempotent.
 
 ```tabs
 {
@@ -230,12 +230,12 @@ The library handles the timestamp and the signature list. You add a durable reco
     {
       "label": "Node (svix)",
       "lang": "javascript",
-      "code": "import express from 'express';\nimport pg from 'pg';\nimport { Webhook } from 'svix';\n\nconst wh = new Webhook(process.env.WEBHOOK_SECRET); // whsec_...\nconst db = new pg.Pool();\nconst app = express();\n\n// Raw body on this route only: the HMAC is over the exact bytes.\napp.post('/webhooks', express.raw({ type: 'application/json' }), async (req, res) => {\n  let event;\n  try {\n    // Checks the timestamp (5 min either way), then each signature in the list.\n    wh.verify(req.body, req.headers);\n    event = JSON.parse(req.body);\n  } catch {\n    return res.sendStatus(400);\n  }\n  const id = req.header('svix-id') ?? req.header('webhook-id');\n  // The ID is signed and stays the same on retries. If the insert fails,\n  // Express 5 answers 500 and the sender retries later.\n  await db.query(\n    'INSERT INTO webhook_inbox (msg_id, payload) VALUES ($1, $2) ON CONFLICT (msg_id) DO NOTHING',\n    [id, event],\n  );\n  res.sendStatus(200); // a worker processes inbox rows\n});"
+      "code": "import express from 'express';\nimport pg from 'pg';\nimport { Webhook } from 'svix';\n\nconst wh = new Webhook(process.env.WEBHOOK_SECRET); // whsec_...\nconst db = new pg.Pool();\nconst app = express();\n\n// Raw body on this route only: the HMAC is over the exact bytes.\napp.post('/webhooks', express.raw({ type: 'application/json' }), async (req, res) => {\n  let event;\n  try {\n    // Checks the timestamp (5 min either way), then each signature in the list.\n    wh.verify(req.body, req.headers);\n    event = JSON.parse(req.body);\n  } catch {\n    return res.sendStatus(400);\n  }\n  const id = req.header('svix-id') ?? req.header('webhook-id');\n  // The ID is signed and stays the same on retries. If the insert fails,\n  // Express 5 answers 500 and the sender retries later.\n  await db.query(\n    'INSERT INTO webhook_inbox (msg_id, payload) VALUES ($1, $2) ON CONFLICT (msg_id) DO NOTHING',\n    [id, JSON.stringify(event)],\n  );\n  res.sendStatus(200); // a worker processes inbox rows\n});"
     },
     {
       "label": "Python (standardwebhooks)",
       "lang": "python",
-      "code": "import json\nimport os\n\nimport asyncpg\nfrom fastapi import FastAPI, HTTPException, Request, Response\nfrom standardwebhooks.webhooks import Webhook, WebhookVerificationError\n\napp = FastAPI()\nwh = Webhook(os.environ[\"WEBHOOK_SECRET\"])  # whsec_...\n\n@app.on_event(\"startup\")\nasync def startup():\n    app.state.db = await asyncpg.create_pool(os.environ[\"DATABASE_URL\"])\n\n@app.post(\"/webhooks\")\nasync def receive(request: Request):\n    body = await request.body()  # raw bytes, not request.json()\n    try:\n        # Expects webhook-* headers and returns the parsed JSON.\n        event = wh.verify(body, dict(request.headers))\n    except WebhookVerificationError:\n        raise HTTPException(status_code=400)\n    await app.state.db.execute(\n        \"INSERT INTO webhook_inbox (msg_id, payload) VALUES ($1, $2) \"\n        \"ON CONFLICT (msg_id) DO NOTHING\",\n        request.headers[\"webhook-id\"], json.dumps(event),\n    )\n    return Response(status_code=200)  # a worker processes inbox rows"
+      "code": "import json\nimport os\n\nimport asyncpg\nfrom fastapi import FastAPI, HTTPException, Request, Response\nfrom standardwebhooks.webhooks import Webhook, WebhookVerificationError\n\napp = FastAPI()\nwh = Webhook(os.environ[\"WEBHOOK_SECRET\"])  # whsec_...\n\n@app.on_event(\"startup\")\nasync def startup():\n    app.state.db = await asyncpg.create_pool(os.environ[\"DATABASE_URL\"])\n\n@app.post(\"/webhooks\")\nasync def receive(request: Request):\n    body = await request.body()  # raw bytes, not request.json()\n    try:\n        # Expects webhook-* headers and returns the parsed JSON.\n        event = wh.verify(body, dict(request.headers))\n    except (WebhookVerificationError, ValueError):  # ValueError: body is not JSON\n        raise HTTPException(status_code=400)\n    await app.state.db.execute(\n        \"INSERT INTO webhook_inbox (msg_id, payload) VALUES ($1, $2) \"\n        \"ON CONFLICT (msg_id) DO NOTHING\",\n        request.headers[\"webhook-id\"], json.dumps(event),\n    )\n    return Response(status_code=200)  # a worker processes inbox rows"
     }
   ]
 }
