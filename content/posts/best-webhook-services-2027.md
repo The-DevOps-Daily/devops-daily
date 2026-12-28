@@ -25,7 +25,9 @@ sponsorCampaign: 'svix'
 
 If your product sends webhooks to customers, you can build the delivery layer or buy it. This post compares four services for 2027: **Svix**, **Hookdeck**, **Convoy** and **Hook0**. They look alike on a landing page, but they started from different problems, and that still shapes what each one does well.
 
-Our pick for sending webhooks to your customers is [Svix](https://go.devops-daily.com/svix). It treats webhooks as a product you ship: an App Portal your customers use on their own, a published retry schedule, signatures under the Standard Webhooks spec that Svix led, a SOC 2 Type II audit, and an MIT-licensed server if you need to self-host.
+Our pick for sending webhooks to your customers is [Svix](https://go.devops-daily.com/svix). It treats webhooks as a product you ship, with an App Portal your customers use on their own and a published retry schedule.
+
+Its signatures follow the Standard Webhooks spec that Svix led. It also has a SOC 2 Type II audit, and an MIT-licensed server if you need to self-host.
 
 Hookdeck's Event Gateway is the stronger choice when your main job is receiving webhooks from other services. Convoy and Hook0 suit teams that want to run the gateway themselves and accept a source-available license.
 
@@ -46,7 +48,9 @@ Hookdeck's free tier and $39 plan are for the Event Gateway (receiving). Its sen
 
 ## Sending and receiving are two different jobs
 
-A webhook service sits on one of two sides of the wire. On the sending side, you are the API provider: your app emits `invoice.paid`, and the service delivers it to every endpoint your customers registered, with retries, signatures and logs. On the receiving side, Stripe, GitHub or Shopify call you, and the service queues, verifies and routes those calls to your internal services.
+A webhook service sits on one of two sides of the wire. On the sending side, you are the API provider: your app emits `invoice.paid`, and the service delivers it to every endpoint your customers registered, with retries, signatures and logs.
+
+On the receiving side, Stripe, GitHub or Shopify call you. The service queues, verifies and routes those calls to your internal services.
 
 ```diagram
 {
@@ -70,13 +74,19 @@ A webhook service sits on one of two sides of the wire. On the sending side, you
 }
 ```
 
-The sending side is the harder one to buy for. Your customers see the result: how fast a failed delivery comes back, whether they can debug their own endpoint, and whether your signature scheme is something their framework already knows. The receiving side is mostly internal plumbing that nobody outside your team sees.
+The sending side is the harder one to buy for, because your customers see the result. They see how fast a failed delivery comes back, whether they can debug their own endpoint, and whether their framework already knows your signature scheme.
 
-Svix was built for the sending side and added Svix Ingest for receiving. Hookdeck was built for receiving and added Outpost for sending. Convoy calls itself a gateway for both directions. Hook0 focuses on sending. If you want the background on what a sender has to handle, our post on [what it takes to deliver a webhook in production](/posts/reliable-webhook-delivery-retries-signatures-idempotency) walks through retries, signatures and idempotency with working code.
+The receiving side is mostly internal plumbing that nobody outside your team sees.
+
+Svix was built for the sending side and added Svix Ingest for receiving. Hookdeck was built for receiving and added Outpost for sending. Convoy calls itself a gateway for both directions, and Hook0 focuses on sending.
+
+If you want the background on what a sender has to handle, our post on [what it takes to deliver a webhook in production](/posts/reliable-webhook-delivery-retries-signatures-idempotency) walks through retries, signatures and idempotency with working code.
 
 ## How we compared
 
-We read each vendor's pricing page, product docs and GitHub repository on 28 December 2026. We did not run a new benchmark for this post. Our earlier hands-on test of Svix against a receiver that fails on purpose is in [Stop Building Webhook Retries Yourself](/posts/stop-building-webhook-retries-yourself), with the attempt logs in a public repo.
+We read each vendor's pricing page, product docs and GitHub repository on 28 December 2026. We did not run a new benchmark for this post.
+
+Our earlier hands-on test of Svix against a receiver that fails on purpose is in [Stop Building Webhook Retries Yourself](/posts/stop-building-webhook-retries-yourself), with the attempt logs in a public repo.
 
 For the sending side we looked at retries and recovery, signatures, the portal your customers use, delivery targets beyond HTTP, compliance and data regions. For self-hosting we read the actual `LICENSE` file in each repository, since "open source" on a landing page can mean several things.
 
@@ -100,13 +110,17 @@ Two rows matter more than the rest when you send webhooks to paying customers. T
 
 ## Svix: webhooks as a product you ship
 
-Svix is built around one idea: your webhook system is a feature your customers use, so it needs the same polish as the rest of your API. Each of your customers maps to an application, each application has endpoints, and one `message.create` call fans an event out to all of them.
+Svix treats your webhook system as a feature your customers use, which needs the same polish as the rest of your API. Each customer maps to an application with its own endpoints, and one `message.create` call fans an event out to all of them.
 
 ### The App Portal is the part you would not build yourself
 
-The App Portal is a ready-made UI where your customers add endpoints, debug delivery, and inspect and replay past webhooks without a Svix account. Your backend asks the API for a single-use link, and you either redirect to it, put it in an iframe, or render it with the `AppPortal` component from `svix-react`.
+The App Portal is a ready-made UI where your customers add endpoints, debug delivery, and inspect and replay past webhooks without a Svix account.
 
-This is the feature teams underestimate when they build in-house. Retries are a weekend of work. A self-service page with delivery logs, an event catalog, replay and endpoint management is a small product with its own roadmap. On the Professional plan and above, the portal is unbranded, so it looks like part of your app.
+Your backend asks the API for a single-use link. You then redirect to it, put it in an iframe, or render it with the `AppPortal` component from `svix-react`.
+
+This is the feature teams underestimate when they build in-house. Retries are a weekend of work, but a self-service page with delivery logs, an event catalog, replay and endpoint management is a small product with its own roadmap.
+
+On the Professional plan and above, the portal is unbranded, so it looks like part of your app.
 
 ### Retries and recovery follow a published schedule
 
@@ -130,13 +144,19 @@ Svix tries each message up to 8 times. Each wait starts after the previous attem
 
 The short early waits catch a deploy or a brief network error. The long late waits cover an overnight outage on the customer's side. A receiver can stop retries for one message by answering with the `webhook-delivery: abort-message` header, which helps when the payload itself is the problem.
 
-When retries are not enough, recovery is built in. In the portal or through the API, your customer can resend one message, use Recover Failed to retry everything that failed since a given date, or use Replay Missing to send messages an endpoint never received. If every attempt to an endpoint fails for 5 days, Svix disables it and sends you an operational webhook, and you can turn that behavior off in the environment settings. You can watch a schedule like this play out, with backoff and signature checks, in our [Webhook Delivery Simulator](/games/webhook-delivery-simulator).
+When retries are not enough, recovery is built in. In the portal or through the API, your customer can resend one message, use Recover Failed to retry everything that failed since a given date, or use Replay Missing to send messages an endpoint never received.
+
+If every attempt to an endpoint fails for 5 days, Svix disables it and sends you an operational webhook. You can turn that behavior off in the environment settings.
+
+You can watch a schedule like this play out, with backoff and signature checks, in our [Webhook Delivery Simulator](/games/webhook-delivery-simulator).
 
 ### Standard Webhooks came out of Svix
 
 Svix led the work on [Standard Webhooks](https://www.standardwebhooks.com/) and announced it in December 2023, after almost a year of work with partner companies. The spec is Apache 2.0 licensed, and its steering committee includes people from Svix, Zapier, Twilio, Kong, Supabase, ngrok, Mux and Lob.
 
-For you as a sender, this means your customers verify signatures with an open spec and any Standard Webhooks library, not a scheme you have to document from scratch. Svix messages carry `webhook-id`, `webhook-timestamp` and `webhook-signature` headers signed with HMAC-SHA256 (the free plan uses `svix-` prefixed names). Beyond signatures, Svix lists static source IPs, mutual TLS, OAuth 2.0 and custom auth headers for customers with stricter network rules. Hookdeck's Outpost also signs in a Standard Webhooks compatible way, which shows how far the spec has spread.
+For you as a sender, this means your customers verify signatures with an open spec and any Standard Webhooks library, not a scheme you have to document from scratch. Hookdeck's Outpost also signs in a Standard Webhooks compatible way, which shows how far the spec has spread.
+
+Svix messages carry `webhook-id`, `webhook-timestamp` and `webhook-signature` headers signed with HMAC-SHA256 (the free plan uses `svix-` prefixed names). Beyond signatures, Svix lists static source IPs, mutual TLS, OAuth 2.0 and custom auth headers for customers with stricter network rules.
 
 ### Compliance, regions and SLAs for enterprise deals
 
@@ -146,13 +166,19 @@ That matters when a large customer's security team sends you a questionnaire. Th
 
 ### An MIT-licensed server when you must self-host
 
-The [svix-webhooks](https://github.com/svix/svix-webhooks) server is written in Rust, needs Postgres, and uses Redis for its queue and cache. It ships as a Docker image, and the Compose setup brings up Postgres and Redis for you. The README says some features and optimizations of the hosted service are not in the open-source build yet, so read it before you plan a self-hosted production setup.
+The [svix-webhooks](https://github.com/svix/svix-webhooks) server is written in Rust, needs Postgres, and uses Redis for its queue and cache. It ships as a Docker image, and the Compose setup brings up Postgres and Redis for you.
 
-The MIT license is the important part. You can run it, change it and embed it in a commercial product with no license questions, which is not true for Convoy or Hook0. The official SDKs cover Go, Python, TypeScript, Java, Kotlin, Ruby, C#, Rust and PHP, and there is a Terraform provider.
+The README says some features and optimizations of the hosted service are not in the open-source build yet. Read it before you plan a self-hosted production setup.
+
+The MIT license is the important part. You can run it, change it and embed it in a commercial product with no license questions, which is not true for Convoy or Hook0.
+
+The official SDKs cover Go, Python, TypeScript, Java, Kotlin, Ruby, C#, Rust and PHP, and there is a Terraform provider.
 
 ## Hookdeck: built for receiving, with Outpost for sending
 
-Hookdeck's Event Gateway is a receiving product: you point Stripe, GitHub or Shopify at a Hookdeck source, and connections route each event to your destinations with queueing, filtering and transformations. It is the most configurable of the four on that side. Retries can be linear or exponential, up to 50 automatic attempts, filtered by status code, and a `Retry-After` header from your destination takes precedence over the retry rule.
+Hookdeck's Event Gateway is a receiving product. You point Stripe, GitHub or Shopify at a Hookdeck source, and connections route each event to your destinations with queueing, filtering and transformations.
+
+It is the most configurable of the four on that side. Retries can be linear or exponential, up to 50 automatic attempts, filtered by status code. A `Retry-After` header from your destination takes precedence over the retry rule.
 
 The Hookdeck CLI forwards events from the gateway to a local server, which helps during development. Every Event Gateway plan includes 5 events per second per destination, with more throughput sold as an add-on.
 
@@ -162,15 +188,21 @@ Hookdeck states SOC 2 Type II and offers a HIPAA BAA on Growth and Enterprise. T
 
 ## Convoy: a self-hosted gateway for both directions
 
-Convoy describes itself as a webhooks gateway that sends events to your users and receives events from your providers. Its README lists retries with constant or exponential backoff and jitter, batch retries, per-endpoint rate limits, circuit breaking, static IPs, mTLS and OAuth2 for endpoints, fan-out, filters and JavaScript transforms. The server is written in Go.
+Convoy describes itself as a webhooks gateway that sends events to your users and receives events from your providers. The server is written in Go.
 
-The license is the catch. Convoy's repository uses the Elastic License 2.0, which is source-available. It lets you self-host for your own use, but it restricts offering Convoy as a managed service to others. The free Community tier covers self-hosting with retries and message broker support. Portal Links, circuit breaking and white-labelling are in Premium at $999 a month, and SAML SSO and SOC 2 support are in Enterprise. Convoy Cloud has a 14-day trial, and its paid prices are not on the pricing page.
+Its README lists retries with constant or exponential backoff and jitter, batch retries, per-endpoint rate limits and circuit breaking. It also lists static IPs, mTLS and OAuth2 for endpoints, fan-out, filters and JavaScript transforms.
+
+The license is the catch: Convoy's repository uses the Elastic License 2.0, which is source-available. It lets you self-host for your own use, but it restricts offering Convoy as a managed service to others.
+
+The free Community tier covers self-hosting with retries and message broker support. Portal Links, circuit breaking and white-labelling are in Premium at $999 a month, and SAML SSO and SOC 2 support are in Enterprise. Convoy Cloud has a 14-day trial, and its pricing page lists no paid prices.
 
 ## Hook0: an EU-hosted option for smaller volumes
 
 Hook0 is a webhook sending server written in Rust, run by a bootstrapped company. Its cloud service is hosted in France on Clever Cloud, and it offers a data processing agreement, which can help when a customer asks for EU hosting.
 
-Hook0 signs requests with HMAC-SHA256, retries on a two-phase schedule you set per subscription, and offers an embeddable subscriber portal with your own branding. The server is licensed under SSPL 1.0, which, like Convoy's license, is not an OSI-approved open-source license, while its client SDKs are MIT. Its plans count events per day, which suits steady traffic better than bursty traffic, and we found no SOC 2 or ISO claim on its site.
+Hook0 signs requests with HMAC-SHA256, retries on a two-phase schedule you set per subscription, and offers an embeddable subscriber portal with your own branding. The server is licensed under SSPL 1.0, which, like Convoy's license, is not an OSI-approved open-source license. Its client SDKs are MIT.
+
+Hook0's plans count events per day, which suits steady traffic better than bursty traffic. We found no SOC 2 or ISO claim on its site.
 
 ## Pricing compared
 
@@ -190,9 +222,13 @@ Svix's paid plans start low and grow by message count, and retries and filtered 
 | Hook0 Startup                  | €59             | 30,000 events a day       | €0.003 per event              |
 | Hook0 Pro                      | €190            | 100,000 events a day      | €0.0001 per event             |
 
-The Svix plans differ in more than price. Free allows 50 messages per second and keeps payloads for 7 days. Basic raises that to 200 per second and 30 days, removes the Svix branding from headers, and adds a 99.9% uptime SLA. Professional gives 800 per second, 90 days, 99.99%, the unbranded App Portal, static source IPs and the SOC 2 report.
+The Svix plans differ in more than price. Free allows 50 messages per second and keeps payloads for 7 days. Basic raises that to 200 per second and 30 days, removes the Svix branding from headers, and adds a 99.9% uptime SLA.
 
-Svix only counts messages it attempted, so a retry storm during a customer outage does not raise your bill. Hookdeck does not charge for retries either. Hook0 also offers a free self-hosted version and an On-Premise Pro plan at €500 a month plus €1,000 setup, and Hookdeck sells a static IP add-on for $100 a month on paid Event Gateway plans.
+Professional raises the limits to 800 messages per second, 90 days of payload retention and a 99.99% SLA. It also adds the unbranded App Portal, static source IPs and the SOC 2 report.
+
+Svix only counts messages it attempted, so a retry storm during a customer outage does not raise your bill. Hookdeck does not charge for retries either.
+
+Hook0 also offers a free self-hosted version and an On-Premise Pro plan at €500 a month plus €1,000 setup. Hookdeck sells a static IP add-on for $100 a month on paid Event Gateway plans.
 
 Self-hosting is never free in practice. You pay for Postgres, Redis or a queue, compute, monitoring and the on-call time when deliveries stall at 3 a.m. Compare that number, not $0, with a managed plan.
 
@@ -241,11 +277,15 @@ On the receiving end, your customers verify the `webhook-*` headers with the Svi
 
 Start with the direction. If you send events to customers, the questions below decide it. If you only receive webhooks from other services, compare Hookdeck's Event Gateway with Svix Ingest and skip most of this section.
 
-Next, ask who will look at failed deliveries. If the answer is "our customers, without opening a ticket", you need a portal they can use on their own, with logs, replay and endpoint management. Svix's App Portal is the most complete one we found, and it embeds in your own dashboard.
+Next, ask who will look at failed deliveries. If the answer is "our customers, without opening a ticket", you need a self-service portal with logs, replay and endpoint management. Svix's App Portal is the most complete one we found, and it embeds in your own dashboard.
 
-Then ask what your largest customers will request. Enterprise buyers ask for a SOC 2 report, sometimes a HIPAA BAA, a data region, static IPs to allowlist, and an uptime SLA in the contract. Svix covers all of these on published plans, including a choice of four data regions. Hookdeck covers most of them too, with its Event Gateway in the US only. With Convoy and Hook0 you would need to confirm each item with sales or provide it yourself.
+Then ask what your largest customers will request. Enterprise buyers ask for a SOC 2 report, sometimes a HIPAA BAA, a data region, static IPs to allowlist, and an uptime SLA in the contract.
 
-Finally, decide whether you must self-host, and read the license before the feature list. MIT (Svix) and Apache 2.0 (Outpost) let you do almost anything. Elastic License 2.0 (Convoy) and SSPL (Hook0) are fine for internal use but limit how you can offer the software to others, so run them past your legal team if your product is itself a platform.
+Svix covers all of these on published plans, including a choice of four data regions. Hookdeck covers most of them too, with its Event Gateway in the US only. With Convoy and Hook0 you would need to confirm each item with sales or provide it yourself.
+
+Finally, decide whether you must self-host, and read the license before the feature list. MIT (Svix) and Apache 2.0 (Outpost) let you do almost anything.
+
+Elastic License 2.0 (Convoy) and SSPL (Hook0) are fine for internal use but limit how you can offer the software to others. If your product is itself a platform, run them past your legal team.
 
 | If you need                                                      | Pick                            |
 | ---------------------------------------------------------------- | ------------------------------- |
@@ -258,7 +298,9 @@ Finally, decide whether you must self-host, and read the license before the feat
 
 ## What we would do
 
-If we were adding webhooks to a SaaS product in 2027, we would start on [Svix](https://go.devops-daily.com/svix). The free plan covers 50,000 messages a month while you build, and the step to a paid plan is small. The parts that take the longest to build well, the customer portal, recovery tools and the compliance paperwork, are already done.
+If we were adding webhooks to a SaaS product in 2027, we would start on [Svix](https://go.devops-daily.com/svix). The free plan covers 50,000 messages a month while you build, and the step to a paid plan is small.
+
+The parts that take the longest to build well, the customer portal, recovery tools and the compliance paperwork, are already done.
 
 We would only build our own if webhooks were a tiny side feature with a handful of internal consumers. For receiving third-party webhooks at scale, we would look at Hookdeck's Event Gateway first.
 
