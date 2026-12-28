@@ -378,6 +378,10 @@
     {
       "label": "Stop Building Webhook Retries Yourself",
       "href": "/posts/stop-building-webhook-retries-yourself"
+    },
+    {
+      "label": "Best Webhook Services in 2027: Svix, Hookdeck, Convoy, Hook0",
+      "href": "/posts/best-webhook-services-2027"
     }
   ]
 }
