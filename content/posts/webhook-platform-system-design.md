@@ -23,9 +23,13 @@ coverArt: general-blueprint
 sponsorCampaign: 'svix'
 ---
 
-Sending one webhook takes ten lines of code. Sending webhooks as a product, to every endpoint your customers register, is a different system. It has to accept events without losing or doubling them, fan each one out, retry for a day without flooding anyone, sign every attempt, keep one broken endpoint from slowing the rest, and show your customers what happened.
+Sending one webhook takes ten lines of code. Sending webhooks as a product, to every endpoint your customers register, is a different system.
 
-This post takes that system apart one component at a time. Our worked example is [Svix](https://go.devops-daily.com/svix), because its server is open source under the MIT license and its delivery rules are documented in public. We read the [svix-webhooks](https://github.com/svix/svix-webhooks) source at commit `3e76618` (23 December 2026) and the Svix docs, and we label each section: what Svix does, and what is a generic design that any webhook platform needs.
+It has to accept events without losing or doubling them, fan each one out, and retry for a day without flooding anyone. It also has to sign every attempt, keep one broken endpoint from slowing the rest, and show your customers what happened.
+
+This post takes that system apart one component at a time. Our worked example is [Svix](https://go.devops-daily.com/svix), because its server is open source under the MIT license and its delivery rules are documented in public.
+
+We read the [svix-webhooks](https://github.com/svix/svix-webhooks) source at commit `3e76618` (23 December 2026) and the Svix docs. Each section says what Svix does and what is a generic design that any webhook platform needs.
 
 Our view after reading it: retries are the easy part. The parts that decide whether a webhook platform works are per-endpoint isolation, a clear line between "our bug" and "their endpoint is down", and a delivery log your customers can read without opening a ticket.
 
@@ -82,7 +86,9 @@ A webhook platform is a write path that stores the event and a delivery path tha
 }
 ```
 
-This is the shape of the open-source server, and the boxes are real components there. Svix's README says the hosted service is "quite complex due to our scale", and that some of its features and optimizations are not yet in the open-source build. So read the diagram as the reference architecture, and the hosted service as a larger version of it.
+This is the shape of the open-source server, and the boxes are real components there. Svix's README says the hosted service is "quite complex due to our scale", and that some of its features and optimizations are not yet in the open-source build.
+
+So read the diagram as the reference architecture, and the hosted service as a larger version of it.
 
 The same `svix-server` binary can run the API, the workers, or both, through `api_enabled` and `worker_enabled`. That split matters later: you scale the workers with delivery load and the API with ingest load.
 
@@ -90,9 +96,13 @@ The same `svix-server` binary can run the API, the workers, or both, through `ap
 
 The ingest API has one job: never lose an event and never store it twice, even when your own backend retries a call that timed out. Svix handles this in two layers.
 
-The first layer is the `Idempotency-Key` header. The Svix docs say it works on `POST` requests and keeps the first successful result for up to 12 hours, and the official SDKs generate a UUIDv4 key for you when you do not pass one. In the open-source middleware, the cache key is a Blake2b hash of the auth token, the key and the URL, so two customers cannot collide on the same key.
+The first layer is the `Idempotency-Key` header. The Svix docs say it works on `POST` requests and keeps the first successful result for up to 12 hours. The official SDKs generate a UUIDv4 key for you when you do not pass one.
 
-Concurrent duplicates are the tricky case. The middleware first writes a `Start` marker with a 5 second expiry. A second request with the same key finds the marker and polls every 200 ms until the first one finishes, then returns the stored response. Only 2xx responses are cached, so a request that failed can be retried for real.
+In the open-source middleware, the cache key is a Blake2b hash of the auth token, the key and the URL, so two customers cannot collide on the same key.
+
+Concurrent duplicates are the tricky case. The middleware first writes a `Start` marker with a 5 second expiry.
+
+A second request with the same key finds the marker and polls every 200 ms until the first one finishes, then returns the stored response. Only 2xx responses are cached, so a request that failed can be retried for real.
 
 ```diagram
 {
@@ -125,7 +135,7 @@ CREATE UNIQUE INDEX ix_message_uid_unique_app_cond
   WHERE (uid IS NOT NULL);
 ```
 
-The idempotency key protects one API call. The event ID protects the business event, even if a different code path sends it again a few minutes later. Use both. We covered the server side of this pattern in depth in [how Stripe avoids double-charging with idempotency keys](/posts/how-stripe-avoids-double-charging-idempotency-keys).
+The idempotency key protects one API call, and the event ID protects the business event, even if a different code path sends it again a few minutes later. Use both. We covered the server side of this pattern in depth in [how Stripe avoids double-charging with idempotency keys](/posts/how-stripe-avoids-double-charging-idempotency-keys).
 
 ### Store first, then enqueue a pointer
 
@@ -145,7 +155,9 @@ The queue task carries IDs, never the payload. This is how a batch task serializ
 
 Small tasks keep the queue cheap to hold during a backlog, and the payload lives in one place with one retention rule. In the open-source server, `payloadRetentionPeriod` defaults to 90 days (5 to 90 allowed), and a background cleaner empties expired payloads while keeping the message rows for pagination.
 
-There is a gap in any design that writes to a database and then to a queue: a crash between the commit and the enqueue leaves a stored message with no task. If you build this yourself, close it with a transactional outbox (write the task row in the same transaction and relay it) or a sweeper that re-enqueues stored messages with no attempts. That advice is generic; we did not look for how Svix's hosted service handles it.
+There is a gap in any design that writes to a database and then to a queue: a crash between the commit and the enqueue leaves a stored message with no task.
+
+If you build this yourself, close it with a transactional outbox (write the task row in the same transaction and relay it) or a sweeper that re-enqueues stored messages with no attempts. That advice is generic; we did not look for how Svix's hosted service handles it.
 
 ## The queue: durable, delayed, and not the dead-letter queue you think
 
@@ -175,11 +187,15 @@ The open-source server supports five queue backends: in-memory for tests, Redis,
 }
 ```
 
-The main queue is a Redis stream with one consumer group, and every worker uses the same consumer name, so workers race for tasks instead of getting them round robin. A task that is not acknowledged within 45 seconds goes back to the stream. Retries go into a sorted set scored by their due time, and a background task moves due entries to the stream.
+The main queue is a Redis stream with one consumer group. Every worker uses the same consumer name, so workers race for tasks instead of getting them round robin.
 
-The dead-letter queue catches tasks that fail inside the worker three times, such as a database error while processing. It is not where failed webhooks go. The README asks you to watch the `svix.queue.depth_dlq` metric, keep it at zero, and redrive with `POST /api/v1/admin/redrive-dlq/`. It also asks for Redis persistence and a `maxmemory-policy` of `noeviction` or a `volatile-` policy, because an evicted key is a lost task.
+A task that is not acknowledged within 45 seconds goes back to the stream. Retries go into a sorted set scored by their due time, and a background task moves due entries to the stream.
 
-That split is a design rule worth copying. Infrastructure failures go to a DLQ that your team drains. Customer endpoint failures stay in Postgres as failed attempts with full responses, and the customer replays them. Mixing the two makes both harder to operate.
+The dead-letter queue catches tasks that fail inside the worker three times, such as a database error while processing. It is not where failed webhooks go.
+
+The README asks you to watch the `svix.queue.depth_dlq` metric, keep it at zero, and redrive with `POST /api/v1/admin/redrive-dlq/`. It also asks for Redis persistence and a `maxmemory-policy` of `noeviction` or a `volatile-` policy, because an evicted key is a lost task.
+
+That split is a design rule worth copying: infrastructure failures go to a DLQ that your team drains. Customer endpoint failures stay in Postgres as failed attempts with full responses, and the customer replays them. Mixing the two makes both harder to operate.
 
 ## Fan-out: one message becomes one task per endpoint
 
@@ -200,7 +216,9 @@ A worker that picks up a batch task loads the application and its endpoints (cac
 }
 ```
 
-The important detail is what happens after a failure. The worker enqueues a new task that names one endpoint and carries the attempt count. From then on, that endpoint's retries are independent of every other endpoint that already got the message. A customer with three endpoints, one of them down, sees two successes immediately and one retry schedule.
+The important detail is what happens after a failure. The worker enqueues a new task that names one endpoint and carries the attempt count. From then on, that endpoint's retries are independent of every other endpoint that already got the message.
+
+A customer with three endpoints, one of them down, sees two successes immediately and one retry schedule.
 
 Filtering before sending is what Standard Webhooks recommends too, and it is the cheapest load reduction you have. In Svix, endpoints subscribe to event types, and [channels](https://docs.svix.com/channels) add a second filter for the intended recipient.
 
@@ -208,7 +226,9 @@ Each worker process caps its concurrent tasks with `worker_max_tasks`, 500 by de
 
 ## Retries: exponential backoff with jitter
 
-Svix's retry schedule is published: the first attempt goes immediately, then waits of 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours and 10 hours. Each wait starts after the previous attempt fails. A 2xx response within 30 seconds is a success, and every other result, including a 3xx redirect, is a failure.
+Svix's retry schedule is published: the first attempt goes immediately, then waits of 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours and 10 hours. Each wait starts after the previous attempt fails.
+
+A 2xx response within 30 seconds is a success, and every other result, including a 3xx redirect, is a failure.
 
 ```chart
 {
@@ -255,7 +275,9 @@ fn calculate_retry_delay(duration: Duration, err: &Error, retry_after: Option<Da
 
 Jitter is there for the moment an endpoint comes back. Without it, every message that failed during an outage would retry in the same second and could knock the endpoint over again. With 20% jitter, a batch due in 5 minutes spreads over a 2 minute window.
 
-`Retry-After` is honored as a hint. The Svix docs accept seconds, an RFC 2822 date or an RFC 3339 date, cap the delay at 7 days and call it best effort. The open-source worker clamps it between the scheduled delay and twice that, so a receiver cannot use it to make retries faster or push them out by a week.
+`Retry-After` is honored as a hint. The Svix docs accept seconds, an RFC 2822 date or an RFC 3339 date, cap the delay at 7 days and call it best effort.
+
+The open-source worker clamps it between the scheduled delay and twice that, so a receiver cannot use it to make retries faster or push them out by a week.
 
 A receiver can also stop retries for one message. The docs describe a `webhook-delivery: abort-message` response header for that, which helps when the payload itself is the problem. We did not find this header in the open-source worker, so treat it as a hosted feature.
 
@@ -265,7 +287,9 @@ If you want to see a schedule like this play out, with backoff, signatures and r
 
 Every attempt is signed so the receiver can prove it came from you and has not been changed. Svix led the [Standard Webhooks](https://www.standardwebhooks.com/) spec, and its signing follows it: HMAC-SHA256 over the message ID, the attempt timestamp and the raw body, joined by dots.
 
-Three headers carry it: `webhook-id`, `webhook-timestamp` and `webhook-signature`. Svix's own docs show `svix-` prefixed names, and paid plans can switch to the `webhook-` prefix; the open-source server has a `whitelabel_headers` flag for the same choice. The signature header is a space-separated list of `v1,<base64>` entries, so during key rotation one request carries signatures from both the old and the new secret.
+Three headers carry it: `webhook-id`, `webhook-timestamp` and `webhook-signature`. Svix's own docs show `svix-` prefixed names, and paid plans can switch to the `webhook-` prefix; the open-source server has a `whitelabel_headers` flag for the same choice.
+
+The signature header is a space-separated list of `v1,<base64>` entries, so during key rotation one request carries signatures from both the old and the new secret.
 
 ```tabs
 {
@@ -291,15 +315,21 @@ We ran both functions together in Node: a valid request returns its ID, a body w
 
 The timestamp is inside the signed content, so an attacker who captures a request cannot change it. After 5 minutes the receiver rejects the request, and that is the replay window.
 
-Deduplication needs a much longer memory. Every retry keeps the same `webhook-id` but gets a new timestamp and signature, and the last scheduled retry comes about 27 hours after the first attempt. A manual replay can come days later. So a receiver should record processed IDs in its database for as long as it keeps the data they changed, not in a 5 minute cache.
+Deduplication needs a much longer memory. Every retry keeps the same `webhook-id` but gets a new timestamp and signature, and the last scheduled retry comes about 27 hours after the first attempt. A manual replay can come days later.
+
+So a receiver should record processed IDs in its database for as long as it keeps the data they changed, not in a 5 minute cache.
 
 The open-source server also supports Ed25519 signatures. Its README says symmetric HMAC is about 50 times faster to sign and 160 times faster to verify, which is why HMAC is the default.
 
 ## Protecting receivers: throttling and ordering
 
-A sender that can fan out thousands of events per second can flatten a customer running one small container. Svix's answer is endpoint throttling: a `throttleRate` in messages per second, set on the application or on one endpoint and enforced per endpoint. The docs say messages over the rate are delayed to hold a steady rate, and that the real rate can briefly go a little above it, for example 1,050 per second on a 1,000 limit.
+A sender that can fan out thousands of events per second can flatten a customer running one small container. Svix's answer is endpoint throttling: a `throttleRate` in messages per second, set on the application or on one endpoint and enforced per endpoint.
 
-The open-source API accepts and stores `throttleRate`, but we did not find it applied in the open-source dispatch path, which fits the README's note about hosted-only features. If you build it yourself, a token bucket per endpoint in Redis works: a task that finds the bucket empty goes back to the delayed set with a short delay, and is never dropped. You can compare bucket algorithms under bursts in our [rate limit simulator](/games/rate-limit-simulator).
+The docs say messages over the rate are delayed to hold a steady rate. The real rate can briefly go a little above it, for example 1,050 per second on a 1,000 limit.
+
+The open-source API accepts and stores `throttleRate`, but we did not find it applied in the open-source dispatch path. That fits the README's note about hosted-only features.
+
+If you build it yourself, a token bucket per endpoint in Redis works: a task that finds the bucket empty goes back to the delayed set with a short delay, and is never dropped. You can compare bucket algorithms under bursts in our [rate limit simulator](/games/rate-limit-simulator).
 
 ### Ordering costs throughput
 
@@ -324,15 +354,23 @@ Regular Svix endpoints deliver in order on a best-effort basis. A retry does not
 }
 ```
 
-For strict order, Svix offers FIFO endpoints, released in February 2025. Svix's own post on them is clear about the cost: a failed delivery blocks the whole endpoint until it succeeds, and network latency of 40 to 50 ms per delivery limits a FIFO endpoint to about 20 messages per second at best, which is why they deliver in configurable batches.
+For strict order, Svix offers FIFO endpoints, released in February 2025. Svix's own post on them is clear about the cost: a failed delivery blocks the whole endpoint until it succeeds.
 
-That is head-of-line blocking, and it comes with strict order on any system. Our advice matches Svix's: design events so the receiver does not need order. Put an `updatedAt` or a version number in each payload, and have the receiver ignore an event older than the state it holds. The same check also handles duplicates.
+Network latency of 40 to 50 ms per delivery also limits a FIFO endpoint to about 20 messages per second at best. That is why FIFO endpoints deliver in configurable batches.
+
+That is head-of-line blocking, and it comes with strict order on any system. Our advice matches Svix's: design events so the receiver does not need order.
+
+Put an `updatedAt` or a version number in each payload, and have the receiver ignore an event older than the state it holds. The same check also handles duplicates.
 
 ## Noisy neighbours: one bad endpoint must not slow everyone
 
-In a multi-tenant sender, the most common outage is one customer's endpoint making everyone else late. A hanging endpoint holds a worker slot for the full 30 second timeout. With the open-source default of 500 task slots per worker, a burst of 500 messages for a customer whose endpoint hangs can fill every slot for 30 seconds while healthy endpoints wait.
+In a multi-tenant sender, the most common outage is one customer's endpoint making everyone else late. A hanging endpoint holds a worker slot for the full 30 second timeout.
 
-Svix's blog post [Webhook Fanout Is a Scheduling Problem](https://www.svix.com/blog/webhook-fanout-is-a-scheduling-problem/) lists the fixes: cap how many deliveries one endpoint can have in flight, schedule so every endpoint gets a turn, put a circuit breaker on endpoints that keep failing, and track each delivery with its own attempt count and next retry time. The post presents these as recommendations and does not describe Svix's internal scheduler, so the diagram below is a generic design.
+With the open-source default of 500 task slots per worker, a burst of 500 messages for a customer whose endpoint hangs can fill every slot for 30 seconds while healthy endpoints wait.
+
+Svix's blog post [Webhook Fanout Is a Scheduling Problem](https://www.svix.com/blog/webhook-fanout-is-a-scheduling-problem/) lists the fixes: cap how many deliveries one endpoint can have in flight, and schedule so every endpoint gets a turn.
+
+It also recommends a circuit breaker on endpoints that keep failing, and tracking each delivery with its own attempt count and next retry time. The post does not describe Svix's internal scheduler, so the diagram below is a generic design.
 
 ```diagram
 {
@@ -361,9 +399,13 @@ Svix's blog post [Webhook Fanout Is a Scheduling Problem](https://www.svix.com/b
 }
 ```
 
-Some of these defenses are visible in the open-source code. Every attempt has a 30 second ceiling, a timeout or 429 pushes the next retry to at least 60 seconds, retries are tracked per endpoint, and endpoints that fail for days get disabled. Throttling, from the previous section, caps the rate one endpoint can absorb.
+Some of these defenses are visible in the open-source code. Every attempt has a 30 second ceiling, and a timeout or 429 pushes the next retry to at least 60 seconds. Retries are tracked per endpoint, and endpoints that fail for days get disabled.
 
-Tenant isolation also applies to data and to the network. Svix's FAQ says consumer applications are isolated from each other at the database level, and its docs tell you to create a separate application for each security context, because every endpoint in an application can see every message sent to it. The open-source server blocks deliveries to private IP ranges by default, because a customer-supplied URL is the classic SSRF hole in a webhook system; `whitelist_subnets` opens specific ranges when you need them.
+Throttling, from the previous section, caps the rate one endpoint can absorb.
+
+Tenant isolation also applies to data. Svix's FAQ says consumer applications are isolated from each other at the database level. Its docs also tell you to create a separate application for each security context, because every endpoint in an application can see every message sent to it.
+
+On the network side, the open-source server blocks deliveries to private IP ranges by default, because a customer-supplied URL is the classic SSRF hole in a webhook system. The `whitelist_subnets` setting opens specific ranges when you need them.
 
 ## When an endpoint stays down: disable, notify, replay
 
@@ -383,23 +425,35 @@ A message that fails all 8 attempts is marked failed for that endpoint, and Svix
 }
 ```
 
-Endpoint disabling is a circuit breaker on a long timer. The Svix docs say an endpoint is disabled when all attempts to it have failed for 5 days, that the clock starts only after several failures within 24 hours spanning at least 12 hours, and that you can turn the behavior off. You get an `endpoint.disabled` operational webhook, and the docs suggest emailing your customer when it arrives.
+Endpoint disabling is a circuit breaker on a long timer. The Svix docs say an endpoint is disabled when all attempts to it have failed for 5 days. The clock starts only after several failures within 24 hours spanning at least 12 hours.
 
-The open-source version shows a cheap way to build it. When a message runs out of retries, the worker stores the endpoint's first failure time in the cache, with a time to live of twice the 120 hour window. Any successful delivery deletes that key. If another message runs out of retries more than 120 hours after the stored time, the endpoint is disabled. There is no counter to maintain, and an endpoint with occasional failures is never disabled.
+You can turn the behavior off. When it fires, you get an `endpoint.disabled` operational webhook, and the docs suggest emailing your customer when it arrives.
 
-Recovery is the other half. From the App Portal or the API, a customer can resend one message, use Recover Failed to retry everything that failed since a chosen time, or use Replay Missing to send messages the endpoint never received. Because failed messages stay in Postgres with their attempts, replay is a query plus new tasks, and no dead-letter queue is needed for customer failures.
+The open-source version shows a cheap way to build it. When a message runs out of retries, the worker stores the endpoint's first failure time in the cache, with a time to live of twice the 120 hour window. Any successful delivery deletes that key.
+
+If another message runs out of retries more than 120 hours after the stored time, the endpoint is disabled. There is no counter to maintain, and an endpoint with occasional failures is never disabled.
+
+Recovery is the other half. From the App Portal or the API, a customer can resend one message, use Recover Failed to retry everything that failed since a chosen time, or use Replay Missing to send messages the endpoint never received.
+
+Because failed messages stay in Postgres with their attempts, replay is a query plus new tasks, and no dead-letter queue is needed for customer failures.
 
 ## Observability: the delivery log is the product
 
-Every attempt is a row with the status code, the timing and the response body, which the open-source worker cuts at 20,000 bytes. That row answers the support question "did you send it?" with evidence: we attempted at this time, your endpoint returned 503 with this body, the next try is at that time.
+Every attempt is a row with the status code, the timing and the response body, which the open-source worker cuts at 20,000 bytes.
 
-Svix puts those rows in front of your customers through the [App Portal](https://docs.svix.com/app-portal). Your backend asks the API for a single-use magic link, and the customer lands in a portal where they add endpoints, read attempts, filter logs and replay, without a Svix account. The portal can be embedded in your dashboard.
+That row answers the support question "did you send it?" with evidence: we attempted at this time, your endpoint returned 503 with this body, the next try is at that time.
 
-For your own team there are three signals. Operational webhooks tell you about exhausted messages and disabled endpoints. Enterprise plans can stream OpenTelemetry traces, with a `message_attempt` span and an `http_attempt` span per delivery. The open-source server exports OpenTelemetry traces and metrics, including the depth of the main, delayed and dead-letter queues (`svix.queue.depth_main`, `svix.queue.depth_delayed`, `svix.queue.depth_dlq`).
+Svix puts those rows in front of your customers through the [App Portal](https://docs.svix.com/app-portal), which can be embedded in your dashboard. Your backend asks the API for a single-use magic link, and the customer lands in a portal to add endpoints, read attempts, filter logs and replay, without a Svix account.
+
+For your own team there are three signals. Operational webhooks tell you about exhausted messages and disabled endpoints, and Enterprise plans can stream OpenTelemetry traces with a `message_attempt` span and an `http_attempt` span per delivery.
+
+The open-source server exports OpenTelemetry traces and metrics, including the depth of the main, delayed and dead-letter queues (`svix.queue.depth_main`, `svix.queue.depth_delayed`, `svix.queue.depth_dlq`).
 
 ### Back-pressure, end to end
 
-Every stage of this design has a way to say "slow down" without losing data. The API stores the event and returns, so your backend is never blocked by a slow customer. Workers stop polling at their task cap, and the queue holds the backlog. Throttling holds each endpoint to its rate, `Retry-After` and the 60 second overload floor slow retries to a struggling receiver, and a disabled endpoint takes itself out of the fan-out.
+Every stage of this design has a way to say "slow down" without losing data. The API stores the event and returns, so your backend is never blocked by a slow customer. Workers stop polling at their task cap, and the queue holds the backlog.
+
+Throttling holds each endpoint to its rate, and `Retry-After` and the 60 second overload floor slow retries to a struggling receiver. A disabled endpoint takes itself out of the fan-out.
 
 The metric that ties it together is queue lag: the age of the oldest due task. If lag grows while endpoints are healthy, add workers. If lag grows because of one tenant, the isolation is not working, and more workers will not fix it.
 
@@ -417,13 +471,19 @@ Everything above is buildable, and the [webhook delivery post](/posts/reliable-w
 | Disable, notify, replay  | Breaker, emails, a replay API                           | Built in, with operational webhooks   |
 | Customer-facing logs     | A small product with its own roadmap                    | App Portal, embeddable                |
 
-The last row is the one teams underestimate. In our test run in [Stop Building Webhook Retries Yourself](/posts/stop-building-webhook-retries-yourself), the retries, signatures, replay and portal came with Svix, and the code we wrote was a test receiver and about sixty lines of driver scripts. If you are choosing between services, our [best webhook services for 2027](/posts/best-webhook-services-2027) compares Svix, Hookdeck, Convoy and Hook0 on features, licenses and prices, and the [Svix vs Hookdeck comparison](/comparisons/svix-vs-hookdeck) goes deeper on those two.
+The last row is the one teams underestimate. In our test run in [Stop Building Webhook Retries Yourself](/posts/stop-building-webhook-retries-yourself), the retries, signatures, replay and portal came with Svix. The code we wrote was a test receiver and about sixty lines of driver scripts.
+
+If you are choosing between services, our [best webhook services for 2027](/posts/best-webhook-services-2027) compares Svix, Hookdeck, Convoy and Hook0 on features, licenses and prices. The [Svix vs Hookdeck comparison](/comparisons/svix-vs-hookdeck) goes deeper on those two.
 
 ## What we would do
 
-If webhooks are part of your product, we would start on [Svix](https://go.devops-daily.com/svix) and spend the engineering time on the events themselves: clear event types, small payloads with an `updatedAt`, and an `eventId` taken from your own data. The free plan is enough to build against, and the self-hosted MIT server is there if a customer contract requires it.
+If webhooks are part of your product, we would start on [Svix](https://go.devops-daily.com/svix) and spend the engineering time on the events themselves. That means clear event types, small payloads with an `updatedAt`, and an `eventId` taken from your own data.
 
-If you build anyway, copy the open-source server's shape. Store first and enqueue IDs, keep customer failures in the database and infrastructure failures in a DLQ, retry per endpoint with jitter and an overload floor, and give every endpoint its own in-flight limit before you need it. Then budget for the log your customers will read, because that is the part they judge you on.
+The free plan is enough to build against, and the self-hosted MIT server is there if a customer contract requires it.
+
+If you build anyway, copy the open-source server's shape. Store first and enqueue IDs, and keep customer failures in the database and infrastructure failures in a DLQ. Retry per endpoint with jitter and an overload floor, and give every endpoint its own in-flight limit before you need it.
+
+Then budget for the log your customers will read, because that is the part they judge you on.
 
 ## What we did not check
 
