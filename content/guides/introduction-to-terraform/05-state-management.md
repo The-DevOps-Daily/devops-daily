@@ -457,6 +457,8 @@ Only do this after you have checked that the run that owns the lock is really go
 
 The local backend writes `terraform.tfstate.backup` (the previous version) on every change. With a remote backend, plan and apply do not write local backups; recovery relies on versioning in the storage (S3 object versions, Azure blob versions, GCS object versions), on the state history in HCP Terraform, or on database backups for `pg`. Turn that on before you need it. The `terraform state` subcommands that change state, such as `mv` and `rm`, are the exception: they always write a local backup file, also for remote state, and you cannot turn that off. Those files contain the full state, secrets included, so delete them or store them as carefully as the state itself (`-backup=PATH` chooses where they go).
 
+Versioning lives in the same bucket as the state, so a credential that can delete the state can often delete its versions too, unless Object Lock or separate permissions stop it. For a copy outside the backend, and a way to tell whether a restored state is the one your pipeline wrote, see [Terraform state backups with Plakar](/posts/terraform-state-backup-plakar).
+
 | Problem                                                 | What to do                                                                                                                                |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | A resource was deleted outside Terraform                | Run a plan: the refresh notices it's gone and plans to create it again. If it should stay gone, delete the block or add a `removed` block |
