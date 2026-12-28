@@ -453,7 +453,7 @@ The useful thing about Svix Dispatch is not that it can send an HTTP request. It
 - Volume is low and the events are not consequential. A Slack notification that occasionally does not arrive is not an incident.
 - You have a strong existing job system. If you already run Temporal, Sidekiq, or River, the retry-with-backoff-and-give-up part is a config away, and that is genuinely most of the engine.
 
-**Dispatch starts to win when the consumers are customers.** That is the line. The moment the endpoints belong to people who can open tickets, the surface expands past the retry engine into things that are individually small and collectively a product. Teams consistently underestimate that list because they scope the engine and forget the operations around it.
+**Dispatch starts to win when the consumers are customers.** That is the line. The moment the endpoints belong to people who can open tickets, the surface expands past the retry engine into things that are individually small and collectively a product. Teams consistently underestimate that list because they scope the engine and forget the operations around it. Our [webhook platform system design](/posts/webhook-platform-system-design) walks through how those parts fit together in a full delivery platform.
 
 A useful way to decide: write down what a customer will ask you when an event does not arrive, and then work out who answers it. If the answer is "an engineer greps production logs", you have found the real cost, and it recurs weekly for as long as the integration exists.
 
