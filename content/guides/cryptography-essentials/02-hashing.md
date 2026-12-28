@@ -348,6 +348,8 @@ The hex digest matches the OpenSSL output. Three rules for webhook handlers:
 2. **Compare with a constant-time function** (`hmac.compare_digest`, `crypto.timingSafeEqual` in Node.js, `hmac.Equal` in Go). A plain `==` can return early at the first different byte, and that timing leaks how much of a guess was right.
 3. **Reject old messages.** An HMAC does not stop replays. Providers such as Stripe sign a timestamp together with the body; reject anything older than a few minutes and deduplicate by event ID.
 
+Not every provider signs a timestamp or the event ID. We attacked ten real schemes with replays, edited bodies and key rotation in [Webhook Signature Verification: Svix vs 9 APIs, Tested](/posts/webhook-signature-verification-tested).
+
 Never build your own MAC as `sha256(secret + message)`: SHA-256 and SHA-512 allow length-extension attacks on that construction. HMAC exists to avoid exactly that.
 
 ## Password Storage
