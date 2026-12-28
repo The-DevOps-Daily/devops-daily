@@ -331,6 +331,10 @@
     {
       "label": "Monitoring & Observability Quiz",
       "href": "/quizzes/monitoring-observability-quiz"
+    },
+    {
+      "label": "Grafana SQL Expressions RCE (CVE-2026-142621)",
+      "href": "/posts/grafana-sql-expressions-rce-cve-2026-142621"
     }
   ]
 }
