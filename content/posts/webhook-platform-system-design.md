@@ -68,7 +68,7 @@ A webhook platform is a write path that stores the event and a delivery path tha
     { "id": "db", "label": "Postgres", "sub": "messages, attempts", "icon": "database", "tone": "violet", "detail": "The source of truth: messages, endpoints and one row per delivery attempt." },
     { "id": "queue", "label": "Task queue", "sub": "Redis or RabbitMQ", "icon": "queue", "tone": "amber", "detail": "Carries IDs only. With Redis, delayed tasks wait in a sorted set until their retry time." },
     { "id": "worker", "label": "Workers", "sub": "fan-out, sign, send", "icon": "cpu", "tone": "accent", "detail": "Load the endpoints, filter by event type and channel, and send to each one concurrently." },
-    { "id": "ep", "label": "Customer endpoints", "sub": "HTTPS", "icon": "globe", "tone": "green", "detail": "Any 2xx within 30 s is a success. Everything else is retried." },
+    { "id": "ep", "label": "Customer endpoints", "sub": "HTTPS", "icon": "globe", "tone": "green", "detail": "Any 2xx within 30 s is a success. Anything else is retried while attempts remain." },
     { "id": "portal", "label": "App Portal", "sub": "logs, replay", "icon": "activity", "tone": "slate", "detail": "Your customers read attempts and replay failures here." },
     { "id": "ops", "label": "Operational webhooks", "sub": "to you", "icon": "shield", "tone": "slate", "detail": "message.attempt.exhausted, endpoint.disabled and other events." }
   ],
@@ -86,15 +86,15 @@ A webhook platform is a write path that stores the event and a delivery path tha
 }
 ```
 
-This is the shape of the open-source server, and the boxes are real components there. Svix's README says the hosted service is "quite complex due to our scale", and that some of its features and optimizations are not yet in the open-source build.
+Most boxes are real components of the open-source server. The App Portal is the exception: it is hosted-only, and a self-hosted server returns a docs link in its place.
 
-So read the diagram as the reference architecture, and the hosted service as a larger version of it.
+Svix's README says the hosted service is "quite complex due to our scale", and that some of its features and optimizations are not yet in the open-source build. So read the diagram as a reference architecture, not a map of the hosted service.
 
 The same `svix-server` binary can run the API, the workers, or both, through `api_enabled` and `worker_enabled`. That split matters later: you scale the workers with delivery load and the API with ingest load.
 
-## Ingest: accept every event exactly once
+## Ingest: store each event once, even on retries
 
-The ingest API has one job: never lose an event and never store it twice, even when your own backend retries a call that timed out. Svix handles this in two layers.
+The ingest API has to store each event once, even when your own backend retries a call that timed out. Svix handles this in two layers.
 
 The first layer is the `Idempotency-Key` header. The Svix docs say it works on `POST` requests and keeps the first successful result for up to 12 hours. The official SDKs generate a UUIDv4 key for you when you do not pass one.
 
@@ -102,7 +102,11 @@ In the open-source middleware, the cache key is a Blake2b hash of the auth token
 
 Concurrent duplicates are the tricky case. The middleware first writes a `Start` marker with a 5 second expiry.
 
-A second request with the same key finds the marker and polls every 200 ms until the first one finishes, then returns the stored response. Only 2xx responses are cached, so a request that failed can be retried for real.
+A second request with the same key finds the marker and polls every 200 ms until the first one finishes, then returns the stored response. If the marker expires first, it tries to take the lock itself.
+
+Only 2xx responses are cached, so a request that failed can be retried for real.
+
+The default cache lives in process memory. With more than one API node, configure the Redis cache so the nodes share keys.
 
 ```diagram
 {
@@ -126,7 +130,9 @@ A second request with the same key finds the marker and polls every 200 ms until
 }
 ```
 
-The second layer is the event ID. You can attach your own `eventId` to a message, and Svix's API reference says a duplicate returns `409 Conflict`. In the open-source schema that rule is a partial unique index, so the database enforces it even if two API nodes race:
+The second layer is the event ID. You can attach your own `eventId` to a message. Svix's API reference says a duplicate returns `409 Conflict`, and that the hosted service checks this for about a day.
+
+In the open-source schema the rule is a partial unique index, so the database enforces it even if two API nodes race:
 
 ```sql
 -- From the svix-server migrations: one eventId (uid) per application
@@ -157,11 +163,15 @@ Small tasks keep the queue cheap to hold during a backlog, and the payload lives
 
 There is a gap in any design that writes to a database and then to a queue: a crash between the commit and the enqueue leaves a stored message with no task.
 
-If you build this yourself, close it with a transactional outbox (write the task row in the same transaction and relay it) or a sweeper that re-enqueues stored messages with no attempts. That advice is generic; we did not look for how Svix's hosted service handles it.
+If you build this yourself, close it with a transactional outbox: write a dispatch row in the same transaction, and have a relay enqueue it and mark it done. Searching for messages with no attempts is not enough, because a message that matched no endpoint has none either.
+
+That advice is generic. We did not look for how Svix's hosted service handles it.
 
 ## The queue: durable, delayed, and not the dead-letter queue you think
 
-The open-source server supports five queue backends: in-memory for tests, Redis, Redis Cluster, Redis Sentinel and RabbitMQ. Its Redis implementation is the most interesting one to read, because it builds three structures out of plain Redis types.
+The open-source server supports five queue backends: in-memory for tests, Redis, Redis Cluster, Redis Sentinel and RabbitMQ. The source marks RabbitMQ "use with caution", tested only in development, and it needs a delayed-message plugin that RabbitMQ archived in September 2026.
+
+The Redis implementation is the one to read, because it builds three structures out of plain Redis types.
 
 ```diagram
 {
@@ -189,13 +199,13 @@ The open-source server supports five queue backends: in-memory for tests, Redis,
 
 The main queue is a Redis stream with one consumer group. Every worker uses the same consumer name, so workers race for tasks instead of getting them round robin.
 
-A task that is not acknowledged within 45 seconds goes back to the stream. Retries go into a sorted set scored by their due time, and a background task moves due entries to the stream.
+A task that is not acknowledged within 45 seconds can be claimed again, even if a slow worker is still on it. Retries go into a sorted set scored by their due time, and a background task moves due entries to the stream.
 
 The dead-letter queue catches tasks that fail inside the worker three times, such as a database error while processing. It is not where failed webhooks go.
 
 The README asks you to watch the `svix.queue.depth_dlq` metric, keep it at zero, and redrive with `POST /api/v1/admin/redrive-dlq/`. It also asks for Redis persistence and a `maxmemory-policy` of `noeviction` or a `volatile-` policy, because an evicted key is a lost task.
 
-That split is a design rule worth copying: infrastructure failures go to a DLQ that your team drains. Customer endpoint failures stay in Postgres as failed attempts with full responses, and the customer replays them. Mixing the two makes both harder to operate.
+That split is a design rule worth copying: infrastructure failures go to a DLQ that your team drains. Customer endpoint failures stay in Postgres as failed attempts with their responses, and the customer replays them. Mixing the two makes both harder to operate.
 
 ## Fan-out: one message becomes one task per endpoint
 
@@ -222,7 +232,9 @@ A customer with three endpoints, one of them down, sees two successes immediatel
 
 Filtering before sending is what Standard Webhooks recommends too, and it is the cheapest load reduction you have. In Svix, endpoints subscribe to event types, and [channels](https://docs.svix.com/channels) add a second filter for the intended recipient.
 
-Each worker process caps its concurrent tasks with `worker_max_tasks`, 500 by default, and stops polling the queue while it is at the cap. That cap is the first back-pressure point in the system: the API keeps accepting and storing events, and the queue absorbs the difference until workers catch up.
+Each worker process stops polling the queue once it holds `worker_max_tasks` tasks, 500 by default. It is a soft cap, since a batch already fetched can take it a little over.
+
+That cap is the first back-pressure point in the system: the API keeps accepting and storing events, and the queue absorbs the difference until workers catch up.
 
 ## Retries: exponential backoff with jitter
 
@@ -252,7 +264,7 @@ The short early waits cover a deploy or a dropped connection. The long late wait
 The code that turns a schedule entry into a real delay is short, and each line handles a case you will meet in production:
 
 ```rust
-// Simplified from svix-server/src/worker.rs (type conversions left out)
+// Simplified from svix-server/src/worker.rs (imports and error types left out)
 const JITTER_DELTA: f32 = 0.2;          // up to 20% either way
 const OVERLOAD_PENALTY_SECS: u64 = 60;  // floor after a timeout or 429
 
@@ -265,7 +277,7 @@ fn calculate_retry_delay(duration: Duration, err: &Error, retry_after: Option<Da
     };
     // Honor Retry-After, but only between the scheduled delay and twice that
     let duration = match retry_after {
-        Some(at) => (at - Utc::now()).clamp(duration, duration * 2),
+        Some(at) => (at - Utc::now()).to_std().unwrap_or(Duration::ZERO).clamp(duration, duration * 2),
         None => duration,
     };
     // Jitter spreads retries so a recovering endpoint is not hit all at once
@@ -273,11 +285,13 @@ fn calculate_retry_delay(duration: Duration, err: &Error, retry_after: Option<Da
 }
 ```
 
-Jitter is there for the moment an endpoint comes back. Without it, every message that failed during an outage would retry in the same second and could knock the endpoint over again. With 20% jitter, a batch due in 5 minutes spreads over a 2 minute window.
+Jitter is there for the moment an endpoint comes back. Without it, messages that failed together would retry together and could knock the endpoint over again. With 20% jitter, a batch due in 5 minutes spreads over a 2 minute window.
+
+The jitter comes after the floor, so a timeout leads to a wait of 48 to 72 seconds. In the commit we read, only the timeout half of that check works. A 429 reaches this function as a generic error, so it gets the normal schedule.
 
 `Retry-After` is honored as a hint. The Svix docs accept seconds, an RFC 2822 date or an RFC 3339 date, cap the delay at 7 days and call it best effort.
 
-The open-source worker clamps it between the scheduled delay and twice that, so a receiver cannot use it to make retries faster or push them out by a week.
+The open-source worker clamps it between the scheduled delay and twice that, before jitter, so a receiver cannot use it to make retries faster or push them out by a week.
 
 A receiver can also stop retries for one message. The docs describe a `webhook-delivery: abort-message` response header for that, which helps when the payload itself is the problem. We did not find this header in the open-source worker, so treat it as a hosted feature.
 
@@ -285,7 +299,7 @@ If you want to see a schedule like this play out, with backoff, signatures and r
 
 ## Signing every attempt with Standard Webhooks
 
-Every attempt is signed so the receiver can prove it came from you and has not been changed. Svix led the [Standard Webhooks](https://www.standardwebhooks.com/) spec, and its signing follows it: HMAC-SHA256 over the message ID, the attempt timestamp and the raw body, joined by dots.
+Every attempt is signed so the receiver can prove it came from you and has not been changed. Svix led the [Standard Webhooks](https://www.standardwebhooks.com/) spec, and its default signing follows it: HMAC-SHA256 over the message ID, the attempt timestamp and the raw body, joined by dots.
 
 Three headers carry it: `webhook-id`, `webhook-timestamp` and `webhook-signature`. Svix's own docs show `svix-` prefixed names, and paid plans can switch to the `webhook-` prefix; the open-source server has a `whitelabel_headers` flag for the same choice.
 
@@ -303,13 +317,15 @@ The signature header is a space-separated list of `v1,<base64>` entries, so duri
     {
       "label": "Receiver: verify before parsing",
       "lang": "javascript",
-      "code": "import crypto from 'node:crypto';\n\nconst TOLERANCE_SECONDS = 5 * 60; // the default in Svix's libraries\n\nfunction verify(secret, headers, rawBody) {\n  const id = headers['webhook-id'];\n  const timestamp = headers['webhook-timestamp'];\n  const now = Math.floor(Date.now() / 1000);\n  if (!/^\\d+$/.test(timestamp) || Math.abs(now - Number(timestamp)) > TOLERANCE_SECONDS) {\n    throw new Error('timestamp outside tolerance'); // blocks replays of captured requests\n  }\n  const key = Buffer.from(secret.slice('whsec_'.length), 'base64');\n  const expected = crypto.createHmac('sha256', key).update(`${id}.${timestamp}.${rawBody}`).digest();\n  for (const entry of headers['webhook-signature'].split(' ')) {\n    const [version, sig] = entry.split(',');\n    if (version !== 'v1' || !sig) continue;\n    const given = Buffer.from(sig, 'base64');\n    if (given.length === expected.length && crypto.timingSafeEqual(given, expected)) {\n      return id; // dedupe on this id before acting\n    }\n  }\n  throw new Error('no valid signature');\n}"
+      "code": "import crypto from 'node:crypto';\n\nconst TOLERANCE_SECONDS = 5 * 60; // the default in Svix's libraries\n\nfunction verify(secret, headers, rawBody) {\n  const id = headers['webhook-id'];\n  const timestamp = headers['webhook-timestamp'];\n  const now = Math.floor(Date.now() / 1000);\n  if (!/^\\d+$/.test(timestamp) || Math.abs(now - Number(timestamp)) > TOLERANCE_SECONDS) {\n    throw new Error('timestamp outside tolerance'); // limits replays to the 5 minute window\n  }\n  const key = Buffer.from(secret.slice('whsec_'.length), 'base64');\n  const expected = crypto.createHmac('sha256', key).update(`${id}.${timestamp}.`).update(rawBody).digest(); // rawBody: Buffer or string\n  for (const entry of headers['webhook-signature'].split(' ')) {\n    const [version, sig] = entry.split(',');\n    if (version !== 'v1' || !sig) continue;\n    const given = Buffer.from(sig, 'base64');\n    if (given.length === expected.length && crypto.timingSafeEqual(given, expected)) {\n      return id; // dedupe on this id before acting\n    }\n  }\n  throw new Error('no valid signature');\n}"
     }
   ]
 }
 ```
 
-We ran both functions together in Node: a valid request returns its ID, a body with one extra space fails, and a timestamp 10 minutes old fails. In production, use the Svix SDK or a Standard Webhooks library rather than this code, but it shows every rule the libraries enforce.
+We ran both functions together in Node: a valid request returns its ID, a body with one extra space fails, and a timestamp 10 minutes old fails. In production, use the Svix SDK or a Standard Webhooks library instead.
+
+This code shows the core rules the libraries enforce, and assumes lowercase `webhook-` headers and a valid `whsec_` secret. The SDKs also check for missing headers and accept the `svix-` names.
 
 ### The replay window and the dedupe window are different
 
@@ -319,7 +335,7 @@ Deduplication needs a much longer memory. Every retry keeps the same `webhook-id
 
 So a receiver should record processed IDs in its database for as long as it keeps the data they changed, not in a 5 minute cache.
 
-The open-source server also supports Ed25519 signatures. Its README says symmetric HMAC is about 50 times faster to sign and 160 times faster to verify, which is why HMAC is the default.
+The open-source server also supports Ed25519 signatures, sent as `v1a`. Its README says symmetric HMAC is about 50 times faster to sign and 160 times faster to verify, which is why HMAC is the default. In November 2026 the spec deprecated `v1a` in favor of a new asymmetric scheme, `v2a`.
 
 ## Protecting receivers: throttling and ordering
 
@@ -329,7 +345,8 @@ The docs say messages over the rate are delayed to hold a steady rate. The real 
 
 The open-source API accepts and stores `throttleRate`, but we did not find it applied in the open-source dispatch path. That fits the README's note about hosted-only features.
 
-If you build it yourself, a token bucket per endpoint in Redis works: a task that finds the bucket empty goes back to the delayed set with a short delay, and is never dropped. You can compare bucket algorithms under bursts in our [rate limit simulator](/games/rate-limit-simulator).
+If you build it yourself, use a token bucket per endpoint in Redis. A task that finds the bucket empty goes back to the delayed set and is acknowledged only after that write, so it is not dropped.
+You can compare bucket algorithms under bursts in our [rate limit simulator](/games/rate-limit-simulator).
 
 ### Ordering costs throughput
 
@@ -354,17 +371,17 @@ Regular Svix endpoints deliver in order on a best-effort basis. A retry does not
 }
 ```
 
-For strict order, Svix offers FIFO endpoints, released in February 2025. Svix's own post on them is clear about the cost: a failed delivery blocks the whole endpoint until it succeeds.
+For strict order, Svix offers FIFO endpoints, released in February 2025. Svix's own post on them is clear about the cost: a failed delivery blocks the whole endpoint until it succeeds, or until the endpoint disables itself after its retries run out.
 
-Network latency of 40 to 50 ms per delivery also limits a FIFO endpoint to about 20 messages per second at best. That is why FIFO endpoints deliver in configurable batches.
+Svix's post also says 40 to 50 ms of network latency per delivery limits a FIFO endpoint to about 20 messages per second at best. That is why FIFO endpoints deliver in configurable batches.
 
 That is head-of-line blocking, and it comes with strict order on any system. Our advice matches Svix's: design events so the receiver does not need order.
 
-Put an `updatedAt` or a version number in each payload, and have the receiver ignore an event older than the state it holds. The same check also handles duplicates.
+Put a version number in each payload, and have the receiver apply an event only if it is newer than the state it holds. Dedupe on the message ID as well, because a duplicate carries the same version.
 
 ## Noisy neighbours: one bad endpoint must not slow everyone
 
-In a multi-tenant sender, the most common outage is one customer's endpoint making everyone else late. A hanging endpoint holds a worker slot for the full 30 second timeout.
+In a multi-tenant sender, a common failure is one customer's endpoint making everyone else late. A hanging endpoint holds a worker slot for the full 30 second timeout.
 
 With the open-source default of 500 task slots per worker, a burst of 500 messages for a customer whose endpoint hangs can fill every slot for 30 seconds while healthy endpoints wait.
 
@@ -399,7 +416,7 @@ It also recommends a circuit breaker on endpoints that keep failing, and trackin
 }
 ```
 
-Some of these defenses are visible in the open-source code. Every attempt has a 30 second ceiling, and a timeout or 429 pushes the next retry to at least 60 seconds. Retries are tracked per endpoint, and endpoints that fail for days get disabled.
+Some of these defenses are visible in the open-source code. Every attempt has a 30 second ceiling, and a timeout pushes the next retry to about 60 seconds. Retries are tracked per endpoint, and endpoints that fail for days get disabled.
 
 Throttling, from the previous section, caps the rate one endpoint can absorb.
 
@@ -409,7 +426,7 @@ On the network side, the open-source server blocks deliveries to private IP rang
 
 ## When an endpoint stays down: disable, notify, replay
 
-A message that fails all 8 attempts is marked failed for that endpoint, and Svix sends you a `message.attempt.exhausted` operational webhook. The open-source server also sends `message.attempt.failing` on the fourth failure, so you can warn a customer before the schedule runs out.
+A message that fails all 8 attempts is marked failed for that endpoint, and Svix sends you a `message.attempt.exhausted` operational webhook. When operational webhooks are configured, the open-source server also sends `message.attempt.failing` on the fourth failure, so you can warn a customer before the schedule runs out.
 
 ```diagram
 {
@@ -431,9 +448,11 @@ You can turn the behavior off. When it fires, you get an `endpoint.disabled` ope
 
 The open-source version shows a cheap way to build it. When a message runs out of retries, the worker stores the endpoint's first failure time in the cache, with a time to live of twice the 120 hour window. Any successful delivery deletes that key.
 
-If another message runs out of retries more than 120 hours after the stored time, the endpoint is disabled. There is no counter to maintain, and an endpoint with occasional failures is never disabled.
+If another message runs out of retries more than 120 hours after the stored time, the endpoint is disabled. There is no counter to maintain, and an endpoint that still succeeds now and then is never disabled, because each success clears the key.
 
-Recovery is the other half. From the App Portal or the API, a customer can resend one message, use Recover Failed to retry everything that failed since a chosen time, or use Replay Missing to send messages the endpoint never received.
+Recovery is the other half. From the App Portal or the API, a customer can resend one message, use Recover Failed to retry everything that failed since a chosen time, or use Replay Missing to send messages that were never attempted to that endpoint.
+
+The open-source server has resend and Recover Failed, limited to 10,000 messages and 14 days per call. Replay Missing is hosted-only.
 
 Because failed messages stay in Postgres with their attempts, replay is a query plus new tasks, and no dead-letter queue is needed for customer failures.
 
@@ -451,20 +470,20 @@ The open-source server exports OpenTelemetry traces and metrics, including the d
 
 ### Back-pressure, end to end
 
-Every stage of this design has a way to say "slow down" without losing data. The API stores the event and returns, so your backend is never blocked by a slow customer. Workers stop polling at their task cap, and the queue holds the backlog.
+Every stage of this design has a way to say "slow down" and keep the work for later. The API stores the event and returns, so your backend is never blocked by a slow customer. Workers stop polling at their task cap, and the queue holds the backlog.
 
-Throttling holds each endpoint to its rate, and `Retry-After` and the 60 second overload floor slow retries to a struggling receiver. A disabled endpoint takes itself out of the fan-out.
+Throttling holds each endpoint to its rate, and `Retry-After` and the 60 second timeout floor slow retries to a struggling receiver. A disabled endpoint takes itself out of the fan-out.
 
-The metric that ties it together is queue lag: the age of the oldest due task. If lag grows while endpoints are healthy, add workers. If lag grows because of one tenant, the isolation is not working, and more workers will not fix it.
+The metric that ties it together is queue lag: the age of the oldest due task. If lag grows while endpoints are healthy, add workers. If one tenant's backlog makes other tenants late, the isolation is not working, and more workers will not fix it.
 
 ## Build vs buy
 
-Everything above is buildable, and the [webhook delivery post](/posts/reliable-webhook-delivery-retries-signatures-idempotency) shows a working sender and receiver in a few hundred lines. The question is what the rest costs to build and run.
+Everything above is buildable, and the [webhook delivery post](/posts/reliable-webhook-delivery-retries-signatures-idempotency) walks through a sender and receiver in a few hundred lines. The question is what the rest costs to build and run.
 
 | Part                     | If you build it                                         | With Svix                             |
 | ------------------------ | ------------------------------------------------------- | ------------------------------------- |
 | Idempotent ingest        | Key cache with a lock, unique index, outbox             | `Idempotency-Key` and `eventId`       |
-| Queue, delays and DLQ    | Run Redis or RabbitMQ with persistence, drain the DLQ   | Managed, or self-host the MIT server  |
+| Queue, delays and DLQ    | Run Redis with persistence, drain the DLQ               | Managed, or self-host the MIT server  |
 | Retries with jitter      | A few hundred lines, plus `Retry-After` and abort rules | Published 8-attempt schedule          |
 | Signing and key rotation | Standard Webhooks code and a secret rotation flow       | Built in, with SDKs in nine languages |
 | Throttling and FIFO      | Token buckets, an ordered delivery mode                 | `throttleRate`, FIFO endpoints        |
@@ -479,7 +498,7 @@ If you are choosing between services, our [best webhook services for 2027](/post
 
 If webhooks are part of your product, we would start on [Svix](https://go.devops-daily.com/svix) and spend the engineering time on the events themselves. That means clear event types, small payloads with an `updatedAt`, and an `eventId` taken from your own data.
 
-The free plan is enough to build against, and the self-hosted MIT server is there if a customer contract requires it.
+The free plan is enough to build against, and the self-hosted MIT server is there if a customer contract requires it, though without the App Portal.
 
 If you build anyway, copy the open-source server's shape. Store first and enqueue IDs, and keep customer failures in the database and infrastructure failures in a DLQ. Retry per endpoint with jitter and an overload floor, and give every endpoint its own in-flight limit before you need it.
 
