@@ -165,6 +165,15 @@ export const TOOLBOX: ToolboxTool[] = [
     tags: ['CI/CD', 'Git Integration'],
   },
   {
+    name: 'Keploy',
+    description:
+      'Open-source API regression testing tool that records API traffic and generates test cases and dependency mocks.',
+    href: 'https://keploy.io/',
+    category: 'cicd',
+    icon: Workflow,
+    tags: ['Testing', 'Open Source'],
+  },
+  {
     name: 'Prometheus',
     description:
       'Open-source monitoring and alerting toolkit designed for reliability and scalability.',
