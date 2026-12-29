@@ -286,7 +286,7 @@ Pick your worst offender and fix it this week. Grep your migration history for `
 Then make the safe path the default so people do not have to remember it:
 
 - Set `lock_timeout` in `postgresql.conf` (or per-role) for the account your migrations run as, so a forgotten `SET` does not cost you an outage.
-- Add a linter to CI that fails the build on unsafe DDL. If you use Rails, the [strong_migrations](https://github.com/ankane/strong_migrations) gem flags these patterns before they merge. Django, Flyway, and Liquibase have similar checks or plugins. For raw SQL, [squawk](https://github.com/sbdchd/squawk) lints migration files directly.
+- Add a linter to CI that fails the build on unsafe DDL. If you use Rails, the [strong_migrations](https://github.com/ankane/strong_migrations) gem flags these patterns before they merge. Django, Flyway, and Liquibase have similar checks or plugins. For raw SQL, [squawk](https://github.com/sbdchd/squawk) lints migration files directly. For TypeORM, Knex and Sequelize migrations, [pgfence](https://github.com/flvmnt/pgfence) reads the migration files and reports the lock each statement it can read takes.
 - Put a slow query holding a read lock into your staging test suite so a missing `lock_timeout` shows up before production does.
 
 The goal is not to memorize every lock level. It is to make the table stay online no matter what a migration does. Set the timeout, build concurrently, expand before you contract, and backfill in batches. Do those four things and the 2am index that took down `orders` becomes a migration that fails loudly in staging and ships quietly to production.
