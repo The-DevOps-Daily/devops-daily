@@ -345,8 +345,7 @@ The docs say messages over the rate are delayed to hold a steady rate. The real 
 
 The open-source API accepts and stores `throttleRate`, but we did not find it applied in the open-source dispatch path. That fits the README's note about hosted-only features.
 
-If you build it yourself, use a token bucket per endpoint in Redis. A task that finds the bucket empty goes back to the delayed set and is acknowledged only after that write, so it is not dropped.
-You can compare bucket algorithms under bursts in our [rate limit simulator](/games/rate-limit-simulator).
+If you build it yourself, use a token bucket per endpoint in Redis. A task that finds the bucket empty goes back to the delayed set and is acknowledged only after that write, so it is not dropped. You can compare bucket algorithms under bursts in our [rate limit simulator](/games/rate-limit-simulator).
 
 ### Ordering costs throughput
 
