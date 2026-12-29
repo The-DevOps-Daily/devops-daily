@@ -92,6 +92,17 @@ export const sponsors: Sponsor[] = [
       'Encrypted, deduplicated snapshots with instant browsing and restore, across clouds and on-prem. Open source, with developer-friendly tooling.',
   },
   {
+    name: 'Svix',
+    logo: '/svix-brand.svg',
+    darkLogo: '/svix-brand-light.svg',
+    url: 'https://link.svix.com/devopsdaily',
+    goSlug: 'svix',
+    tagline: 'Webhooks as a service',
+    shortTagline: 'Webhooks as a service',
+    description:
+      'Svix Dispatch sends your webhooks for you: retries with exponential backoff, signed payloads, idempotency keys, and a delivery log your customers can see.',
+  },
+  {
     name: 'Atomsized',
     logo: '/atomsized.svg',
     darkLogo: '/atomsized-light.svg',
