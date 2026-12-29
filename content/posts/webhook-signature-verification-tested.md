@@ -53,9 +53,10 @@ https://github.com/The-DevOps-Daily/webhook-signature-tests
 
 A verifier written from the docs proves little on its own, so each stage runs its own checks and fails the run if one does not hold:
 
-- Published example values: GitHub, Slack, Svix and Square print a secret, a body and the expected signature in their docs. All four verified with our code and the provider's library, and both rejected them with one byte changed. The Standard Webhooks spec's ed25519 example also verified. Only the library's own verification error counts as a rejection; any other exception fails the stage.
+- Published example values: GitHub, Slack, Svix and Square print a secret, a body and the expected signature in their docs. All four verified with our code and the provider's library, and both rejected them with one byte changed. The Standard Webhooks spec's ed25519 example also verified. Only the library's own rejection counts, and any other exception fails the stage.
 - Random deliveries: 200 seeded deliveries per provider, with emoji, tabs and different indentation. Every library accepted our signatures and rejected a one-character change. Where we compared signers (Svix, Stripe, GitHub, Shopify, Twilio), the library's signature matched ours 200 of 200 times.
-- Controls: the attack stage refuses to write results unless the genuine delivery is accepted by both verifiers. There, a library exception that is not its own verification error is recorded as an error.
+- Controls: the attack stage refuses to write results unless the genuine delivery is accepted by both verifiers. There, a library exception that is not its own rejection is recorded as an error.
+- What counts as a library rejection: its verification error or a `false` result. Two adapters need a rule of their own. For Octokit we count its documented missing-argument error, and for Zoom's Rivet any non-200 answer.
 
 ```terminal
 {
@@ -67,7 +68,7 @@ A verifier written from the docs proves little on its own, so each stage runs it
 }
 ```
 
-The whole run took under two minutes on a Raspberry Pi. The clock is pinned and the random inputs are seeded, so a second run wrote identical result files. The 25 rows are the attacks that verified, such as the replays below, plus the five differences.
+The README reports a full run in under two minutes on a Raspberry Pi. The clock is pinned and the random inputs are seeded, so a rerun should write the same results. The 25 rows are the attacks that verified, such as the replays below, plus the five differences.
 
 ## What each provider signs
 
@@ -75,7 +76,7 @@ All ten use HMAC, which mixes a shared secret into a hash so only the key holder
 
 | Provider                 | Signed content                       | Timestamp window                         | Dedupe ID, and is it signed?              |
 | ------------------------ | ------------------------------------ | ---------------------------------------- | ----------------------------------------- |
-| Svix (Standard Webhooks) | `id.timestamp.body`                  | 5 min, either direction (Svix libraries) | `webhook-id` header, signed               |
+| Svix (Standard Webhooks) | `id.timestamp.body`                  | 5 min, either direction (Svix libraries) | `svix-id` header (`webhook-id`), signed   |
 | Stripe                   | `timestamp.body`                     | 5 min (library default)                  | `id` in the body, signed                  |
 | Paddle                   | `ts:body`                            | 5 s (SDK default)                        | `event_id` in the body, signed            |
 | Slack                    | `v0:timestamp:body`                  | 5 min (docs)                             | `event_id` in the body, signed            |
@@ -84,7 +85,7 @@ All ten use HMAC, which mixes a shared secret into a hash so only the key holder
 | Square                   | notification URL + body              | no timestamp check                       | `event_id` in the body, signed            |
 | Twilio                   | URL + sorted form parameters         | no timestamp                             | `MessageSid` parameter, signed            |
 | GitHub                   | body                                 | no timestamp                             | `X-GitHub-Delivery` header, not signed    |
-| Shopify                  | body                                 | no timestamp                             | `X-Shopify-Webhook-Id` header, not signed |
+| Shopify                  | body                                 | none (`X-Shopify-Triggered-At` unsigned) | `X-Shopify-Webhook-Id` header, not signed |
 
 The dedupe column is the ID our simulated receiver used, picked from each provider's docs. Linear also sends an unsigned `Linear-Delivery` UUID, but its SDK says to skip requests with a `linear-signature` you already saw. Zoom's docs describe no stable dedupe key.
 
@@ -142,9 +143,11 @@ We replayed each provider's delivery at three ages, then tried two tricks on top
 | Replay 10 min later              | stop | stop   | stop  | stop   | stop   | pass | pass   | pass   | pass   | pass    |
 | Replay 24 h later                | stop | stop   | stop  | stop   | stop   | pass | pass   | pass   | pass   | pass    |
 | 24 h later, timestamp set to now | stop | stop   | stop  | stop   | stop   | stop | n/a    | n/a    | n/a    | n/a     |
-| Dedupe ID changed                | stop | stop   | stop  | stop   | stop   | n/a  | stop   | stop   | pass   | pass    |
+| Dedupe key changed               | stop | stop   | stop  | stop   | stop   | n/a  | stop   | stop   | pass   | pass    |
 
-"Pass" means the forged request verified. Our verifiers and the provider libraries gave the same answer in every cell. The full matrix, with the recorded rejection reasons, is in [results/summary.md](https://github.com/The-DevOps-Daily/webhook-signature-tests/blob/main/results/summary.md).
+"Pass" means the forged request verified. Our verifiers and the provider libraries gave the same answer in every cell.
+
+For Linear the dedupe key is the signature itself, so changing it breaks the signature. The full matrix, with the recorded rejection reasons, is in [results/summary.md](https://github.com/The-DevOps-Daily/webhook-signature-tests/blob/main/results/summary.md).
 
 ### A signed timestamp bounds the replay window
 
@@ -162,11 +165,11 @@ Shopify's docs say to dedupe on `X-Shopify-Webhook-Id`, and it behaved the same 
 
 ### Zoom signs a timestamp but sets no window
 
-Zoom puts `x-zm-request-timestamp` in the signed message, so the refreshed-timestamp trick failed. But neither Zoom's webhook docs nor its Rivet library check the age, and the docs describe no unique ID, so every replay verified.
+Zoom puts `x-zm-request-timestamp` in the signed message, so the refreshed-timestamp trick failed. But neither Zoom's webhook docs nor its Rivet library check the age, and the docs describe no signed ID that stays the same across retries, so every replay verified.
 
-Adding our own 5-minute window on that timestamp stopped the 10-minute and 24-hour replays, as the mistakes stage below confirms. The 2-minute replay would still need an ID.
+Adding our own 5-minute window on that timestamp stopped the 10-minute and 24-hour replays, as the mistakes stage below confirms. The 2-minute replay would still need an ID, or a cache of seen signatures, which we did not test.
 
-### Without a timestamp, the ID store has to remember forever
+### Without a timestamp window, the ID store needs a long memory
 
 Square and Twilio sign an ID an attacker cannot change, so the ID store stopped every replay. The catch is retention: without a window, a captured request stays valid as long as the secret does, so any ID you expire can be replayed.
 
@@ -184,7 +187,7 @@ Stripe does the same with one `v1=` entry per active secret for up to 7 days aft
 
 Paddle describes the same format as a plan: "We may add support for secret rotation in the future", with more than one `h1` returned during rotation. The Paddle Node SDK 3.13.0 keeps only the last `h1` it reads, so it accepted two of our four deliveries.
 
-That is a note for the future, not a current failure, since Paddle's docs describe this rotation as a possible future feature. The other seven schemes carry one signature per request, and rotation moves to the receiver.
+Today this is only a note for the future, since Paddle's docs describe this rotation as a possible future feature. For the other seven, we found no documented way to send signatures from two active secrets in one request, so rotation moves to the receiver.
 
 Shopify's docs say to check the new client secret first and fall back to the old one, because deliveries can take up to an hour to switch. GitHub's `@octokit/webhooks-methods` exports `verifyWithFallback` for the same job. We did not test either, and both need every receiver to know about the rotation.
 
@@ -195,16 +198,16 @@ Most of the libraries do what their docs say. These differences are worth knowin
 | Library                        | Compare       | Timestamp check            | Note                                                     |
 | ------------------------------ | ------------- | -------------------------- | -------------------------------------------------------- |
 | svix 2.11.2 / standardwebhooks | constant-time | 5 min, past and future     | accepts `svix-` and `webhook-` header names              |
-| stripe 23.4.0                  | constant-time | 5 min, past only           | ignores entries other than `t` and `v1`                  |
+| stripe 23.4.0                  | constant-time | 5 min, past only           | verifies with the `t` and `v1` entries only              |
 | @slack/bolt 5.2.1              | constant-time | 5 min, past only           | `TypeError` without a signature header                   |
 | @paddle/paddle-node-sdk 3.13.0 | constant-time | 5 s, past and future       | reads only the last `h1`; `TypeError` without the header |
 | @linear/sdk 104.3.0            | constant-time | 60 s, from the signed body | ignores the unsigned `Linear-Timestamp` header           |
 | square 47.0.0                  | `===`         | none                       | Square's docs say support varies by SDK                  |
 | @zoom/rivet 0.4.0              | `===`         | none                       | hashes `JSON.stringify` of the parsed body               |
 
-The GitHub, Shopify and Twilio libraries also compare in constant time and have no timestamp to check. We read the compare functions in the installed source and did not attempt a timing attack.
+The GitHub, Shopify and Twilio libraries also compare in constant time and have no signed timestamp to check. We read the compare functions in the installed source and did not attempt a timing attack.
 
-Zoom's docs and Rivet both build the message from `JSON.stringify(request.body)`. So for Zoom alone, a body with changed whitespace or an extra newline still verified. What Zoom signs must also equal `JSON.stringify` of the parsed body, so we signed Zoom bodies as compact JSON.
+Zoom's docs and Rivet both build the message from `JSON.stringify(request.body)`. So for Zoom alone, a body with changed whitespace or an extra newline still verified. A delivery verifies only if what Zoom signed equals `JSON.stringify` of the parsed body, so we signed Zoom bodies as compact JSON.
 
 ## Six mistakes we made on purpose
 
@@ -221,7 +224,9 @@ Re-serialization is a documented pitfall. Middleware such as `express.json()` pa
 
 ## A Standard Webhooks receiver example
 
-The library handles the timestamp and the signature list. You add a durable record of the signed ID, written before you answer 200. A crash before that point cannot lose an event, and a retry adds no second row; the worker that processes rows still has to be idempotent.
+The library handles the timestamp and the signature list. You add a durable record of the signed ID, written before you answer 200.
+
+If the receiver crashes before the insert commits, the event comes back only with the sender's next retry. The primary key stops a second row, and the worker that processes rows still has to be idempotent.
 
 ```tabs
 {
@@ -230,7 +235,7 @@ The library handles the timestamp and the signature list. You add a durable reco
     {
       "label": "Node (svix)",
       "lang": "javascript",
-      "code": "import express from 'express';\nimport pg from 'pg';\nimport { Webhook } from 'svix';\n\nconst wh = new Webhook(process.env.WEBHOOK_SECRET); // whsec_...\nconst db = new pg.Pool();\nconst app = express();\n\n// Raw body on this route only: the HMAC is over the exact bytes.\napp.post('/webhooks', express.raw({ type: 'application/json' }), async (req, res) => {\n  let event;\n  try {\n    // Checks the timestamp (5 min either way), then each signature in the list.\n    wh.verify(req.body, req.headers);\n    event = JSON.parse(req.body);\n  } catch {\n    return res.sendStatus(400);\n  }\n  const id = req.header('svix-id') ?? req.header('webhook-id');\n  // The ID is signed and stays the same on retries. If the insert fails,\n  // Express 5 answers 500 and the sender retries later.\n  await db.query(\n    'INSERT INTO webhook_inbox (msg_id, payload) VALUES ($1, $2) ON CONFLICT (msg_id) DO NOTHING',\n    [id, JSON.stringify(event)],\n  );\n  res.sendStatus(200); // a worker processes inbox rows\n});"
+      "code": "import express from 'express';\nimport pg from 'pg';\nimport { Webhook } from 'svix';\n\nconst wh = new Webhook(process.env.WEBHOOK_SECRET); // whsec_...\nconst db = new pg.Pool();\nconst app = express();\n\n// Raw body on this route only: the HMAC is over the exact bytes.\napp.post('/webhooks', express.raw({ type: 'application/json' }), async (req, res) => {\n  let event;\n  try {\n    // Checks the timestamp (5 min either way), then each signature in the list.\n    wh.verify(req.body, req.headers);\n    event = JSON.parse(req.body);\n  } catch {\n    return res.sendStatus(400);\n  }\n  const id = req.header('svix-id') ?? req.header('webhook-id');\n  // The ID is signed and stays the same on retries. If the insert fails,\n  // Express 5 answers 500 and the sender retries later.\n  await db.query(\n    'INSERT INTO webhook_inbox (msg_id, payload) VALUES ($1, $2) ON CONFLICT (msg_id) DO NOTHING',\n    [id, JSON.stringify(event)],\n  );\n  res.sendStatus(200); // a worker processes inbox rows\n});\n\napp.listen(Number(process.env.PORT ?? 3000));"
     },
     {
       "label": "Python (standardwebhooks)",
@@ -243,7 +248,9 @@ The library handles the timestamp and the signature list. You add a durable reco
 
 Both assume a table such as `webhook_inbox (msg_id text PRIMARY KEY, payload jsonb, received_at timestamptz DEFAULT now())`. Keep rows for at least the sender's retry horizon; the [webhook delivery simulator](/games/webhook-delivery-simulator) shows retries arriving with the same ID.
 
-For a provider without a signed timestamp, the same handler needs an ID store that never forgets, keyed on an ID inside the signature. For GitHub and Shopify, the documented ID is outside it, so lean on idempotent processing of the event itself, IP allowlists and secret rotation.
+For a provider without a signed timestamp, the same handler needs an ID store keyed on an ID inside the signature, which keeps IDs for as long as a captured request stays valid.
+
+For GitHub and Shopify, the documented ID is outside it, so lean on idempotent processing of the event itself, IP allowlists and secret rotation.
 
 ## What we would do
 
