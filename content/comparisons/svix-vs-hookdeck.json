@@ -4,16 +4,10 @@
   "title": "Svix vs Hookdeck",
   "description": "A September 2026 comparison of Svix (Dispatch for sending, Ingest for receiving) and Hookdeck (Event Gateway for receiving, Outpost for sending): retries and receiver controls, rate limiting, signatures, portals, self-hosting and licenses, regions, and pricing, evaluated per direction.",
   "category": "Webhooks & Events",
-  "tags": [
-    "Webhooks",
-    "Event-Driven",
-    "Reliability",
-    "Svix",
-    "Hookdeck",
-    "API Platforms"
-  ],
+  "tags": ["Webhooks", "Event-Driven", "Reliability", "Svix", "Hookdeck", "API Platforms"],
   "createdDate": "2026-09-02T09:00:00Z",
-  "updatedDate": "2026-09-04T09:00:00Z",
+  "updatedDate": "2026-12-29T09:00:00Z",
+
   "estimatedReadTime": "12 min read",
   "introduction": "Svix and Hookdeck each started on one side of the webhook wire and have since crossed over. Svix began as webhooks-as-a-service for API providers (send to your customers, with retries, signatures, and a customer portal) and added Svix Ingest, a gateway for the webhooks you receive from Stripe, GitHub, Shopify and others. Hookdeck began as the Event Gateway for receiving and routing inbound webhooks and added Outpost, an open-source outbound delivery layer offered self-hosted or managed. In 2026 both vendors sell both directions, so the useful comparison is two comparisons: sending (Svix Dispatch against Outpost) and receiving (Svix Ingest against the Event Gateway).\n\nThe products are not mirror images. On the sending side Svix has years of head start and the most complete customer-facing tooling, while Outpost is younger, cheaper per event, and Apache-licensed. On the receiving side the Event Gateway is the deeper product (configurable retry rules, Retry-After support, per-destination rate control, a CLI that forwards to localhost) while Ingest covers the core gateway needs with the fewer knobs of a newer product.\n\nThis page lays out the delivery mechanics per direction (retry schedules, receiver-side controls, rate limiting, replay), the security model (Standard Webhooks signatures, HMAC options), what each vendor open-sources and under which license, data regions and compliance, and current published pricing for all four products. It ends with a use-case guide and a verdict that names a winner per direction.",
   "toolA": {
@@ -31,9 +25,9 @@
       "Svix Ingest covers receiving too: verification, retries, throttling, filtering, transformations, fan-out, and a polling endpoint for firewalled consumers; free tier available"
     ],
     "cons": [
-      "Sending retries follow a fixed schedule unless you are on Enterprise, and Retry-After from the receiver is not honored (receivers can instead send webhook-delivery: abort-message or disable headers)",
-      "Ingest is the newer product: fewer documented controls than Hookdeck's Event Gateway (no per-destination rate rules or Retry-After handling documented)",
-      "Paid sending starts at $490/month (Professional) with the same 50,000 included messages as Free; the gap between tiers is large",
+      "Sending retries follow a fixed schedule unless you are on Enterprise; Retry-After from the receiver is honored only on a best-effort basis, capped at 7 days (receivers can also send webhook-delivery: abort-message or disable headers)",
+      "Ingest is the newer product, with fewer documented receiving controls than Hookdeck's Event Gateway",
+      "Static IPs, the unbranded portal and the SOC 2 report start at $490/month (Professional); Basic at $20/month has the same 50,000 included messages as Free",
       "Static source IPs, an unbranded portal, and the SOC 2 report require the Professional tier; the open-source server excludes the built-in UI and some advanced features"
     ]
   },
@@ -48,7 +42,7 @@
       "Per-destination delivery rates (per second, minute, hour, or concurrency) and pause/resume protect fragile internal consumers",
       "CLI forwards gateway events to a local server for development; unlimited transformations on every tier including Free",
       "Issues and alerting built in, with metrics export and SSO on the Growth plan",
-      "Outpost: Apache 2.0 with the portal included, at-least-once delivery, exponential or custom retry schedules, Standard Webhooks-compatible signatures, operator events for exhausted retries and disabled destinations, destinations for webhooks, SQS, S3, RabbitMQ, Pub/Sub, EventBridge, Kafka",
+      "Outpost: Apache 2.0 with the portal included, at-least-once delivery, exponential or custom retry schedules, an optional Standard Webhooks signing mode, operator events for exhausted retries and disabled destinations, destinations for webhooks, SQS, S3, RabbitMQ, Pub/Sub, EventBridge, Kafka",
       "Managed Outpost pricing is usage-based: first 50,000 events free, then $10 per million, uncapped throughput; retries are not charged on either product"
     ],
     "cons": [
@@ -87,7 +81,7 @@
       "name": "Sending: receiver-side delivery control",
       "category": "Sending",
       "toolA": {
-        "value": "Receiver can answer webhook-delivery: abort-message or disable; Retry-After is not honored; sender sets a per-endpoint rate limit",
+        "value": "Receiver can answer webhook-delivery: abort-message or disable; Retry-After is honored on a best-effort basis, capped at 7 days; sender sets a per-endpoint rate limit",
         "rating": "neutral"
       },
       "toolB": {
@@ -99,11 +93,11 @@
       "name": "Sending: signatures",
       "category": "Security",
       "toolA": {
-        "value": "Standard Webhooks headers (webhook-id/timestamp/signature, sent with svix- aliases on many accounts; HMAC-SHA256), optional Ed25519; verifiers in 9 SDK languages",
+        "value": "Standard Webhooks signatures (HMAC-SHA256) in svix-id/timestamp/signature headers, switchable to the standard webhook- names from the Basic plan; optional Ed25519; verifiers in 9 SDK languages",
         "rating": "good"
       },
       "toolB": {
-        "value": "Outpost: Standard Webhooks-compatible signatures",
+        "value": "Outpost: own signature format by default, optional Standard Webhooks mode",
         "rating": "good"
       }
     },
@@ -159,7 +153,7 @@
       "name": "Sending: pricing",
       "category": "Cost",
       "toolA": {
-        "value": "Free: 50,000 messages/month, 30-day retention, 200 msg/s, 99.9% SLA. Professional $490/month: 90-day retention, 800 msg/s, static IPs, unbranded portal",
+        "value": "Free: 50,000 messages/month, 7-day retention, 50 msg/s, no SLA. Basic from $20/month: 30-day retention, 200 msg/s, 99.9% SLA. Professional from $490/month: 90-day retention, 800 msg/s, static IPs, unbranded portal",
         "rating": "neutral"
       },
       "toolB": {
@@ -270,9 +264,9 @@
       "explanation": "Svix connectors deliver the same message to queues and streams (SQS, SNS, EventBridge, RabbitMQ, Kafka, Google Pub/Sub, Azure Service Bus), object storage (S3, Google Cloud Storage, Azure Blob Storage) and warehouses (Snowflake, BigQuery, ClickHouse, Redshift), so a data-platform customer skips the webhook-to-warehouse glue entirely. Outpost covers queues (SQS, S3, RabbitMQ, Pub/Sub, EventBridge, Kafka) but not warehouses."
     },
     {
-      "scenario": "You need an uptime SLA before you are ready to pay",
+      "scenario": "You need an uptime SLA on a small budget",
       "recommendation": "toolA",
-      "explanation": "Svix's free tier carries a 99.9% uptime SLA (99.99% on Professional, 99.999% on Enterprise). Hookdeck publishes SLAs from the Growth plan ($499+/month) on both the Event Gateway and Outpost."
+      "explanation": "Svix's Basic plan carries a 99.9% uptime SLA from $20/month (99.99% on Professional, 99.999% on Enterprise); the Free plan has none. Hookdeck publishes SLAs from the Growth plan ($499+/month) on both the Event Gateway and Outpost."
     },
     {
       "scenario": "Your API publishes many event types and customers need to discover and subscribe to them",
@@ -299,11 +293,11 @@
     },
     {
       "question": "How do the free tiers compare?",
-      "answer": "Sending: Svix Free includes 50,000 messages a month, 30-day retention, 200 messages per second, and a 99.9% SLA; managed Outpost includes the first 50,000 events free with 7-day retention. Receiving: Svix Ingest has a free tier without a credit card; Hookdeck Developer includes 10,000 events a month, 3-day retention, and one user."
+      "answer": "Sending: Svix Free includes 50,000 messages a month, 7-day retention and 50 messages per second, with no SLA; managed Outpost includes the first 50,000 events free with 7-day retention. Receiving: Svix Ingest has a free tier without a credit card; Hookdeck Developer includes 10,000 events a month, 3-day retention, and one user."
     },
     {
       "question": "Which signature scheme should I verify against?",
-      "answer": "Svix sends Standard Webhooks headers (webhook-id, webhook-timestamp, webhook-signature, delivered with svix- aliases on many accounts; HMAC-SHA256, base64) and any Standard Webhooks library verifies them; Ed25519 is optional. Outpost signs with Standard Webhooks-compatible signatures as well. Hookdeck's Event Gateway signs the deliveries it forwards to your services with an x-hookdeck-signature header (HMAC-SHA256, base64)."
+      "answer": "Svix signs with the Standard Webhooks scheme (HMAC-SHA256, base64; Ed25519 optional). It sends svix-id, svix-timestamp and svix-signature headers, which paid plans can switch to the standard webhook- names; the Svix SDKs read both, and a Standard Webhooks library expects the webhook- names. Outpost has an optional Standard Webhooks mode. Hookdeck's Event Gateway signs the deliveries it forwards to your services with an x-hookdeck-signature header (HMAC-SHA256, base64)."
     }
   ],
   "decisionMatrix": [
@@ -344,7 +338,7 @@
       "recommendation": "either"
     },
     {
-      "criteria": "Uptime SLA on the free tier",
+      "criteria": "Uptime SLA on a small budget",
       "recommendation": "toolA"
     },
     {
@@ -357,7 +351,7 @@
     }
   ],
   "verdict": {
-    "summary": "Both vendors now sell both directions, and each is more developed where it started. For sending, Svix Dispatch has the longer track record and the broader surface on the published evidence: an App Portal you embed in your own product, first-class event types, a documented retry schedule with bulk recovery, Standard Webhooks signatures across nine SDKs, connectors into queues and data warehouses, four data regions, an SLA from the free tier up, and the longest compliance list. Outpost counters with Apache 2.0 licensing including its portal, usage-based managed pricing, operator events, and Standard Webhooks compatibility. For receiving, Hookdeck's Event Gateway documents more control (Retry-After, per-destination rates, pause and resume) than Svix Ingest, which covers the core gateway functions and is the newer product. Regions are the clearest hard differentiator: Hookdeck states its Event Gateway is US-hosted only, while Svix offers five regions (US, EU, Australia, Canada, India) plus custom private regions across its products.",
+    "summary": "Both vendors now sell both directions, and each is more developed where it started. For sending, Svix Dispatch has the longer track record and the broader surface on the published evidence: an App Portal you embed in your own product, first-class event types, a documented retry schedule with bulk recovery, Standard Webhooks signatures across nine SDKs, connectors into queues and data warehouses, five data regions, an SLA from the $20 Basic plan up, and the longest compliance list. Outpost counters with Apache 2.0 licensing including its portal, usage-based managed pricing, operator events, and Standard Webhooks compatibility. For receiving, Hookdeck's Event Gateway documents more control (Retry-After, per-destination rates, pause and resume) than Svix Ingest, which covers the core gateway functions and is the newer product. Regions are the clearest hard differentiator: Hookdeck states its Event Gateway is US-hosted only, while Svix offers five regions (US, EU, Australia, Canada, India) plus custom private regions across its products.",
     "toolAScore": 4.4,
     "toolBScore": 4.3,
     "recommendation": "Choose Svix if sending is your main job, you want the portal and compliance breadth, or you need EU residency for received webhooks. Choose Hookdeck if receiving is your main job and you want the deepest retry and rate controls plus local forwarding, or if you want usage-based outbound pricing with an Apache-licensed engine. Evaluate the direction that carries your traffic first; the other product from the same vendor is the tiebreaker, not the decision."
