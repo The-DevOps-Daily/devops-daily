@@ -28,7 +28,7 @@ Each of those is a state question, not a syntax question. This post walks throug
 ## TL;DR
 
 - **One writer per state file.** A remote backend with locking is the floor. On S3 that now means `use_lockfile = true`; the DynamoDB lock table is legacy.
-- **A stuck lock is released with `terraform force-unlock <ID>`,** but only after you have checked that the run holding it is gone.
+- **A stuck lock is released with `terraform force-unlock <ID>`,** but only after you have checked that the run holding it is gone. Our post on [Error acquiring the state lock](/posts/error-acquiring-the-state-lock) shows the checks and what a wrong unlock does to state.
 - **Split state by ownership and failure domain**, not by convenience. Per environment always; per component when different teams or different lifecycles share a file.
 - **Drift is normal.** Run `terraform plan -detailed-exitcode` on a schedule and treat exit code 2 as "something changed, go look". Use `-refresh-only` (not the deprecated `terraform refresh`) to record what you observed, then fix code or `ignore_changes` so the next plan agrees.
 - **Review the plan, not the diff.** The plan output is the artifact that changes infrastructure. Put it on the pull request, and make the apply run against a plan someone approved.
