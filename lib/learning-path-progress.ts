@@ -6,7 +6,7 @@
 // "done" mark in MANUAL_KEY, which syncs as the "mark" item type for
 // signed-in readers and stays in this browser otherwise. Quizzes and
 // simulators save their own result when finished (SIM_KEY, QUIZ_KEY); a mark
-// still ticks their step.
+// still ticks their step. A quiz ticks it only at QUIZ_PASS_PERCENT or more.
 
 import type { StepResult, StepTrack } from './learning-path-types';
 
@@ -16,6 +16,8 @@ export const MANUAL_KEY = 'learning-paths-done';
 export const SIM_KEY = 'simulators-completed';
 /** Best quiz score in percent: { "git-quiz": 80 } (components/games/generic-quiz.tsx). */
 export const QUIZ_KEY = 'quiz-best-scores';
+/** A quiz ticks its path step at this best score or above; Pro uses the same number. */
+export const QUIZ_PASS_PERCENT = 70;
 /** Games that show a quiz from content/quizzes: they save that quiz's score, not a simulator. */
 export const QUIZ_GAMES: Readonly<Record<string, string>> = { 'git-quiz': 'git-quiz' };
 /** Same key as components/guide-chapter-list.tsx (a client module, so not imported here). */
@@ -106,9 +108,31 @@ export function quizScore(value: unknown, id: string): number | null {
     : null;
 }
 
-/** Whether the quiz or simulator page saved its result, given the parsed value of its key. */
+/** Whether the simulator page saved its result, or the quiz page a passing best score. */
 export function resultDone(result: StepResult, value: unknown): boolean {
   return result.kind === 'quiz'
-    ? quizScore(value, result.id) !== null
+    ? (quizScore(value, result.id) ?? -1) >= QUIZ_PASS_PERCENT
     : asList(value).includes(result.id);
+}
+
+export const quizBestLabel = (best: number) => `Best ${best}% (pass ${QUIZ_PASS_PERCENT}%)`;
+
+export interface StepProgress {
+  done: number;
+  total: number;
+  complete: boolean;
+  /** The quiz or simulator was finished on its page: the step stays done. */
+  finished: boolean;
+  /** The quiz's best score, passed or not. */
+  best: number | null;
+}
+
+/** A step's progress, given a reader for the parsed value of each key. */
+export function stepProgress(track: StepTrack, read: (key: string) => unknown): StepProgress {
+  const result = track.kind === 'manual' ? track.result : undefined;
+  const finished = !!result && resultDone(result, read(result.key));
+  const best = result?.kind === 'quiz' ? quizScore(read(result.key), result.id) : null;
+  const total = track.items.length;
+  const done = finished ? total : doneItems(track, read(track.key)).length;
+  return { done, total, complete: total > 0 && done === total, finished, best };
 }

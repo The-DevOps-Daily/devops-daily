@@ -11,9 +11,13 @@ import {
   doneItems,
   exerciseKey,
   guideKey,
+  MANUAL_KEY,
   QUIZ_KEY,
+  QUIZ_PASS_PERCENT,
+  quizBestLabel,
   resultDone,
   SIM_KEY,
+  stepProgress,
   withStepDone,
 } from '@/lib/learning-path-progress';
 import { ADAPTERS } from '@/lib/pro-sync/content';
@@ -144,7 +148,7 @@ describe('learning path progress', () => {
   it('counts a quiz or simulator step done once its page saved a result', () => {
     const quiz = { kind: 'quiz' as const, key: QUIZ_KEY, id: 'q' };
     const sim = { kind: 'sim' as const, key: SIM_KEY, id: 's' };
-    expect(resultDone(quiz, { q: 0 })).toBe(true);
+    expect(resultDone(quiz, { q: 70 })).toBe(true);
     expect(resultDone(quiz, { q: 100 })).toBe(true);
     for (const value of [null, {}, { q: 101 }, { q: '80' }, { q: -1 }, { other: 50 }, ['q']]) {
       expect(resultDone(quiz, value), JSON.stringify(value)).toBe(false);
@@ -155,6 +159,48 @@ describe('learning path progress', () => {
     }
     expect(ADAPTERS.quiz.owner(QUIZ_KEY)).toBe('all');
     expect(ADAPTERS.sim.owner(SIM_KEY)).toBe('all');
+  });
+
+  it('ticks a quiz step only at a best score of 70% or more, and keeps its best score', () => {
+    expect(QUIZ_PASS_PERCENT).toBe(70);
+    const quiz = { kind: 'quiz' as const, key: QUIZ_KEY, id: 'q' };
+    for (const score of [0, 50, 69])
+      expect(resultDone(quiz, { q: score }), String(score)).toBe(false);
+    const step: StepTrack = { kind: 'manual', key: MANUAL_KEY, items: ['quiz/q'], result: quiz };
+    const read = (marks: unknown, scores: unknown) => (key: string) =>
+      key === MANUAL_KEY ? marks : key === QUIZ_KEY ? scores : null;
+    expect(stepProgress(step, read([], { q: 55 }))).toEqual({
+      done: 0,
+      total: 1,
+      complete: false,
+      finished: false,
+      best: 55,
+    });
+    expect(stepProgress(step, read([], { q: 90 }))).toEqual({
+      done: 1,
+      total: 1,
+      complete: true,
+      finished: true,
+      best: 90,
+    });
+    // Marked done on the path before: it stays done.
+    expect(stepProgress(step, read(['quiz/q'], { q: 40 }))).toMatchObject({
+      complete: true,
+      finished: false,
+      best: 40,
+    });
+    expect(stepProgress(step, read([], null)).best).toBeNull();
+    const sim: StepTrack = {
+      kind: 'manual',
+      key: MANUAL_KEY,
+      items: ['simulator/s'],
+      result: { kind: 'sim', key: SIM_KEY, id: 's' },
+    };
+    expect(stepProgress(sim, (key) => (key === SIM_KEY ? ['s'] : null))).toMatchObject({
+      complete: true,
+      best: null,
+    });
+    expect(quizBestLabel(55)).toBe('Best 55% (pass 70%)');
   });
 
   // The keys must be the ones progress sync watches, or path ticks never reach the account.

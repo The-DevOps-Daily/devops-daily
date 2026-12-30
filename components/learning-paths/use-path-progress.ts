@@ -3,16 +3,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { writeLocalStorage } from '@/lib/local-storage';
 import { STORAGE_SYNC_EVENT } from '@/lib/pro-sync/storage';
-import { doneItems, resultDone, withStepDone } from '@/lib/learning-path-progress';
+import { stepProgress, withStepDone, type StepProgress } from '@/lib/learning-path-progress';
 import type { StepTrack } from '@/lib/learning-path-types';
-
-export interface StepProgress {
-  done: number;
-  total: number;
-  complete: boolean;
-  /** The quiz or simulator was finished on its page: the step stays done. */
-  finished: boolean;
-}
 
 interface TrackedStep {
   id: string;
@@ -76,16 +68,7 @@ export function usePathProgress(steps: TrackedStep[]) {
     const raws = JSON.parse(snapshot) as (string | null)[];
     const values = new Map(keys.map((key, i) => [key, parse(raws[i])]));
     const result: Record<string, StepProgress> = {};
-    for (const step of steps) {
-      const { track } = step;
-      const finished =
-        track.kind === 'manual' &&
-        !!track.result &&
-        resultDone(track.result, values.get(track.result.key));
-      const total = track.items.length;
-      const done = finished ? total : doneItems(track, values.get(track.key)).length;
-      result[step.id] = { done, total, complete: total > 0 && done === total, finished };
-    }
+    for (const step of steps) result[step.id] = stepProgress(step.track, (key) => values.get(key));
     return result;
   }, [snapshot, keys, steps]);
 
