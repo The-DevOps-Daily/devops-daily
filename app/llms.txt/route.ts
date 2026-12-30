@@ -14,6 +14,7 @@ import { getAllComparisons } from '@/lib/comparisons';
 import { getAllChallenges } from '@/lib/challenges';
 import { getAllLearningPaths } from '@/lib/learning-paths';
 import { datasetDownloads, datasetPath, getAllDatasets } from '@/lib/datasets';
+import { TOOLS } from '@/lib/tools';
 
 export const dynamic = 'force-static';
 
@@ -61,6 +62,7 @@ export async function GET() {
 - [Interview Questions](${baseUrl}/interview-questions): DevOps interview prep for junior to senior
 - [News](${baseUrl}/news): Weekly curated DevOps news digests
 - [Data](${baseUrl}/data): Measured results from our benchmarks and experiments, as tables plus CSV and JSON downloads
+- [Tools](${baseUrl}/tools): Free utilities that run in the browser, from a CIDR calculator to a webhook signature checker
 - [Simulators](${baseUrl}/simulators): ${simulators.length} hands-on DevOps labs that run in the browser
 - [Games](${baseUrl}/games): Opsville, a pixel-art DevOps town, plus ${playable.length} arcade and party games
 - [Learning Paths](${baseUrl}/learning-paths): Ordered, step-by-step paths through the free content for one topic at a time
@@ -114,6 +116,10 @@ ${learningPaths.map((p) => `- [${p.title}](${baseUrl}/learning-paths/${p.slug}):
 ## Interview Questions
 
 ${interviewQuestions.map((q) => `- [${q.title}](${baseUrl}${getInterviewQuestionHref(q)}): ${q.question}`).join('\n')}
+
+## Tools
+
+${TOOLS.map((t) => `- [${t.title}](${baseUrl}/tools/${t.slug}): ${t.description}`).join('\n')}
 
 ## Simulators
 

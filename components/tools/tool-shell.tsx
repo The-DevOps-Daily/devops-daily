@@ -8,6 +8,7 @@ import {
 } from '@/components/schema-markup';
 import { CarbonAds } from '@/components/carbon-ads';
 import { getToolBySlug } from '@/lib/tools';
+import { sponsorHref, sponsorRel, sponsors } from '@/lib/sponsors';
 import { getGameById } from '@/lib/games';
 import { cn } from '@/lib/utils';
 
@@ -70,6 +71,8 @@ export async function ToolShell({
     (g): g is NonNullable<typeof g> => !!g
   );
 
+  const sponsor = tool.sponsor ? sponsors.find((s) => s.name === tool.sponsor?.name) : undefined;
+
   const faqForSchema = tool.faqs?.map((f) => ({
     question: f.question,
     answer: f.answer,
@@ -87,7 +90,10 @@ export async function ToolShell({
       />
       {faqForSchema && faqForSchema.length > 0 && <FAQSchema questions={faqForSchema} />}
 
-      <div className={cn('container px-4 py-8 mx-auto', className)}>
+      <div
+        className={cn('container px-4 py-8 mx-auto', className)}
+        data-sponsor-campaign={tool.sponsor?.campaign}
+      >
         <Breadcrumb items={breadcrumbItems} />
 
         <div className="mx-auto max-w-5xl">
@@ -97,6 +103,21 @@ export async function ToolShell({
           </h1>
           <p className="text-sm text-muted-foreground max-w-3xl mb-6">
             {tool.tagline}
+            {sponsor && (
+              <>
+                {' '}
+                Sponsored by{' '}
+                <a
+                  href={sponsorHref(sponsor, 'article')}
+                  target="_blank"
+                  rel={sponsorRel(sponsor)}
+                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                >
+                  {sponsor.name}
+                </a>
+                .
+              </>
+            )}
           </p>
 
           {/* Tool UI */}
@@ -133,7 +154,7 @@ export async function ToolShell({
           )}
 
           {/* Ads */}
-          {!hideAds && (
+          {!hideAds && !sponsor && (
             <div className="w-full max-w-md mx-auto my-8">
               <CarbonAds />
             </div>
