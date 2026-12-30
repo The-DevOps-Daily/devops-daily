@@ -371,6 +371,8 @@ This means:
 
 Ping only tests ICMP connectivity, not TCP/UDP services.
 
+For TCP, the same split shows up as `Connection refused` (something answered with a reset or an ICMP error) and `Connection timed out` (nothing answered). Our [connection refused vs connection timed out](/posts/connection-refused-vs-timed-out) post reproduces nine causes with packet captures.
+
 ## Practical Tips
 
 **For timeouts:**
