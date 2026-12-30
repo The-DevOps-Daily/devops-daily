@@ -175,6 +175,8 @@ describe('Pro embed: messages', () => {
     expect(proProgressMessages(['sim|other-sim', 'mark|simulator/git-quiz'], 'git-quiz')).toEqual(
       []
     );
+    // A quiz saved by another page is not this game's result.
+    expect(proProgressMessages(['quiz|docker-quiz'], 'k8s-rbac-simulator')).toEqual([]);
     expect(proProgressMessages('sim|git-quiz', 'git-quiz')).toEqual([]);
     expect(proProgressMessages(undefined, 'git-quiz')).toEqual([]);
   });

@@ -301,6 +301,11 @@ function listen() {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void flush(), FLUSH_DELAY_MS);
   });
+  // A frame that is taken away (Pro leaving a simulator) fires no visibilitychange.
+  window.addEventListener('pagehide', () => {
+    window.clearTimeout(timer);
+    void flush(true);
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       window.clearTimeout(timer);

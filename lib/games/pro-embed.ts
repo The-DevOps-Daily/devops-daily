@@ -6,6 +6,7 @@
 // {type: 'dd-progress', kind, id}, posted to the Pro origin only. Pro checks
 // the origin and the frame, and only re-reads; the message is never a write.
 
+import { QUIZ_GAMES } from '@/lib/learning-path-progress';
 import { LEARN_URL } from '@/lib/pro-sync/account';
 
 export const PRO_ORIGIN = new URL(LEARN_URL).origin;
@@ -17,16 +18,20 @@ export interface ProProgressMessage {
   id: string;
 }
 
-const KINDS = ['sim', 'quiz'] as const;
-
-/** Messages for this game's own results among the outbox ids sync saved ("sim|<slug>", "quiz|<slug>"). */
+/**
+ * Messages for this game's own results among the outbox ids sync saved: the
+ * simulator ("sim|<slug>") or the quiz the game shows ("quiz|<quiz id>"),
+ * the same result the catalog lists for it (lib/catalog.ts).
+ */
 export function proProgressMessages(saved: unknown, slug: string): ProProgressMessage[] {
   if (!Array.isArray(saved)) return [];
-  return KINDS.filter((kind) => saved.includes(`${kind}|${slug}`)).map((kind) => ({
-    type: PRO_PROGRESS,
-    kind,
-    id: slug,
-  }));
+  const own: [ProProgressMessage['kind'], string | undefined][] = [
+    ['sim', slug],
+    ['quiz', QUIZ_GAMES[slug]],
+  ];
+  return own
+    .filter(([kind, id]) => id && saved.includes(`${kind}|${id}`))
+    .map(([kind, id]) => ({ type: PRO_PROGRESS, kind, id: id! }));
 }
 
 interface PageLike {

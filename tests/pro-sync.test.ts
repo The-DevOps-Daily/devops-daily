@@ -1144,6 +1144,16 @@ describe('the "saved" event for the Pro simulator frame', () => {
     await vi.waitFor(() => expect(saved).toEqual([['sim|k8s-rbac-simulator']]));
   });
 
+  it('a frame taken away before the debounce still sends the result', async () => {
+    const app = fakeLearnApp();
+    const b = await startBrowser(app);
+    (await import('@/lib/learning-results')).saveSimComplete('k8s-rbac-simulator');
+    b.win.dispatchEvent(new Event('pagehide'));
+    await vi.waitFor(() => expect(app.rows.get('sim k8s-rbac-simulator')?.state).toBe('done'));
+    const put = app.fetch.mock.calls.find(([, init]) => init?.method === 'PUT');
+    expect(put?.[1]?.keepalive).toBe(true);
+  });
+
   it('does not fire when the write fails', async () => {
     const app = fakeLearnApp();
     const b = await startBrowser(app);
