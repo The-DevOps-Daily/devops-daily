@@ -282,6 +282,8 @@ Two more cases look like "no logs". If the status starts with `Init:` (`Init:Err
 
 And if the app exits before it writes anything, start a copy of the pod with a shell instead of its command (`kubectl debug --copy-to`, shown [below](#h2-kubectl-debug)) and run the entrypoint by hand to see the error.
 
+For seven common causes reproduced one at a time, including the lookalikes that never start a container and how long the back-off makes you wait, see [Kubernetes CrashLoopBackOff: 7 causes, reproduced and fixed](/posts/kubernetes-crashloopbackoff).
+
 **Pending.** No node fits. The scheduler's event lists, per node, why not:
 
 ```bash
