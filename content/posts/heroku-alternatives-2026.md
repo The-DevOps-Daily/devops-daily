@@ -149,7 +149,7 @@ Cloud Run is Google's serverless container platform. It's incredibly cost-effect
 
 Before you migrate, here's what to prepare:
 
-1. **Export your data**: Dump databases, download files from Heroku's file storage
+1. **Export your data**: Dump databases, download files from Heroku's file storage. For the database, see [Heroku Postgres alternatives and how to move off it](/posts/heroku-postgres-alternatives)
 2. **Document environment variables**: `heroku config` will list them all
 3. **Review add-ons**: Find equivalent services on your new platform
 4. **Update DNS**: Plan for the cutover with minimal downtime
