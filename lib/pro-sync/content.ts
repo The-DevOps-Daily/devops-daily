@@ -1,13 +1,14 @@
 // Pro progress sync for the content pages: guide chapters, checklist items,
-// exercise steps and interview questions, plus the learning path "done" marks
-// for pages that keep no progress of their own (mark). Each has one adapter
+// exercise steps and interview questions, the learning path "done" marks for
+// pages that keep no progress of their own (mark), and the results quiz and
+// simulator pages save when finished (sim, quiz). Each has one adapter
 // for the localStorage key the page already uses. The useLocalStorage hook calls
 // recordStorageWrite on every write, which notes when each item changed and
 // queues it in the outbox (no request: run.ts sends it, and only for signed-in
 // Pro members). run.ts uses the rest of this file to read items and to write
 // items from other devices back into the same keys.
 
-import { MANUAL_KEY } from '../learning-path-progress';
+import { MANUAL_KEY, QUIZ_KEY, SIM_KEY, quizScore } from '../learning-path-progress';
 import {
   CHANGE_EVENT,
   readJson,
@@ -17,16 +18,33 @@ import {
   writeOutbox,
 } from './storage';
 
-export type ContentType = 'guide' | 'checklist' | 'exercise' | 'interview' | 'mark';
-export const CONTENT_TYPES: ContentType[] = ['guide', 'checklist', 'exercise', 'interview', 'mark'];
+export type ContentType =
+  'guide' | 'checklist' | 'exercise' | 'interview' | 'mark' | 'sim' | 'quiz';
+export const CONTENT_TYPES: ContentType[] = [
+  'guide',
+  'checklist',
+  'exercise',
+  'interview',
+  'mark',
+  'sim',
+  'quiz',
+];
+
+/** What quiz and simulator pages save when finished: always done, never cleared. */
+const RESULT_TYPES: ContentType[] = ['sim', 'quiz'];
 
 export type ContentState = 'done' | 'progress' | 'cleared';
+
+/** A quiz result: the best score in percent. The other types carry no data. */
+export interface QuizData {
+  best: number;
+}
 
 export interface ContentItem {
   itemType: ContentType;
   itemId: string;
   state: ContentState;
-  data: null;
+  data: QuizData | null;
   clientUpdatedAt: number;
 }
 
@@ -50,6 +68,8 @@ interface Adapter {
   /** The owner of an item id, or null when the id is not valid for this type. */
   ownerOf(itemId: string): string | null;
   read(owner: string, value: unknown): States;
+  /** An item's data (a quiz's best score), for the types that carry some. */
+  data?(owner: string, value: unknown, itemId: string): QuizData | null;
   /** The stored value with these items changed; fields sync does not know about are kept. */
   write(owner: string, value: unknown, items: ContentItem[]): unknown;
 }
@@ -108,6 +128,14 @@ function writeList(list: unknown, items: ContentItem[]): unknown[] {
 
 function prefixed(pattern: RegExp) {
   return (key: string) => pattern.exec(key)?.[1] ?? null;
+}
+
+/** A valid best score sent by the server, or null. */
+function bestIn(item: ContentItem): number | null {
+  const best: unknown = item.data?.best;
+  return typeof best === 'number' && Number.isInteger(best) && best >= 0 && best <= 100
+    ? best
+    : null;
 }
 
 export const ADAPTERS: Record<ContentType, Adapter> = {
@@ -214,6 +242,53 @@ export const ADAPTERS: Record<ContentType, Adapter> = {
       return next;
     },
   },
+  sim: {
+    // simulators-completed: ["k8s-rbac-simulator"] (lib/learning-results.ts)
+    owner: (key) => (key === SIM_KEY ? 'all' : null),
+    key: () => SIM_KEY,
+    ownerOf: (itemId) => (isSlug(itemId) ? 'all' : null),
+    read(_owner, value) {
+      const states = emptyStates();
+      if (Array.isArray(value)) for (const id of value) if (isSlug(id)) states[id] = 'done';
+      return states;
+    },
+    // A finished simulator is never taken back.
+    write(_owner, value, items) {
+      const next = Array.isArray(value) ? [...value] : [];
+      for (const item of items)
+        if (item.state === 'done' && !next.includes(item.itemId)) next.push(item.itemId);
+      return next;
+    },
+  },
+  quiz: {
+    // quiz-best-scores: { "git-quiz": 80 } (lib/learning-results.ts)
+    owner: (key) => (key === QUIZ_KEY ? 'all' : null),
+    key: () => QUIZ_KEY,
+    ownerOf: (itemId) => (isSlug(itemId) ? 'all' : null),
+    read(_owner, value) {
+      const states = emptyStates();
+      if (isObject(value)) {
+        for (const id of Object.keys(value))
+          if (isSlug(id) && quizScore(value, id) !== null) states[id] = 'done';
+      }
+      return states;
+    },
+    data(_owner, value, itemId) {
+      const best = isSlug(itemId) ? quizScore(value, itemId) : null;
+      return best === null ? null : { best };
+    },
+    // The best score wins, whichever device made it.
+    write(_owner, value, items) {
+      const next: Record<string, unknown> = isObject(value) ? { ...value } : {};
+      for (const item of items) {
+        const best = bestIn(item);
+        const held = quizScore(next, item.itemId);
+        if (item.state === 'done' && best !== null && (held === null || best > held))
+          next[item.itemId] = best;
+      }
+      return next;
+    },
+  },
 };
 
 /** Outbox entries for content items; roadmap entries have no prefix. */
@@ -274,10 +349,14 @@ export function recordStorageWrite(
     if (!found) return;
     const { type, owner } = found;
     const adapter = ADAPTERS[type];
-    const a = adapter.read(owner, parse(before));
-    const b = adapter.read(owner, parse(after));
+    const old = parse(before);
+    const now = parse(after);
+    const a = adapter.read(owner, old);
+    const b = adapter.read(owner, now);
+    const dataOf = (value: unknown, id: string) =>
+      JSON.stringify(adapter.data?.(owner, value, id) ?? null);
     const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
-      (id) => a[id] !== b[id]
+      (id) => a[id] !== b[id] || dataOf(old, id) !== dataOf(now, id)
     );
     if (!changed.length) return;
     const times = readContentTimes(type);
@@ -313,10 +392,15 @@ export function localContentItem(
   const adapter = ADAPTERS[type];
   const owner = adapter.ownerOf(itemId);
   if (!owner) return null;
-  const state = adapter.read(owner, readJson(adapter.key(owner)))[itemId];
+  const value = readJson(adapter.key(owner));
+  const state = adapter.read(owner, value)[itemId];
   const at = times[itemId];
-  if (state) return { itemType: type, itemId, state, data: null, clientUpdatedAt: at ?? 0 };
-  return at === undefined
+  if (state) {
+    const data = adapter.data?.(owner, value, itemId) ?? null;
+    return { itemType: type, itemId, state, data, clientUpdatedAt: at ?? 0 };
+  }
+  // A result is never taken back, so a missing one is not a cleared item.
+  return at === undefined || RESULT_TYPES.includes(type)
     ? null
     : { itemType: type, itemId, state: 'cleared', data: null, clientUpdatedAt: at };
 }

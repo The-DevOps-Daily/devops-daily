@@ -18,7 +18,7 @@ import { getSimulatorExplainer } from './games-seo-content';
 import { getAllChallenges } from './challenges';
 import { getAllLearningPaths, parseMinutes } from './learning-paths';
 import type { StepTrack } from './learning-path-types';
-import { withStepDone } from './learning-path-progress';
+import { QUIZ_GAMES, withStepDone } from './learning-path-progress';
 import { ADAPTERS, type ContentType } from './pro-sync/content';
 import { interviewQuestions } from '../content/interview-questions';
 import { getInterviewTopicHref } from './interview-utils';
@@ -46,7 +46,14 @@ export const CATALOG_KINDS = [
 export type CatalogKind = (typeof CATALOG_KINDS)[number];
 
 /** The sync item types (the learning app's ITEM_TYPES). */
-export type SyncType = 'roadmap' | 'guide' | 'checklist' | 'exercise' | 'interview' | 'mark';
+export type SyncType =
+  'roadmap' | 'guide' | 'checklist' | 'exercise' | 'interview' | 'mark' | 'sim' | 'quiz';
+
+/** What a quiz or simulator page saves when it is finished (lib/learning-results.ts). */
+export interface CatalogResult {
+  type: 'sim' | 'quiz';
+  id: string;
+}
 
 export type Level = 'beginner' | 'intermediate' | 'advanced';
 
@@ -64,6 +71,11 @@ export interface CatalogProgress {
    * learning path step that uses the page, or nothing yet.
    */
   tracked: 'page' | 'path' | 'none';
+  /**
+   * The item the page saves when it is finished. A path step's mark (the
+   * items) still counts as done, so progress from before stays.
+   */
+  result?: CatalogResult;
 }
 
 export interface CatalogStep {
@@ -138,6 +150,8 @@ export function isSyncableId(type: SyncType, id: string): boolean {
       );
     }
     case 'interview':
+    case 'sim':
+    case 'quiz':
       return isSlug(id);
     case 'mark':
       return isPair(id) && MARK_KINDS.includes(id.slice(0, id.indexOf('/')));
@@ -158,6 +172,41 @@ const mark = (kind: CatalogKind, slug: string): CatalogProgress => ({
   items: [{ id: `${kind}/${slug}` }],
   tracked: 'none',
 });
+
+/** A quiz or simulator: the path step's mark, and the result its page saves. */
+const finishable = (kind: CatalogKind, slug: string, result: CatalogResult): CatalogProgress => ({
+  ...mark(kind, slug),
+  tracked: 'page',
+  result,
+});
+
+const GAMES_DIR = path.join(process.cwd(), 'components', 'games');
+
+/**
+ * Game id -> the result its page saves: the quiz it shows (QUIZ_GAMES), or
+ * the game itself when its component ends on the SimComplete card, which
+ * saves the finish. Other games save nothing.
+ */
+function gameResults(): Map<string, CatalogResult> {
+  const registry = fs.readFileSync(path.join(GAMES_DIR, 'game-component-registry.ts'), 'utf-8');
+  const files = new Map(
+    [...registry.matchAll(/^import (\w+) from '@\/components\/games\/([\w-]+)';$/gm)].map(
+      ([, name, file]) => [name!, file!]
+    )
+  );
+  const results = new Map<string, CatalogResult>();
+  for (const [, id, name] of registry.matchAll(/^\s+'([a-z0-9-]+)': (\w+),$/gm)) {
+    const quiz = QUIZ_GAMES[id!];
+    const file = files.get(name!);
+    if (quiz) results.set(id!, { type: 'quiz', id: quiz });
+    else if (
+      file &&
+      /<SimComplete\b/.test(fs.readFileSync(path.join(GAMES_DIR, `${file}.tsx`), 'utf-8'))
+    )
+      results.set(id!, { type: 'sim', id: id! });
+  }
+  return results;
+}
 
 const parts = (type: SyncType, list: { id: string; title: string }[]): CatalogProgress => ({
   type,
@@ -287,7 +336,7 @@ async function quizzes(): Promise<CatalogEntry[]> {
     description: quiz.description,
     minutes: parseMinutes(quiz.metadata?.estimatedTime),
     topic: quiz.category,
-    progress: mark('quiz', quiz.id),
+    progress: finishable('quiz', quiz.id, { type: 'quiz', id: quiz.id }),
   }));
 }
 
@@ -306,7 +355,9 @@ async function flashcards(): Promise<CatalogEntry[]> {
 }
 
 async function simulators(): Promise<CatalogEntry[]> {
+  const results = gameResults();
   return (await getActiveGames()).map((game) => {
+    const result = results.get(game.id);
     const explainer = getSimulatorExplainer(game.id);
     const own = game.href === `/games/${game.id}`;
     return {
@@ -321,7 +372,7 @@ async function simulators(): Promise<CatalogEntry[]> {
       topic: game.category,
       objectives: explainer?.teaches,
       format: game.type,
-      progress: mark('simulator', game.id),
+      progress: result ? finishable('simulator', game.id, result) : mark('simulator', game.id),
     };
   });
 }
@@ -426,8 +477,13 @@ export async function buildCatalog(now = new Date()): Promise<Catalog> {
       .flatMap((step) => (step.progress.type === 'mark' ? step.progress.items : []))
   );
   for (const item of items) {
-    if (item.progress?.type === 'mark' && onPaths.has(item.progress.items[0]!.id)) {
-      item.progress.tracked = 'path';
+    const progress = item.progress;
+    if (
+      progress?.type === 'mark' &&
+      progress.tracked === 'none' &&
+      onPaths.has(progress.items[0]!.id)
+    ) {
+      progress.tracked = 'path';
     }
   }
   const aliases = Object.fromEntries(
@@ -436,12 +492,14 @@ export async function buildCatalog(now = new Date()): Promise<Catalog> {
   return { schema: CATALOG_SCHEMA, generatedAt: now.toISOString(), aliases, items };
 }
 
-/** Every id the catalog promises to keep: entry ids and "<sync type>|<item id>" pairs. */
+/** Every id the catalog promises to keep: entry ids and "<sync type>|<item id>" pairs, results included. */
 export function catalogIds(catalog: Catalog): string[] {
   const ids = new Set<string>();
   for (const entry of catalog.items) {
     ids.add(entry.id);
     for (const item of entry.progress?.items ?? []) ids.add(`${entry.progress!.type}|${item.id}`);
+    const result = entry.progress?.result;
+    if (result) ids.add(`${result.type}|${result.id}`);
   }
   return [...ids].sort();
 }

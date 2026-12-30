@@ -3,8 +3,8 @@
 // the browser's session cookie (credentials: 'include'): no token is ever
 // held in JavaScript. localStorage stays the source the pages read; this
 // module pulls newer items from other devices into it and sends the outbox:
-// roadmap topics, guide chapters, checklist items, exercise steps and
-// interview questions (lib/pro-sync/content.ts).
+// roadmap topics, guide chapters, checklist items, exercise steps, interview
+// questions, path marks, and quiz and simulator results (lib/pro-sync/content.ts).
 
 import { clearSyncHint } from './hint';
 import {

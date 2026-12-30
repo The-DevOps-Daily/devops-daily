@@ -56,6 +56,46 @@ describe('content catalog', () => {
     }
   });
 
+  // A quiz or simulator page saves its own result when finished; a path
+  // step's mark still counts, so the mark items stay as they were.
+  it('names the result a quiz or simulator page saves', () => {
+    const byId = new Map(catalog.items.map((item) => [item.id, item]));
+    const quizzes = catalog.items.filter((item) => item.kind === 'quiz');
+    expect(quizzes.length).toBeGreaterThan(0);
+    for (const quiz of quizzes) {
+      const slug = quiz.id.slice('quiz/'.length);
+      expect(quiz.progress, quiz.id).toMatchObject({
+        type: 'mark',
+        items: [{ id: quiz.id }],
+        tracked: 'page',
+        result: { type: 'quiz', id: slug },
+      });
+    }
+    expect(byId.get('simulator/k8s-rbac-simulator')!.progress).toMatchObject({
+      tracked: 'page',
+      result: { type: 'sim', id: 'k8s-rbac-simulator' },
+    });
+    // The game page shows the same quiz: one result for both.
+    expect(byId.get('simulator/git-quiz')!.progress?.result).toEqual({
+      type: 'quiz',
+      id: 'git-quiz',
+    });
+    // A game with no end card saves nothing of its own.
+    expect(byId.get('simulator/infra-tarot')!.progress?.result).toBeUndefined();
+    expect(byId.get('simulator/infra-tarot')!.progress?.tracked).not.toBe('page');
+    const sims = catalog.items.filter((item) => item.progress?.result?.type === 'sim');
+    expect(sims.length).toBeGreaterThanOrEqual(45);
+    for (const item of catalog.items) {
+      const result = item.progress?.result;
+      if (!result) continue;
+      expect(isSyncableId(result.type, result.id), item.id).toBe(true);
+      expect(ADAPTERS[result.type].ownerOf(result.id), item.id).toBe('all');
+    }
+    const ids = catalogIds(catalog);
+    expect(ids).toContain('quiz|git-quiz');
+    expect(ids).toContain('sim|k8s-rbac-simulator');
+  });
+
   it('lists each synced item under one entry only', () => {
     const owners = new Map<string, string>();
     for (const item of catalog.items) {
