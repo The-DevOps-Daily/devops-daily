@@ -26,6 +26,8 @@ trackCampaign: 'neon'
 
 A Neon branch is a copy-on-write copy of the parent database. The preview gets your real schema and data right away, and it stores only what the pull request changes. We built this as a small demo repo and ran it on real pull requests. A branch of a 309 MB database with a million rows answered its first query 1.3 to 1.8 seconds after the create request, it caught a migration that an empty test database passed, and when the pull requests closed, every branch was deleted.
 
+If your app deploys on Vercel, Neon's Marketplace integration creates a branch like this for every preview deployment without a workflow; we compare it with the other options in [the best database for Next.js and Vercel apps](/posts/best-database-nextjs-vercel).
+
 ```github
 https://github.com/The-DevOps-Daily/postgres-per-pr
 ```
