@@ -191,7 +191,7 @@ So the fun part is that you can predict the failure modes without having run one
 - **Partial failure.** One subagent fails, the orchestrator does not notice, the workflow reports success. You have seen this in every job runner ever written.
 - **Duplicated work.** Two agents assigned overlapping tasks both act, and the second undoes the first.
 - **Coordination cost exceeding the work.** Passing context between agents costs tokens, and past a certain point the orchestration is more expensive than doing it in one place.
-- **No idempotency.** Retrying a failed step re-runs a side effect. Same bug as a webhook without a deduplication key.
+- **No idempotency.** Retrying a failed step re-runs a side effect. Same bug as a webhook without a deduplication key, and [an agent fed by webhooks](/posts/webhooks-for-ai-agents) has both.
 
 The design questions are the ones you would ask of any worker pool. What happens when a worker dies halfway? Is the unit of work idempotent? Where is the shared state, and what happens when two workers write it? Our [on-call agent built on Mastra](/posts/we-built-an-on-call-agent-in-mastra) was killed with SIGKILL at the worst possible moment specifically to answer those, which is the right instinct to bring.
 
