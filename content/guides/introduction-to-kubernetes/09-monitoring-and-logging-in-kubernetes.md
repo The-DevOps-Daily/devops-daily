@@ -558,7 +558,7 @@ About two requests per second fail and three succeed. The 3 per second of status
 - **From the nodes**: CPU, memory, disk space and the kubelet's pressure conditions.
 - **For the cluster**: API server latency and errors, etcd health (on self-managed clusters), and certificate expiry.
 
-Grafana comes with the chart and has dashboards for most of these. Its admin password is in the `monitoring-grafana` Secret; port-forward `service/monitoring-grafana` to port 3000 to open it. Alert on symptoms users feel (errors, latency, availability), not on every high CPU reading.
+Grafana comes with the chart and has dashboards for most of these. Its admin password is in the `monitoring-grafana` Secret; port-forward `service/monitoring-grafana` to port 3000 to open it. To get Grafana's alerts by email, set the chart's SMTP values as in [Grafana SMTP setup for Docker and Kubernetes](/posts/grafana-smtp-email-alerts). Alert on symptoms users feel (errors, latency, availability), not on every high CPU reading.
 
 ## Traces with OpenTelemetry
 

@@ -538,6 +538,10 @@
     {
       "label": "SMTP and Email Deliverability Quiz",
       "href": "/quizzes/smtp-email-deliverability-quiz"
+    },
+    {
+      "label": "Grafana SMTP Setup: Email Alerts in Docker and Kubernetes",
+      "href": "/posts/grafana-smtp-email-alerts"
     }
   ]
 }
