@@ -331,6 +331,10 @@
     {
       "label": "DigitalOcean Agent Droplets: When the $50 Plan Pays Off",
       "href": "/posts/digitalocean-agent-droplets-when-the-plan-pays-off"
+    },
+    {
+      "label": "Deploy Docker Compose to a DigitalOcean Droplet With HTTPS",
+      "href": "/posts/docker-compose-droplet-https"
     }
   ]
 }
