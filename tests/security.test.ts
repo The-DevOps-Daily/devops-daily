@@ -32,6 +32,8 @@ import {
   EMPTY_PARAM,
   getProductPages,
   getStaticRule,
+  isIndexedCve,
+  isIndexedProduct,
   loadSnapshot,
   KEV_DAYS,
   MAX_STATIC_CVE_PAGES,
@@ -122,6 +124,17 @@ function cve(id: string, over: Partial<CveDetail> = {}): CveDetail {
     written: '2026-12-16T08:00:00.000Z',
     ...over,
   };
+}
+
+/** A 2019 KEV write-up with nothing that keeps it in the index. */
+function oldCve(id: string, over: Partial<CveDetail> = {}): CveDetail {
+  return cve(id, {
+    published: '2019-03-01T00:00:00.000Z',
+    cvss: 9.8,
+    kev: { ...cve(id).kev!, added: '2021-11-03' },
+    epss: { score: 0.97, percentile: 0.998, date: '2026-12-19' },
+    ...over,
+  });
 }
 
 function listItem(id: string, over: Partial<CveListItem> = {}): CveListItem {
@@ -474,6 +487,69 @@ describe('snapshot', () => {
     expect(plain).toContain('>20 Dec 2026</span>');
   });
 
+  it('indexes only recent, critical, top-EPSS and patch-first write-ups', () => {
+    const snap = { fetchedAt: SNAPSHOT.fetchedAt, patchFirst: null };
+    expect(isIndexedCve(cve('CVE-2026-1111'), snap)).toBe(true);
+    expect(isIndexedCve(oldCve('CVE-2019-0001'), snap)).toBe(false);
+    // Added to KEV within 90 days.
+    expect(
+      isIndexedCve(
+        oldCve('CVE-2019-0001', { kev: { ...cve('x').kev!, added: '2026-09-22' } }),
+        snap
+      )
+    ).toBe(true);
+    expect(
+      isIndexedCve(
+        oldCve('CVE-2019-0001', { kev: { ...cve('x').kev!, added: '2026-09-20' } }),
+        snap
+      )
+    ).toBe(false);
+    // Published within 90 days, any score.
+    expect(
+      isIndexedCve(oldCve('CVE-2026-0002', { published: '2026-10-01T00:00:00Z', cvss: 4 }), snap)
+    ).toBe(true);
+    // CVSS 9+ published within a year.
+    expect(isIndexedCve(oldCve('CVE-2026-0003', { published: '2026-03-01T00:00:00Z' }), snap)).toBe(
+      true
+    );
+    expect(
+      isIndexedCve(oldCve('CVE-2026-0003', { published: '2026-03-01T00:00:00Z', cvss: 8.8 }), snap)
+    ).toBe(false);
+    expect(isIndexedCve(oldCve('CVE-2025-0004', { published: '2025-12-01T00:00:00Z' }), snap)).toBe(
+      false
+    );
+    // Top 0.1% EPSS, any age.
+    expect(
+      isIndexedCve(
+        oldCve('CVE-2019-0005', { epss: { score: 0.99, percentile: 0.999, date: null } }),
+        snap
+      )
+    ).toBe(true);
+    // On the patch-this-first list.
+    expect(isIndexedCve(oldCve('CVE-2024-3400'), { ...snap, patchFirst: PATCH })).toBe(true);
+    // No fetch time: ages count as unknown, never as recent.
+    expect(
+      isIndexedCve(cve('CVE-2026-1111', { epss: null }), { fetchedAt: '', patchFirst: null })
+    ).toBe(false);
+  });
+
+  it('indexes a product page only when it lists an indexed write-up', () => {
+    const snap = { fetchedAt: SNAPSHOT.fetchedAt, patchFirst: null };
+    const page = {
+      slug: 'pan-os',
+      name: 'PAN-OS',
+      category: 'vpn-edge',
+      categoryName: 'VPN',
+      total: 42,
+      cves: ['CVE-2019-0001', 'CVE-2019-0002', 'CVE-2019-0003'].map((id) => oldCve(id)),
+    };
+    expect(isIndexedProduct(page, snap)).toBe(false);
+    expect(isIndexedProduct({ ...page, cves: [...page.cves, cve('CVE-2026-1111')] }, snap)).toBe(
+      true
+    );
+    expect(isIndexedProduct({ ...page, cves: [cve('CVE-2026-1111')] }, snap)).toBe(false);
+  });
+
   it('falls back to no pages when the snapshot is missing', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const snap = loadSnapshot('/nonexistent/snapshot.json');
@@ -708,9 +784,22 @@ describe('pages', () => {
 
     process.env.SECURITY_SNAPSHOT_FILE = writeSnapshot({
       ...SNAPSHOT,
-      cves: [...SNAPSHOT.cves, cve('CVE-2026-2222')],
+      cves: [...SNAPSHOT.cves, cve('CVE-2026-2222'), oldCve('CVE-2019-0001')],
     });
     const more = (await sitemap()).map((e) => e.url);
+    // Old write-ups stay online with noindex,follow and out of the sitemap.
+    expect(more).not.toContain('https://devops-daily.com/security/cve/CVE-2019-0001');
+    expect(more).toContain('https://devops-daily.com/security/cve/CVE-2026-2222');
+    const cvePage = await import('@/app/security/cve/[id]/page');
+    expect((await cvePage.generateStaticParams()).map((p) => p.id)).toContain('CVE-2019-0001');
+    const oldMeta = await cvePage.generateMetadata({
+      params: Promise.resolve({ id: 'CVE-2019-0001' }),
+    });
+    expect(oldMeta.robots).toEqual({ index: false, follow: true });
+    const newMeta = await cvePage.generateMetadata({
+      params: Promise.resolve({ id: 'CVE-2026-2222' }),
+    });
+    expect(newMeta.robots).toBeUndefined();
     expect(more).toContain('https://devops-daily.com/security/products/pan-os');
     const mod = await import('@/app/security/products/[slug]/page');
     const meta = await mod.generateMetadata({ params: Promise.resolve({ slug: 'pan-os' }) });

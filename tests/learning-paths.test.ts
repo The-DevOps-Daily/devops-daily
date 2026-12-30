@@ -7,7 +7,15 @@ import {
   parseMinutes,
   PRO_LINKS,
 } from '@/lib/learning-paths';
-import { doneItems, exerciseKey, guideKey, withStepDone } from '@/lib/learning-path-progress';
+import {
+  doneItems,
+  exerciseKey,
+  guideKey,
+  QUIZ_KEY,
+  resultDone,
+  SIM_KEY,
+  withStepDone,
+} from '@/lib/learning-path-progress';
 import { ADAPTERS } from '@/lib/pro-sync/content';
 import type { StepTrack } from '@/lib/learning-path-types';
 import { freeRealLab, pathCta } from '@/lib/pro/path-cta';
@@ -41,6 +49,21 @@ describe('learning path content', () => {
         expect(step.title, step.id).not.toBe('');
         if (step.track.kind === 'manual') {
           expect(ADAPTERS.mark.ownerOf(step.track.items[0]), step.id).toBe('all');
+        }
+        // Finishing the quiz or simulator on its page ticks the step too.
+        const slug = step.id.split('/')[1];
+        const result = step.track.kind === 'manual' ? step.track.result : undefined;
+        if (step.type === 'quiz') {
+          expect(result, step.id).toEqual({ kind: 'quiz', key: QUIZ_KEY, id: slug });
+        } else if (step.type === 'simulator') {
+          const quizGame = slug === 'git-quiz';
+          expect(result, step.id).toEqual(
+            quizGame
+              ? { kind: 'quiz', key: QUIZ_KEY, id: 'git-quiz' }
+              : { kind: 'sim', key: SIM_KEY, id: slug }
+          );
+        } else {
+          expect(result, step.id).toBeUndefined();
         }
       }
     }
@@ -116,6 +139,22 @@ describe('learning path progress', () => {
   it('counts only confident interview answers as done', () => {
     expect(doneItems(interview, { q: { reviewed: true, confident: false } })).toEqual([]);
     expect(doneItems(interview, withStepDone(interview, {}, true))).toEqual(['q']);
+  });
+
+  it('counts a quiz or simulator step done once its page saved a result', () => {
+    const quiz = { kind: 'quiz' as const, key: QUIZ_KEY, id: 'q' };
+    const sim = { kind: 'sim' as const, key: SIM_KEY, id: 's' };
+    expect(resultDone(quiz, { q: 0 })).toBe(true);
+    expect(resultDone(quiz, { q: 100 })).toBe(true);
+    for (const value of [null, {}, { q: 101 }, { q: '80' }, { q: -1 }, { other: 50 }, ['q']]) {
+      expect(resultDone(quiz, value), JSON.stringify(value)).toBe(false);
+    }
+    expect(resultDone(sim, ['x', 's'])).toBe(true);
+    for (const value of [null, [], ['t'], { s: true }, 's']) {
+      expect(resultDone(sim, value), JSON.stringify(value)).toBe(false);
+    }
+    expect(ADAPTERS.quiz.owner(QUIZ_KEY)).toBe('all');
+    expect(ADAPTERS.sim.owner(SIM_KEY)).toBe('all');
   });
 
   // The keys must be the ones progress sync watches, or path ticks never reach the account.

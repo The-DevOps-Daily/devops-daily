@@ -3,13 +3,15 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { writeLocalStorage } from '@/lib/local-storage';
 import { STORAGE_SYNC_EVENT } from '@/lib/pro-sync/storage';
-import { doneItems, withStepDone } from '@/lib/learning-path-progress';
+import { doneItems, resultDone, withStepDone } from '@/lib/learning-path-progress';
 import type { StepTrack } from '@/lib/learning-path-types';
 
 export interface StepProgress {
   done: number;
   total: number;
   complete: boolean;
+  /** The quiz or simulator was finished on its page: the step stays done. */
+  finished: boolean;
 }
 
 interface TrackedStep {
@@ -34,13 +36,16 @@ function parse(raw: string | null | undefined): unknown {
   }
 }
 
+const keysOf = (track: StepTrack) =>
+  track.kind === 'manual' && track.result ? [track.key, track.result.key] : [track.key];
+
 /**
  * Progress for a list of steps. The server and the first client render have
  * none (null); it then follows the steps' keys whenever one changes: a tick
  * here, on the content page in another tab, or Pro sync from another device.
  */
 export function usePathProgress(steps: TrackedStep[]) {
-  const keys = useMemo(() => [...new Set(steps.map((step) => step.track.key))], [steps]);
+  const keys = useMemo(() => [...new Set(steps.flatMap((step) => keysOf(step.track)))], [steps]);
 
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -72,9 +77,14 @@ export function usePathProgress(steps: TrackedStep[]) {
     const values = new Map(keys.map((key, i) => [key, parse(raws[i])]));
     const result: Record<string, StepProgress> = {};
     for (const step of steps) {
-      const done = doneItems(step.track, values.get(step.track.key)).length;
-      const total = step.track.items.length;
-      result[step.id] = { done, total, complete: total > 0 && done === total };
+      const { track } = step;
+      const finished =
+        track.kind === 'manual' &&
+        !!track.result &&
+        resultDone(track.result, values.get(track.result.key));
+      const total = track.items.length;
+      const done = finished ? total : doneItems(track, values.get(track.key)).length;
+      result[step.id] = { done, total, complete: total > 0 && done === total, finished };
     }
     return result;
   }, [snapshot, keys, steps]);

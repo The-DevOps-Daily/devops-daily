@@ -166,9 +166,45 @@ export function productPagesOf(snap: SecuritySnapshot): ProductPage[] {
     .slice(0, MAX_STATIC_PRODUCT_PAGES);
 }
 
-/** Thin product pages stay out of search results and the sitemap. */
-export function isIndexedProduct(page: ProductPage): boolean {
-  return page.cves.length >= MIN_INDEXED_PRODUCT_CVES;
+/** Days after publication or the KEV listing that any write-up is indexed. */
+export const INDEX_RECENT_DAYS = 90;
+/** Days after publication that a CVSS 9+ write-up is indexed. */
+export const INDEX_CRITICAL_DAYS = 365;
+export const INDEX_MIN_CVSS = 9;
+/**
+ * EPSS percentile from which a write-up of any age is indexed: the top 0.1%.
+ * A score of 0.5 kept more than half of the KEV write-ups (Dec 2026).
+ */
+export const INDEX_MIN_EPSS_PERCENTILE = 0.999;
+
+export type IndexContext = Pick<SecuritySnapshot, 'fetchedAt' | 'patchFirst'>;
+
+/**
+ * Whether a static write-up is indexed and in the sitemap; the rest are
+ * built with noindex,follow. Ages count from the snapshot's fetch time, so a
+ * build gives the same answer whenever it runs.
+ */
+export function isIndexedCve(cve: CveDetail, snap: IndexContext): boolean {
+  const now = Date.parse(snap.fetchedAt);
+  const within = (date: string | undefined, days: number) =>
+    !!date && (now - Date.parse(date)) / 86_400_000 <= days;
+  return (
+    within(cve.published, INDEX_RECENT_DAYS) ||
+    within(cve.kev?.added, INDEX_RECENT_DAYS) ||
+    ((cve.cvss ?? 0) >= INDEX_MIN_CVSS && within(cve.published, INDEX_CRITICAL_DAYS)) ||
+    (cve.epss?.percentile ?? 0) >= INDEX_MIN_EPSS_PERCENTILE ||
+    !!snap.patchFirst?.items.some((item) => item.id === cve.id)
+  );
+}
+
+/**
+ * Thin product pages, and those that list only noindexed write-ups, stay out
+ * of search results and the sitemap.
+ */
+export function isIndexedProduct(page: ProductPage, snap: IndexContext = loadSnapshot()): boolean {
+  return (
+    page.cves.length >= MIN_INDEXED_PRODUCT_CVES && page.cves.some((c) => isIndexedCve(c, snap))
+  );
 }
 
 export function getProductPage(slug: string): ProductPage | null {

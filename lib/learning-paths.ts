@@ -18,7 +18,14 @@ import { getGameById } from './games';
 import { getQuestionBySlug } from '../content/interview-questions';
 import { getInterviewQuestionHref, INTERVIEW_PROGRESS_KEY } from './interview-utils';
 import { checklistProgressKey } from './checklist-utils';
-import { MANUAL_KEY, guideKey, exerciseKey } from './learning-path-progress';
+import {
+  MANUAL_KEY,
+  QUIZ_GAMES,
+  QUIZ_KEY,
+  SIM_KEY,
+  guideKey,
+  exerciseKey,
+} from './learning-path-progress';
 import {
   LEVELS,
   STEP_TYPES,
@@ -203,6 +210,17 @@ const manual = (type: StepType, slug: string) => ({
   items: [`${type}/${slug}`],
 });
 
+/** A quiz or simulator step: the "done" mark, or the result its page saves when finished. */
+function finishable(type: 'quiz' | 'simulator', slug: string) {
+  const quiz = type === 'quiz' ? slug : QUIZ_GAMES[slug];
+  return {
+    ...manual(type, slug),
+    result: quiz
+      ? { kind: 'quiz' as const, key: QUIZ_KEY, id: quiz }
+      : { kind: 'sim' as const, key: SIM_KEY, id: slug },
+  };
+}
+
 async function resolveStep(pathSlug: string, step: RawStep): Promise<PathStep> {
   const { type, slug } = step;
   const base = { why: step.why, type };
@@ -267,7 +285,7 @@ async function resolveStep(pathSlug: string, step: RawStep): Promise<PathStep> {
         title: step.title ?? quiz.title,
         href: `/quizzes/${slug}`,
         minutes: step.minutes ?? parseMinutes(quiz.metadata?.estimatedTime) ?? 20,
-        track: manual(type, slug),
+        track: finishable('quiz', slug),
       };
     }
     case 'flashcards': {
@@ -338,7 +356,7 @@ async function resolveStep(pathSlug: string, step: RawStep): Promise<PathStep> {
         title: step.title ?? game.title,
         href: game.href,
         minutes: step.minutes,
-        track: manual(type, slug),
+        track: finishable('simulator', slug),
       };
     }
     default:

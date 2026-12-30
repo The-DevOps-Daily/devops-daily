@@ -30,6 +30,8 @@ const CACHE_MS = 10 * 60 * 1000;
 export const LAST_SYNC_KEY = 'pro-sync:last-ok';
 /** Fired on window after a sync step: detail is a SyncStatus. */
 export const STATUS_EVENT = 'pro-sync:status';
+/** Fired on window after the learning app saved a write: detail is the outbox ids it saved ("sim|<slug>"). */
+export const SAVED_EVENT = 'pro-sync:saved';
 /** Fired once per account and browser, after the first sync saved local progress. */
 export const FIRST_SYNC_EVENT = 'pro-sync:first';
 
