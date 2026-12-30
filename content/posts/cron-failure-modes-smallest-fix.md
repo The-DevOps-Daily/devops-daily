@@ -169,7 +169,7 @@ ExecStart=/opt/lab/jobs/fail.sh systemd fail
 
 All 10 failures left the full message and the exit status in the journal (`journalctl -u lab-fail`), and the `OnFailure=` unit ran 10 times, each in the same second as the failure (the lab's log has one-second resolution). In the lab it only records an event; in production it would call your pager or a webhook.
 
-Two caveats. `OnFailure=` fires on failure, not on silence: if the timer never fires, or the host is off, nothing alerts. Something outside the host still has to expect the job, which is why the companion post used a dead-man check. And if you stay on cron, install a mail transport or redirect output to a file or `logger` in every crontab line, because the default is to throw it away.
+Two caveats. `OnFailure=` fires on failure, not on silence: if the timer never fires, or the host is off, nothing alerts. Something outside the host still has to expect the job, which is why the companion post used a dead-man check. And if you stay on cron, install a mail transport (we set up [msmtp with an SMTP relay for cron and systemd alerts](/posts/cron-no-mta-installed-msmtp)) or redirect output to a file or `logger` in every crontab line, because the default is to throw it away.
 
 **Smallest fix:** run the job as a systemd service (the journal keeps stdout, stderr and the exit status) with `OnFailure=`, plus a dead-man check from somewhere else.
 
