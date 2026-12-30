@@ -14,6 +14,7 @@ import {
   FIRST_SYNC_EVENT,
   LAST_SYNC_KEY,
   LEARN_URL,
+  SAVED_EVENT,
   STATUS_EVENT,
   type SyncStatus,
 } from './account';
@@ -279,6 +280,9 @@ async function send(keepalive: boolean): Promise<boolean> {
       return !copy || decide(mine, copy) === 'push';
     })
   );
+  // The Pro simulator frame tells Pro to read these again (lib/games/pro-embed.ts).
+  if (server.size)
+    window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: [...server.keys()] }));
   status(ok ? 'saved' : 'offline');
   return ok;
 }
@@ -296,6 +300,11 @@ function listen() {
   window.addEventListener(CHANGE_EVENT, () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void flush(), FLUSH_DELAY_MS);
+  });
+  // A frame that is taken away (Pro leaving a simulator) fires no visibilitychange.
+  window.addEventListener('pagehide', () => {
+    window.clearTimeout(timer);
+    void flush(true);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {

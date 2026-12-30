@@ -1126,3 +1126,47 @@ describe('simulator and quiz results', () => {
     expect(JSON.parse(b.storage.getItem('pro-sync:merged')!)).not.toContain('quiz');
   });
 });
+
+describe('the "saved" event for the Pro simulator frame', () => {
+  it('names the items only after the learning app saved them', async () => {
+    const app = fakeLearnApp();
+    const b = await startBrowser(app);
+    const saved: unknown[] = [];
+    b.win.addEventListener('pro-sync:saved', (e) => {
+      // The row is on the server by the time the event fires.
+      expect(app.rows.get('sim k8s-rbac-simulator')?.state).toBe('done');
+      saved.push((e as CustomEvent).detail);
+    });
+    const results = await import('@/lib/learning-results');
+    results.saveSimComplete('k8s-rbac-simulator');
+    expect(saved).toEqual([]);
+    flushNow(b);
+    await vi.waitFor(() => expect(saved).toEqual([['sim|k8s-rbac-simulator']]));
+  });
+
+  it('a frame taken away before the debounce still sends the result', async () => {
+    const app = fakeLearnApp();
+    const b = await startBrowser(app);
+    (await import('@/lib/learning-results')).saveSimComplete('k8s-rbac-simulator');
+    b.win.dispatchEvent(new Event('pagehide'));
+    await vi.waitFor(() => expect(app.rows.get('sim k8s-rbac-simulator')?.state).toBe('done'));
+    const put = app.fetch.mock.calls.find(([, init]) => init?.method === 'PUT');
+    expect(put?.[1]?.keepalive).toBe(true);
+  });
+
+  it('does not fire when the write fails', async () => {
+    const app = fakeLearnApp();
+    const b = await startBrowser(app);
+    const saved = vi.fn();
+    b.win.addEventListener('pro-sync:saved', saved);
+    const states: unknown[] = [];
+    b.win.addEventListener('pro-sync:status', (e) => states.push((e as CustomEvent).detail));
+    app.fetch.mockImplementation(async () => {
+      throw new TypeError('offline');
+    });
+    (await import('@/lib/learning-results')).saveSimComplete('linux-terminal');
+    flushNow(b);
+    await vi.waitFor(() => expect(states).toContain('offline'));
+    expect(saved).not.toHaveBeenCalled();
+  });
+});
