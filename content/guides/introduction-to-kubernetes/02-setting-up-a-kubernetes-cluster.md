@@ -306,7 +306,7 @@ doctl kubernetes cluster create k8s-guide \
 kubectl get nodes # doctl adds the context and switches to it
 ```
 
-If you do not have a DigitalOcean account yet, you can sign up through our [referral link](https://m.do.co/c/2a9bba940f39). A new account gets DigitalOcean's standard [signup credit](https://docs.digitalocean.com/platform/billing/signup-credit/) ($5 that expires 90 days after sign-up), and you must add a payment method before you can create resources. If you later spend $25 on DigitalOcean, this site gets $25 of credit ([referral program](https://docs.digitalocean.com/platform/teams/refer-others/)). The worker nodes are billed while they exist; delete the cluster and the load balancers and volumes it created with `doctl kubernetes cluster delete k8s-guide --dangerous`.
+If you do not have a DigitalOcean account yet, you can sign up through our [referral link](https://m.do.co/c/2a9bba940f39). A new account gets DigitalOcean's standard [signup credit](https://docs.digitalocean.com/platform/billing/signup-credit/) ($5 that expires 90 days after sign-up), and you must add a payment method before you can create resources. If you later spend $25 on DigitalOcean, this site gets $25 of credit ([referral program](https://docs.digitalocean.com/platform/teams/refer-others/)). The worker nodes are billed while they exist; delete the cluster and the load balancers and volumes it created with `doctl kubernetes cluster delete k8s-guide --dangerous`. To build and deploy to a DOKS cluster on every push, see [Deploy to DigitalOcean Kubernetes With GitHub Actions](/posts/deploy-digitalocean-kubernetes-github-actions).
 
 The other large providers, each with its own CLI (examples, not run for this guide):
 
