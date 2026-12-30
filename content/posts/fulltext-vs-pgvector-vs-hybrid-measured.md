@@ -281,7 +281,7 @@ Quality is close. Cost is not.
 }
 ```
 
-The index is not the problem. Inside the database, pgvector answers in **19.0ms** against BM25's 3.4ms, which nobody would care about.
+The index is not the problem. Inside the database, pgvector answers in **19.0ms** against BM25's 3.4ms, which nobody would care about. That holds at this corpus size; at a million vectors the index needs a compute sized for it, which we cover in [pgvector at 1M vectors on Neon](/posts/pgvector-1m-vectors-neon).
 
 The problem is that you cannot search until you have a vector, and getting one is a network round trip to a model:
 
