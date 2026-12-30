@@ -247,6 +247,8 @@ function SchemeSelect({
 
 function ResultPanel({ result, scheme }: { result: VerifyResult; scheme: Scheme }) {
   const failed = result.checks.filter((c) => c.status === 'fail').map((c) => c.label.toLowerCase());
+  const windowSkipped =
+    scheme !== 'github' && result.checks.some((c) => c.id === 'timestamp' && c.status === 'skip');
   return (
     <div className="overflow-hidden rounded-md border bg-card" aria-live="polite">
       <div
@@ -260,7 +262,11 @@ function ResultPanel({ result, scheme }: { result: VerifyResult; scheme: Scheme 
           }`}
         >
           {result.ok ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-          {result.ok ? 'Valid signature' : `Failed: ${failed.join(', ')}`}
+          {result.ok
+            ? windowSkipped
+              ? 'Valid signature, timestamp window not checked'
+              : 'Valid signature'
+            : `Failed: ${failed.join(', ')}`}
         </span>
         <span className="text-xs font-mono text-muted-foreground">{SCHEME_LABEL[scheme]}</span>
       </div>
@@ -347,7 +353,12 @@ function VerifyPanel({
   setState: (update: (prev: VerifyState) => VerifyState) => void;
 }) {
   const [tolerance, setTolerance] = useState(String(DEFAULT_TOLERANCE_SECONDS));
-  const [result, setResult] = useState<{ result: VerifyResult; scheme: Scheme } | null>(null);
+  const [result, setResult] = useState<{
+    result: VerifyResult;
+    scheme: Scheme;
+    key: string;
+  } | null>(null);
+  const [crlf, setCrlf] = useState(false);
   const [exampleId, setExampleId] = useState('');
   const run = useRef(0);
 
@@ -357,17 +368,28 @@ function VerifyPanel({
   const toleranceSeconds = Math.max(0, Number.parseInt(tolerance, 10) || 0);
 
   const canVerify = !!scheme && (state.headers.trim() !== '' || state.secret.trim() !== '');
+  // Textareas turn CRLF into LF, so CRLF bodies are rebuilt on request.
+  const body = crlf ? state.body.replace(/\r?\n/g, '\r\n') : state.body;
+  // A result is shown only for the inputs it was computed from, never stale.
+  const inputKey = JSON.stringify([
+    scheme,
+    state.headers,
+    body,
+    state.secret,
+    state.checkTimestamp,
+    toleranceSeconds,
+  ]);
 
   useEffect(() => {
     const current = ++run.current;
     if (!scheme || !canVerify) return;
     verifyWebhook(
       scheme,
-      { body: state.body, secret: state.secret, headers: parseHeaderText(state.headers) },
+      { body, secret: state.secret, headers: parseHeaderText(state.headers) },
       { toleranceSeconds, checkTimestamp: state.checkTimestamp }
     ).then(
       (r) => {
-        if (current === run.current) setResult({ result: r, scheme });
+        if (current === run.current) setResult({ result: r, scheme, key: inputKey });
       },
       () => {
         if (current === run.current) setResult(null);
@@ -375,9 +397,10 @@ function VerifyPanel({
     );
   }, [
     canVerify,
+    inputKey,
     scheme,
     state.headers,
-    state.body,
+    body,
     state.secret,
     state.checkTimestamp,
     toleranceSeconds,
@@ -505,10 +528,14 @@ function VerifyPanel({
             spellCheck="false"
             autoComplete="off"
           />
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={crlf} onChange={(e) => setCrlf(e.target.checked)} />
+            Body uses CRLF line endings
+          </label>
         </div>
       </div>
 
-      {canVerify && result ? (
+      {canVerify && result && result.key === inputKey ? (
         <ResultPanel result={result.result} scheme={result.scheme} />
       ) : (
         <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
@@ -526,11 +553,12 @@ function GeneratePanel({ onVerify }: { onVerify: (state: VerifyState) => void })
   const [msgId, setMsgId] = useState('msg_2KWPBgLlAfxdpx2AI54pPJ85f4W');
   const [timestamp, setTimestamp] = useState('');
   const [body, setBody] = useState(SAMPLE_BODY);
-  const [output, setOutput] = useState('');
-  const [error, setError] = useState('');
+  const [signed, setSigned] = useState({ key: '', text: '', error: '' });
+  const genKey = JSON.stringify([scheme, prefix, secret, msgId, timestamp, body]);
 
   useEffect(() => {
     let cancelled = false;
+    const key = genKey;
     const ts = timestamp.trim() ? Number.parseInt(timestamp, 10) : nowSeconds();
     (async () => {
       try {
@@ -546,21 +574,22 @@ function GeneratePanel({ onVerify }: { onVerify: (state: VerifyState) => void })
           const sig = await signStandard({ id: msgId.trim(), timestamp: ts, body, secret });
           text = standardHeaderText(msgId.trim(), ts, sig, prefix);
         }
-        if (!cancelled) {
-          setOutput(text);
-          setError('');
-        }
+        if (!cancelled) setSigned({ key, text, error: '' });
       } catch (e) {
         if (!cancelled) {
-          setOutput('');
-          setError(e instanceof Error ? e.message : 'Could not sign.');
+          setSigned({ key, text: '', error: e instanceof Error ? e.message : 'Could not sign.' });
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [scheme, prefix, secret, msgId, timestamp, body]);
+  }, [genKey, scheme, prefix, secret, msgId, timestamp, body]);
+
+  // Only output computed from the current inputs is shown, copied or verified.
+  const current = signed.key === genKey;
+  const output = current ? signed.text : '';
+  const error = current ? signed.error : '';
 
   const smallButton =
     'text-xs font-mono text-muted-foreground transition-colors hover:text-primary';

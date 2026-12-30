@@ -396,7 +396,7 @@ export const TOOLS: Tool[] = [
       {
         question: 'What timestamp tolerance should I use?',
         answer:
-          'The Standard Webhooks and Svix libraries reject a timestamp more than 5 minutes in the past or the future. Stripe libraries also use 5 minutes but only reject old timestamps. A window stops a captured delivery from being replayed later.',
+          "The Standard Webhooks and Svix libraries reject a timestamp more than 5 minutes in the past or the future. Stripe's Node library also uses 5 minutes but only rejects old timestamps. A window stops a captured delivery from being replayed later, but not inside the window: for that, store the message ID and skip deliveries you already processed.",
       },
     ],
   },

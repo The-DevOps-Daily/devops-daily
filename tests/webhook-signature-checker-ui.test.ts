@@ -48,7 +48,7 @@ async function loadExample(id: string) {
 describe('webhook signature checker UI', () => {
   it.each([
     ['standard-now', 'Valid signature'],
-    ['svix-docs', 'Valid signature'],
+    ['svix-docs', 'Valid signature, timestamp window not checked'],
     ['rotation', 'Valid signature'],
     ['stripe', 'Valid signature'],
     ['github-docs', 'Valid signature'],

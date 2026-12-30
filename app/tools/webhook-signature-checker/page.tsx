@@ -42,10 +42,12 @@ function Explainer() {
       <ul className="mb-6 space-y-2 text-sm text-muted-foreground">
         <li>
           <strong className="text-foreground">The body changed.</strong> The HMAC covers the exact
-          bytes. Parsing the JSON and calling <code className="font-mono">JSON.stringify</code>{' '}
-          again, a trailing newline, or CRLF line endings all break it. Read the raw body before any
-          JSON middleware, such as <code className="font-mono">express.raw()</code> instead of{' '}
-          <code className="font-mono">express.json()</code>.
+          bytes. Any change breaks it: <code className="font-mono">JSON.stringify</code> of the
+          parsed JSON with different spacing, an added or removed trailing newline, or LF turned
+          into CRLF. Read the raw body before any JSON middleware, such as{' '}
+          <code className="font-mono">express.raw()</code> instead of{' '}
+          <code className="font-mono">express.json()</code>. Text boxes in the browser turn CRLF
+          into LF, so tick the CRLF option above for a body that used CRLF.
         </li>
         <li>
           <strong className="text-foreground">The secret is wrong.</strong> Each endpoint has its

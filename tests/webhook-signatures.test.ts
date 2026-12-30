@@ -316,6 +316,75 @@ describe('verifyStandard', () => {
   });
 });
 
+describe('edge cases from review', () => {
+  const secret = whsec('MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw');
+  const id = 'msg_2Xg8kFmqLxKp4v9rNtQwYbCdEf';
+  const now = 1767225600;
+  const body = '{"a":1}';
+
+  it('rejects base64 with non-zero padding bits', () => {
+    expect(parseStandardSecret(whsec('YQ==')).ok).toBe(true);
+    expect(parseStandardSecret(whsec('YR==')).ok).toBe(false);
+  });
+
+  it('uses svix-* when present even if empty, like the svix library', async () => {
+    const sig = await signStandard({ id, timestamp: now, body, secret });
+    const headers = {
+      'svix-id': '',
+      'webhook-id': id,
+      'webhook-timestamp': String(now),
+      'webhook-signature': sig,
+    };
+    const r = await verifyStandard({ body, secret, headers }, { now });
+    expect(r.failures).toContain('missing-header');
+  });
+
+  it('does not throw on an out-of-range timestamp', async () => {
+    const headers = standardHeaders(id, 9e15, 'v1,AAAA');
+    const r = await verifyStandard({ body, secret, headers }, { now });
+    expect(r.failures).toContain('timestamp-too-new');
+  });
+
+  it('does not call a mixed unknown list v2a only', async () => {
+    const r = await verifyStandard(
+      { body, secret, headers: standardHeaders(id, now, 'v2a,AAAA v9,BBBB') },
+      { now }
+    );
+    expect(r.checks.find((c) => c.id === 'signature')?.detail).not.toContain('only v2a');
+  });
+
+  it('parses Stripe headers exactly like stripe-node', async () => {
+    const stripeSecret = whsec('test_devopsdaily_example_secret');
+    const hex = createHmac('sha256', stripeSecret).update(`${now}.${body}`).digest('hex');
+    const spaced = await verifyStripe(
+      { body, secret: stripeSecret, headers: { 'stripe-signature': `t=${now}, v1=${hex}` } },
+      { now }
+    );
+    expect(spaced.ok).toBe(false);
+  });
+
+  it('rejects an empty Stripe payload', async () => {
+    const stripeSecret = whsec('test_devopsdaily_example_secret');
+    const hex = createHmac('sha256', stripeSecret).update(`${now}.`).digest('hex');
+    const r = await verifyStripe(
+      { body: '', secret: stripeSecret, headers: { 'stripe-signature': `t=${now},v1=${hex}` } },
+      { now }
+    );
+    expect(r.ok).toBe(false);
+  });
+
+  it('uses Stripe and GitHub secrets as given and hints at stray whitespace', async () => {
+    const g = VECTORS.githubDocs;
+    const r = await verifyGithub({
+      body: g.body,
+      secret: `${g.secret}\n`,
+      headers: { 'x-hub-signature-256': g.signature },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.hints[0]).toContain('line breaks around it removed');
+  });
+});
+
 describe('verifyStripe', () => {
   const secret = whsec('test_devopsdaily_example_secret');
   const now = 1767225600;

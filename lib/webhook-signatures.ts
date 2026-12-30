@@ -94,7 +94,8 @@ export function base64ToBytes(text: string): Uint8Array | null {
     const binary = atob(text);
     const out = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-    return out;
+    // atob accepts non-zero padding bits ("YR==" reads as "YQ=="); the reference decoder does not.
+    return bytesToBase64(out) === text ? out : null;
   } catch {
     return null;
   }
@@ -230,7 +231,7 @@ export async function signStripe(args: {
   secret: string;
 }): Promise<string> {
   if (!args.secret.trim()) throw new Error('The secret is empty.');
-  return `t=${args.timestamp},v1=${await stripeDigest(args.secret.trim(), args.timestamp, args.body)}`;
+  return `t=${args.timestamp},v1=${await stripeDigest(args.secret, args.timestamp, args.body)}`;
 }
 
 async function githubDigest(secret: string, body: string) {
@@ -240,7 +241,7 @@ async function githubDigest(secret: string, body: string) {
 /** An `X-Hub-Signature-256` header value. */
 export async function signGithub(args: { body: string; secret: string }): Promise<string> {
   if (!args.secret.trim()) throw new Error('The secret is empty.');
-  return `sha256=${await githubDigest(args.secret.trim(), args.body)}`;
+  return `sha256=${await githubDigest(args.secret, args.body)}`;
 }
 
 /** A random secret in the Svix format: whsec_ plus 24 random bytes in base64. */
@@ -285,6 +286,9 @@ export function bodyVariants(body: string): Array<{ label: string; body: string 
   return variants;
 }
 
+const WS_HINT =
+  'The signature matches the secret with the spaces or line breaks around it removed. Check how the secret is loaded, for example a trailing newline in an environment file.';
+
 const RESERIALIZE_HINT =
   'Verify the raw request bytes before any JSON parsing. Frameworks such as Express with express.json() hand you a parsed object, and JSON.stringify of it is not the original body.';
 
@@ -317,6 +321,11 @@ export function describeSkew(skewSeconds: number): string {
   return `${parts.join(' ')} ${skewSeconds > 0 ? 'in the past' : 'in the future'}`;
 }
 
+function isoOrEmpty(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  return Number.isFinite(date.getTime()) ? ` (${date.toISOString()})` : '';
+}
+
 function timestampCheck(
   timestamp: number,
   options: VerifyOptions,
@@ -325,7 +334,7 @@ function timestampCheck(
   const now = nowSeconds(options);
   const tolerance = options.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS;
   const skew = now - timestamp;
-  const when = `${describeSkew(skew)} (${new Date(timestamp * 1000).toISOString()})`;
+  const when = `${describeSkew(skew)}${isoOrEmpty(timestamp)}`;
   if (options.checkTimestamp === false) {
     return {
       skew,
@@ -357,7 +366,7 @@ function timestampCheck(
           id: 'timestamp',
           label: 'Timestamp',
           status: 'warn',
-          detail: `The timestamp is ${when}. Stripe's libraries only reject old timestamps, so this passes, but check your clock.`,
+          detail: `The timestamp is ${when}. stripe-node only rejects old timestamps, so it passes there, but other Stripe libraries may reject it. Check your clock.`,
         },
       };
     }
@@ -392,10 +401,8 @@ export async function verifyStandard(
   // Svix sends svix-* headers; Standard Webhooks senders send webhook-*.
   // The svix library accepts either, preferring svix-*.
   const pick = (field: 'id' | 'timestamp' | 'signature') => {
-    for (const name of [`svix-${field}`, `webhook-${field}`]) {
-      if (h[name] !== undefined && h[name] !== '') return { name, value: h[name] };
-    }
-    return null;
+    const name = h[`svix-${field}`] !== undefined ? `svix-${field}` : `webhook-${field}`;
+    return h[name] ? { name, value: h[name] } : null;
   };
   const id = pick('id');
   const ts = pick('timestamp');
@@ -496,7 +503,7 @@ export async function verifyStandard(
         label: 'Signature',
         status: 'fail',
         code: 'no-signature',
-        detail: others.some((s) => s.startsWith('v2a,'))
+        detail: others.every((s) => s.startsWith('v2a,'))
           ? 'The header has only v2a (ed25519) signatures. This tool checks v1 HMAC signatures.'
           : 'No v1,<base64> value in the signature header.',
       });
@@ -568,7 +575,7 @@ async function standardHints(
     const candidate = `v1,${await standardDigest(key, id, timestamp, utf8(variant.body))}`;
     if (received.includes(candidate)) {
       hints.push(
-        `The signature matches this body ${variant.label}. The body you pasted is not byte for byte the one that was signed. ${RESERIALIZE_HINT}`
+        `The signature matches this body ${variant.label}. So the body you pasted is probably not byte for byte the one that was signed. ${RESERIALIZE_HINT}`
       );
       return hints;
     }
@@ -580,7 +587,7 @@ async function standardHints(
     const candidate = `v1,${await standardDigest(utf8(text), id, timestamp, utf8(input.body))}`;
     if (received.includes(candidate)) {
       hints.push(
-        'The signature was made with the secret used as plain text, not base64-decoded. The Standard Webhooks spec decodes the part after whsec_, so the sender is not following it.'
+        'The signature matches the secret used as plain text, not base64-decoded. The sender probably skips the decoding step that the Standard Webhooks spec requires.'
       );
       return hints;
     }
@@ -616,12 +623,9 @@ export async function verifyStripe(
   let timestamp = NaN;
   const received: string[] = [];
   for (const item of header.split(',')) {
-    const eq = item.indexOf('=');
-    if (eq < 0) continue;
-    const name = item.slice(0, eq).trim();
-    const value = item.slice(eq + 1).trim();
+    const [name, value] = item.split('=');
     if (name === 't') timestamp = parseInt(value, 10);
-    if (name === 'v1') received.push(value);
+    if (name === 'v1' && value !== undefined) received.push(value);
   }
 
   if (Number.isNaN(timestamp) || received.length === 0) {
@@ -641,8 +645,9 @@ export async function verifyStripe(
     });
   }
 
-  const secret = input.secret.trim();
-  if (!secret) {
+  // Used exactly as given, like stripe-node: whitespace around it changes the key.
+  const secret = input.secret;
+  if (!secret.trim()) {
     checks.push({
       id: 'secret',
       label: 'Secret',
@@ -654,8 +659,8 @@ export async function verifyStripe(
     checks.push({
       id: 'secret',
       label: 'Secret',
-      status: secret.startsWith(SECRET_PREFIX) ? 'pass' : 'warn',
-      detail: secret.startsWith(SECRET_PREFIX)
+      status: secret.trim().startsWith(SECRET_PREFIX) ? 'pass' : 'warn',
+      detail: secret.trim().startsWith(SECRET_PREFIX)
         ? 'Used as text, whsec_ included. Stripe does not base64-decode its secrets.'
         : 'Stripe endpoint secrets start with whsec_. This one does not, so it may be an API key instead.',
     });
@@ -673,7 +678,16 @@ export async function verifyStripe(
   let signedContent: string | undefined;
   if (!Number.isNaN(timestamp)) signedContent = `${timestamp}.${input.body}`;
 
-  if (secret && !Number.isNaN(timestamp) && received.length > 0) {
+  if (input.body === '') {
+    checks.push({
+      id: 'signature',
+      label: 'Signature',
+      status: 'fail',
+      code: 'no-match',
+      detail:
+        'The body is empty. stripe-node rejects an empty payload before checking the signature.',
+    });
+  } else if (secret.trim() && !Number.isNaN(timestamp) && received.length > 0) {
     const digest = await stripeDigest(secret, timestamp, input.body);
     expected = `v1=${digest}`;
     matchedIndex = received.indexOf(digest);
@@ -696,10 +710,17 @@ export async function verifyStripe(
         detail: 'No v1 signature matches.',
       });
       let found = false;
-      for (const variant of bodyVariants(input.body)) {
+      if (
+        secret !== secret.trim() &&
+        received.includes(await stripeDigest(secret.trim(), timestamp, input.body))
+      ) {
+        hints.push(WS_HINT);
+        found = true;
+      }
+      for (const variant of found ? [] : bodyVariants(input.body)) {
         if (received.includes(await stripeDigest(secret, timestamp, variant.body))) {
           hints.push(
-            `The signature matches this body ${variant.label}. The body you pasted is not byte for byte the one that was signed. ${RESERIALIZE_HINT}`
+            `The signature matches this body ${variant.label}. So the body you pasted is probably not byte for byte the one that was signed. ${RESERIALIZE_HINT}`
           );
           found = true;
           break;
@@ -771,9 +792,10 @@ export async function verifyGithub(input: VerifyInput): Promise<VerifyResult> {
       : 'X-Hub-Signature-256 should be sha256= followed by 64 lowercase hex characters.',
   });
 
-  const secret = input.secret.trim();
+  // Used exactly as given: whitespace around it changes the key.
+  const secret = input.secret;
   checks.push(
-    secret
+    secret.trim()
       ? { id: 'secret', label: 'Secret', status: 'pass', detail: 'Used as text.' }
       : {
           id: 'secret',
@@ -793,7 +815,7 @@ export async function verifyGithub(input: VerifyInput): Promise<VerifyResult> {
 
   let expected: string | undefined;
   let matchedIndex = -1;
-  if (secret && wellFormed) {
+  if (secret.trim() && wellFormed) {
     expected = `sha256=${await githubDigest(secret, input.body)}`;
     matchedIndex = header === expected ? 0 : -1;
     if (matchedIndex === 0) {
@@ -812,10 +834,17 @@ export async function verifyGithub(input: VerifyInput): Promise<VerifyResult> {
         detail: 'The computed signature does not match the header.',
       });
       let found = false;
-      for (const variant of bodyVariants(input.body)) {
+      if (
+        secret !== secret.trim() &&
+        header === `sha256=${await githubDigest(secret.trim(), input.body)}`
+      ) {
+        hints.push(WS_HINT);
+        found = true;
+      }
+      for (const variant of found ? [] : bodyVariants(input.body)) {
         if (header === `sha256=${await githubDigest(secret, variant.body)}`) {
           hints.push(
-            `The signature matches this body ${variant.label}. The body you pasted is not byte for byte the one that was signed. ${RESERIALIZE_HINT}`
+            `The signature matches this body ${variant.label}. So the body you pasted is probably not byte for byte the one that was signed. ${RESERIALIZE_HINT}`
           );
           found = true;
           break;
