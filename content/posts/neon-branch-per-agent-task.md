@@ -228,7 +228,7 @@ We would give every agent task its own Neon branch, created first thing and name
 
 Around that, we would keep agents under 20 running computes per project, with headroom for schema diffs, and suspend an agent's compute whenever it waits on review. We would retry `compare_schema` on 422, and retry create calls on 423 with a short backoff. We would prewarm the tables a task's migration will scan or check, right after the branch is created. And we would delete the branch when the task ends, whichever way it ends, with a sweeper and the TTL as backstops.
 
-If you run more agents than that, split them across projects, or ask Neon to raise the limit on Scale. For one database per customer instead of per task, see [database per tenant on Neon vs Turso](/posts/database-per-tenant-neon-vs-turso), and for how Neon compares on cost and features with its closest rival, the [Neon vs Supabase comparison](/comparisons/neon-vs-supabase).
+If you run more agents than that, split them across projects, or ask Neon to raise the limit on Scale. For one database per customer instead of per task, see [database per tenant on Neon vs Turso](/posts/database-per-tenant-neon-vs-turso), and for how Neon compares on cost and features with its closest rival, the [Neon vs Supabase comparison](/comparisons/neon-vs-supabase). To see how Neon compares with Supabase, Prisma Postgres and Aurora on everything else an agent needs, from MCP guardrails to idle cost, read [the best Postgres for AI agents](/posts/best-postgres-for-ai-agents).
 
 ## What we did not check
 
