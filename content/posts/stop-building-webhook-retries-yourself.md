@@ -252,4 +252,4 @@ The DIY version is not hard to start and is hard to finish: the scheduler is sma
 
 If you also need the other direction, receiving other people's webhooks, the tradeoffs differ; our [Svix vs Hookdeck comparison](/comparisons/svix-vs-hookdeck) covers both directions and both vendors.
 
-The demo repo takes about ten minutes to set up against a free Svix account and a throwaway VM; letting the retry schedule play out to the 30-minute slot, as we did, takes about 45. Point it at your own receiver, break things your way, and read the attempt log. The retry code you were about to write is the part you can skip.
+The demo repo takes about ten minutes to set up against a free Svix account and a throwaway VM; letting the retry schedule play out to the 30-minute slot, as we did, takes about 45. To see the whole schedule against a long outage, we later took a receiver offline for two hours and compared Svix with three DIY senders in [Your Webhook Endpoint Was Down for 2 Hours](/posts/webhook-endpoint-down-2-hours). Point it at your own receiver, break things your way, and read the attempt log. The retry code you were about to write is the part you can skip.
