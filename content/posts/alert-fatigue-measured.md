@@ -395,7 +395,8 @@ Page on burn rate for the user journeys you can measure, and move cause alerts t
 On the awesome set that took the pager from 13 pages a week, mostly at night, to one to three,
 all of them real, and it caught the payment outage that no stock rule saw. Add `for: 5m` and
 `keep_firing_for: 10m` to the alerts that go to chat; they removed most of the alerts that
-resolved within minutes.
+resolved within minutes. If that channel is email, our [Alertmanager email setup](/posts/alertmanager-email-smtp)
+covers the SMTP settings and the errors you are likely to hit.
 
 Then cover the two gaps this run found. Keep `KubernetesNodeDiskPressure` on the pager with its
 own `for: 2m`, because a node that starts evicting pods will not wait for an error budget or a
