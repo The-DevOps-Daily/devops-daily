@@ -63,7 +63,7 @@ const FAQ = [
   },
   {
     q: 'What progress can I save?',
-    a: 'With sync on, your account saves progress on roadmaps, guides, checklists, exercises and interview questions. Simulator and quiz progress does not sync yet.',
+    a: 'With sync on, your account saves progress on roadmaps, guides, checklists, exercises, interview questions and learning path steps, plus the simulators you finish and your best score on each quiz.',
   },
   {
     q: 'Can I cancel Pro?',

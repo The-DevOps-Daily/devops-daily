@@ -258,8 +258,7 @@ function fakeLearnApp(
         return json({ error: `Item ${bad}: ${opts.refuseError ?? 'unknown item id.'}` }, 400);
       for (const i of items) {
         const row = rows.get(key(i));
-        if (!row || row.clientUpdatedAt < i.clientUpdatedAt)
-          rows.set(key(i), { ...i, updatedAt: ++clock });
+        if (!row || serverWins(i, row)) rows.set(key(i), { ...i, updatedAt: ++clock });
       }
       return json({ items: items.map((i) => rows.get(key(i))) });
     }
@@ -267,6 +266,13 @@ function fakeLearnApp(
   });
   return { rows, calls, puts, fetch };
 }
+
+const best = (i: SyncItem) => (i.data as { best?: number } | null)?.best ?? -1;
+/** The learning app's rule (src/lib/sync/items.ts wins): a quiz keeps its best score, a sim its first save. */
+const serverWins = (i: SyncItem, row: SyncItem) =>
+  i.itemType === 'quiz'
+    ? best(i) > best(row)
+    : i.itemType !== 'sim' && row.clientUpdatedAt < i.clientUpdatedAt;
 
 /** Row key in the fake learn app: one row per (type, id), as in the real table. */
 const key = (i: Pick<SyncItem, 'itemType' | 'itemId'>) => `${i.itemType} ${i.itemId}`;
@@ -524,7 +530,15 @@ describe('content adapters', () => {
       'roadmap-progress:v1',
       'pro-sync:outbox',
     ]) {
-      for (const type of ['guide', 'checklist', 'exercise', 'interview', 'mark'] as const) {
+      for (const type of [
+        'guide',
+        'checklist',
+        'exercise',
+        'interview',
+        'mark',
+        'sim',
+        'quiz',
+      ] as const) {
         expect(owner(type, key), `${type} ${key}`).toBeNull();
       }
     }
@@ -801,6 +815,8 @@ describe('content sync between two browsers', () => {
       'exercise',
       'interview',
       'mark',
+      'sim',
+      'quiz',
     ]);
   });
 
@@ -962,5 +978,151 @@ describe('a bad item or row does not stop sync', () => {
     expect(c.localContentItem('interview', 'constructor')).toBeNull();
     expect(c.localContentItem('guide', 'g/constructor')).toBeNull();
     expect(localItem('main', { topics: {} }, {}, 'constructor')).toBeNull();
+  });
+});
+
+describe('simulator and quiz results', () => {
+  const quizItem = (itemId: string, best: number, clientUpdatedAt: number): SyncItem => ({
+    itemType: 'quiz',
+    itemId,
+    state: 'done',
+    data: { best },
+    clientUpdatedAt,
+  });
+
+  it('a quiz keeps its best score: a higher one wins even when older, a lower one never', () => {
+    expect(decide(quizItem('q', 90, 1), quizItem('q', 60, 9))).toBe('push');
+    expect(decide(quizItem('q', 60, 9), quizItem('q', 90, 1))).toBe('apply');
+    expect(decide(quizItem('q', 80, 9), quizItem('q', 80, 1))).toBe('same');
+  });
+
+  it('reads and writes the keys the pages save, and ignores junk', async () => {
+    fakeBrowser();
+    vi.resetModules();
+    const { ADAPTERS } = await import('@/lib/pro-sync/content');
+    expect(ADAPTERS.sim.owner('simulators-completed')).toBe('all');
+    expect(ADAPTERS.quiz.owner('quiz-best-scores')).toBe('all');
+    expect(ADAPTERS.sim.owner('learning-paths-done')).toBeNull();
+    expect(ADAPTERS.mark.owner('quiz-best-scores')).toBeNull();
+    expect(ADAPTERS.sim.read('all', ['k8s-rbac-simulator', 'Bad', 'a/b', 3])).toEqual({
+      'k8s-rbac-simulator': 'done',
+    });
+    const scores = { 'git-quiz': 80, 'docker-quiz': 0, a: 101, b: -1, c: 50.5, d: '70', E: 50 };
+    expect(ADAPTERS.quiz.read('all', scores)).toEqual({
+      'git-quiz': 'done',
+      'docker-quiz': 'done',
+    });
+    expect(ADAPTERS.quiz.data?.('all', scores, 'git-quiz')).toEqual({ best: 80 });
+    expect(ADAPTERS.quiz.data?.('all', scores, 'a')).toBeNull();
+    for (const junk of [null, 'x', 1, [], {}]) {
+      expect(ADAPTERS.sim.read('all', junk)).toEqual({});
+      expect(ADAPTERS.quiz.read('all', junk)).toEqual({});
+    }
+    // A score from another device is taken only when it beats this one.
+    const it = (itemId: string, best: unknown) =>
+      ({ itemType: 'quiz', itemId, state: 'done', data: { best }, clientUpdatedAt: T }) as never;
+    expect(
+      ADAPTERS.quiz.write('all', { a: 50, b: 90, keep: 10 }, [
+        it('a', 70),
+        it('b', 60),
+        it('c', 0),
+        it('d', 'x'),
+      ])
+    ).toEqual({ a: 70, b: 90, keep: 10, c: 0 });
+    expect(
+      ADAPTERS.sim.write(
+        'all',
+        ['s1'],
+        [
+          { itemType: 'sim', itemId: 's2', state: 'done', data: null, clientUpdatedAt: T },
+          { itemType: 'sim', itemId: 's1', state: 'done', data: null, clientUpdatedAt: T },
+        ]
+      )
+    ).toEqual(['s1', 's2']);
+  });
+
+  it('saving a result writes through the shared hook; a lower score or a second finish saves nothing', async () => {
+    fakeBrowser();
+    vi.resetModules();
+    const { saveQuizScore, saveSimComplete } = await import('@/lib/learning-results');
+    const { readOutbox } = await import('@/lib/pro-sync/storage');
+    saveSimComplete('k8s-rbac-simulator');
+    saveSimComplete('k8s-rbac-simulator');
+    saveQuizScore('git-quiz', 60);
+    saveQuizScore('git-quiz', 40);
+    saveQuizScore('git-quiz', 60);
+    saveQuizScore('docker-quiz', 104.6);
+    saveSimComplete('Not A Slug');
+    saveQuizScore('../x', 50);
+    expect(JSON.parse(window.localStorage.getItem('simulators-completed')!)).toEqual([
+      'k8s-rbac-simulator',
+    ]);
+    expect(JSON.parse(window.localStorage.getItem('quiz-best-scores')!)).toEqual({
+      'git-quiz': 60,
+      'docker-quiz': 100,
+    });
+    expect(readOutbox()).toEqual(['sim|k8s-rbac-simulator', 'quiz|git-quiz', 'quiz|docker-quiz']);
+
+    // A result that is gone from storage is not sent as cleared: the learning app keeps results.
+    const { localContentItem } = await import('@/lib/pro-sync/content');
+    window.localStorage.removeItem('simulators-completed');
+    expect(localContentItem('sim', 'k8s-rbac-simulator')).toBeNull();
+  });
+
+  it('results sync between browsers, and the best score wins over a newer lower one', async () => {
+    const app = fakeLearnApp();
+    const one = await startBrowser(app);
+    let results = await import('@/lib/learning-results');
+    results.saveSimComplete('k8s-rbac-simulator');
+    results.saveQuizScore('git-quiz', 60);
+    flushNow(one);
+    await vi.waitFor(() => expect(app.rows.get('quiz git-quiz')?.data).toEqual({ best: 60 }));
+    expect(app.rows.get('sim k8s-rbac-simulator')).toMatchObject({ state: 'done', data: null });
+    await vi.waitFor(() => expect(JSON.parse(one.storage.getItem('pro-sync:outbox')!)).toEqual([]));
+
+    const two = await startBrowser(app);
+    expect(JSON.parse(two.storage.getItem('simulators-completed')!)).toEqual([
+      'k8s-rbac-simulator',
+    ]);
+    expect(JSON.parse(two.storage.getItem('quiz-best-scores')!)).toEqual({ 'git-quiz': 60 });
+    results = await import('@/lib/learning-results');
+    results.saveQuizScore('git-quiz', 90);
+    flushNow(two);
+    await vi.waitFor(() => expect(app.rows.get('quiz git-quiz')?.data).toEqual({ best: 90 }));
+    await vi.waitFor(() => expect(JSON.parse(two.storage.getItem('pro-sync:outbox')!)).toEqual([]));
+
+    // The first browser plays again later and scores lower than the other one did.
+    use(one);
+    vi.resetModules();
+    results = await import('@/lib/learning-results');
+    await new Promise((r) => setTimeout(r, 2));
+    results.saveQuizScore('git-quiz', 70);
+    expect(one.storage.getItem('pro-sync:outbox')).toContain('quiz|git-quiz');
+    vi.resetModules();
+    await (await import('@/lib/pro-sync/run')).startProSync();
+    await vi.waitFor(() =>
+      expect(JSON.parse(one.storage.getItem('quiz-best-scores')!)).toEqual({ 'git-quiz': 90 })
+    );
+    expect(app.rows.get('quiz git-quiz')?.data).toEqual({ best: 90 });
+    expect(JSON.parse(one.storage.getItem('pro-sync:outbox')!)).toEqual([]);
+  });
+
+  it('an older learning app that does not know results: they stay local, the rest lands', async () => {
+    const app = fakeLearnApp({
+      refuse: (i) => i.itemType === 'sim' || i.itemType === 'quiz',
+      refuseError: 'unknown type or state, or a malformed field.',
+    });
+    const b = await startBrowser(app);
+    const results = await import('@/lib/learning-results');
+    results.saveSimComplete('linux-terminal');
+    results.saveQuizScore('git-quiz', 75);
+    (await writer())('guide-g-completed', ['01-intro']);
+    flushNow(b);
+    await vi.waitFor(() => expect(app.rows.get('guide g/01-intro')?.state).toBe('done'));
+    expect([...app.rows.keys()].some((k) => k.startsWith('sim ') || k.startsWith('quiz '))).toBe(
+      false
+    );
+    expect(JSON.parse(b.storage.getItem('quiz-best-scores')!)).toEqual({ 'git-quiz': 75 });
+    expect(JSON.parse(b.storage.getItem('pro-sync:merged')!)).not.toContain('quiz');
   });
 });

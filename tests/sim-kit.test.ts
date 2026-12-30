@@ -412,6 +412,58 @@ describe('embed route', () => {
   });
 });
 
+describe('saved results', () => {
+  const saved = (key: string) => JSON.parse(window.localStorage.getItem(key) ?? 'null');
+  beforeEach(() => window.localStorage.clear());
+
+  it('a finished simulator is saved in this browser under its slug, once', async () => {
+    await render(card());
+    await render(card());
+    expect(saved('simulators-completed')).toEqual(['demo']);
+  });
+
+  it('a losing end, a card that is not finished yet or a card that opts out saves nothing', async () => {
+    const inGame = (props: Parameters<typeof SimComplete>[0]) =>
+      createElement(SimGameProvider, { info }, createElement(SimComplete, props));
+    await render(inGame({ title: 'Server down', tone: 'danger' }));
+    await render(inGame({ title: 'Results', signal: false }));
+    await render(inGame({ title: 'Done', saveProgress: false }));
+    await render(createElement(SimComplete, { title: 'Done' }));
+    expect(saved('simulators-completed')).toBeNull();
+  });
+
+  it('a quiz saves its best score, and a quiz on a game page saves no simulator', async () => {
+    const quiz = dockerQuiz as QuizConfig;
+    const questions = quiz.questions.slice(0, 2);
+    const short = { ...quiz, questions, totalPoints: questions.reduce((n, q) => n + q.points, 0) };
+    const play = async (right: boolean[]) => {
+      await render(
+        createElement(SimGameProvider, { info }, createElement(GenericQuiz, { quizConfig: short }))
+      );
+      await click(button('Start Quiz'));
+      for (const [i, question] of questions.entries()) {
+        const pick = right[i]
+          ? question.correctAnswer
+          : (question.correctAnswer + 1) % question.options.length;
+        const option = container.querySelectorAll('li > button')[pick] as HTMLButtonElement;
+        await click(option);
+        await click(button('Submit Answer'));
+        await click(button(i < questions.length - 1 ? 'Next Question' : 'See Results'));
+      }
+    };
+    const percent = (n: number) => Math.round((n / short.totalPoints) * 100);
+    await play([true, false]);
+    expect(saved('quiz-best-scores')).toEqual({ 'docker-quiz': percent(questions[0].points) });
+    await click(button('Play again'));
+    await play([false, false]);
+    expect(saved('quiz-best-scores')).toEqual({ 'docker-quiz': percent(questions[0].points) });
+    await click(button('Play again'));
+    await play([true, true]);
+    expect(saved('quiz-best-scores')).toEqual({ 'docker-quiz': 100 });
+    expect(saved('simulators-completed')).toBeNull();
+  });
+});
+
 describe('GenericQuiz on a /quizzes page', () => {
   const quiz = dockerQuiz as QuizConfig;
 
