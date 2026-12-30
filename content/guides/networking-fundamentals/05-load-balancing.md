@@ -224,6 +224,8 @@ After those two failures `web3` was skipped for 10 seconds, and every request wa
 - **Set the read timeout from the longest time your app legitimately stays silent.** `proxy_read_timeout` is the limit between two reads from the server, not for the whole response: a server that sends a byte now and then keeps a request open as long as it likes, so long-running requests still need a deadline in the application or the client. The default is also 60 seconds.
 - **Use active health checks** where you can, so that real users do not pay for discovering a broken server.
 
+When every server fails, or fails in a way nginx does not retry, the client gets a 502 or a 504. [502 Bad Gateway in nginx: 9 causes, reproduced](/posts/nginx-502-bad-gateway) maps each error log line to its cause and fix.
+
 ## HAProxy with Active Health Checks
 
 HAProxy checks every server on its own schedule, whether traffic flows or not. This config balances HTTP on port 8081 with a check of `/health` every second, and adds a layer 4 proxy on port 5433 for the database:
