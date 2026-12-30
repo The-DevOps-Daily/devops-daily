@@ -21,7 +21,7 @@ tags:
 ---
 
 :::note
-npm v12 shipped on 8 July 2026 ([changelog](https://github.blog/changelog/2026-07-08-npm-install-time-security-and-gat-bypass2fa-deprecation/)). For how it fits with the rest of the year's supply chain attacks, see [2026 in DevOps: the incidents, CVEs and releases that mattered](/posts/2026-in-devops-year-in-review).
+npm v12 shipped on 8 July 2026 ([changelog](https://github.blog/changelog/2026-07-08-npm-install-time-security-and-gat-bypass2fa-deprecation/)). For how it fits with the rest of the year's supply chain attacks, see [2026 in DevOps: the incidents, CVEs and releases that mattered](/posts/2026-in-devops-year-in-review). Blocked install scripts do not stop a payload that runs when your tests load the package; we tested that gap and the controls that close it in [npm supply chain controls in CI](/posts/npm-supply-chain-controls-ci).
 :::
 
 On June 9, GitHub [announced the breaking changes coming in npm v12](https://github.blog/changelog/2026-06-09-upcoming-breaking-changes-for-npm-v12/), estimated to ship in July 2026. The headline change: `npm install` will no longer execute `preinstall`, `install`, or `postinstall` scripts from your dependencies unless you have explicitly approved them. Not as an option you can turn on. As the default, for everyone.
