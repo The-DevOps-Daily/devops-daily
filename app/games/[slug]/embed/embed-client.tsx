@@ -3,7 +3,7 @@
 import { useSearchParams, usePathname } from 'next/navigation';
 import { EmbedBadge } from '@/components/embed';
 import { cn } from '@/lib/utils';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { SimGameProvider } from '@/components/games/sim/sim-game';
 import { EmbedProvider } from '@/lib/games/embed-context';
 import { embedThemeFromSearch } from '@/lib/games/embed-theme';
@@ -16,6 +16,8 @@ import {
   isOpsvilleHello,
   isRunId,
 } from '@/lib/games/game-complete';
+import { framedByPro, proProgressMessages, tellPro } from '@/lib/games/pro-embed';
+import { SAVED_EVENT } from '@/lib/pro-sync/account';
 
 interface EmbedClientProps {
   slug: string;
@@ -24,17 +26,27 @@ interface EmbedClientProps {
   info?: SimGameInfo;
 }
 
+const noSubscription = () => () => {};
+
 function EmbedContent({ slug, title, GameComponent, info }: EmbedClientProps) {
   const searchParams = useSearchParams();
   const theme = searchParams.get('theme') || 'dark';
   const hideTitle = searchParams.get('hideTitle') === 'true';
   const opsvilleRequested = searchParams.get('embed') === 'opsville';
+  const proRequested = searchParams.get('embed') === 'pro';
   const run = searchParams.get('run');
   const pathname = usePathname();
   // Set only when Opsville, on this same origin, answers our "ready" for this
   // run. Any other site that adds ?embed=opsville keeps the title bar and badge.
   const [opsville, setOpsville] = useState<{ send: (message: unknown) => void } | null>(null);
   const [finished, setFinished] = useState(false);
+  // True when Pro frames this page (lib/games/pro-embed.ts): the game shows
+  // without the title bar and badge. Any other site keeps both.
+  const inPro = useSyncExternalStore(
+    noSubscription,
+    () => proRequested && window.parent !== window && framedByPro(window),
+    () => false
+  );
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://devops-daily.com';
   const gameUrl = `${siteUrl}/games/${slug}`;
@@ -89,6 +101,18 @@ function EmbedContent({ slug, title, GameComponent, info }: EmbedClientProps) {
 
   const inOpsville = opsville !== null;
 
+  // In Pro's frame: once sync saved this game's result (not when it finishes,
+  // since the write waits a few seconds), tell Pro to read its progress again.
+  useEffect(() => {
+    if (!proRequested || window.parent === window) return;
+    const onSaved = (event: Event) =>
+      tellPro(window, proProgressMessages((event as CustomEvent).detail, slug));
+    window.addEventListener(SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(SAVED_EVENT, onSaved);
+  }, [proRequested, slug]);
+
+  const showTitle = !hideTitle && !inOpsville && !inPro;
+
   // Hide header/footer when in embed mode
   useEffect(() => {
     if (pathname?.includes('/embed')) {
@@ -133,7 +157,7 @@ function EmbedContent({ slug, title, GameComponent, info }: EmbedClientProps) {
       data-theme={theme}
     >
       {/* Minimal header */}
-      {!hideTitle && !inOpsville && (
+      {showTitle && (
         <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/30">
           <h1 className="text-sm font-semibold truncate">{title}</h1>
           <a
@@ -154,7 +178,7 @@ function EmbedContent({ slug, title, GameComponent, info }: EmbedClientProps) {
         className={
           opsvilleRequested
             ? 'p-2 [--sim-embed-top:8px] md:p-3 md:[--sim-embed-top:12px]'
-            : cn('p-4', !hideTitle ? '[--sim-embed-top:53px]' : '[--sim-embed-top:16px]')
+            : cn('p-4', showTitle ? '[--sim-embed-top:53px]' : '[--sim-embed-top:16px]')
         }
       >
         <EmbedProvider
@@ -171,8 +195,8 @@ function EmbedContent({ slug, title, GameComponent, info }: EmbedClientProps) {
         </EmbedProvider>
       </div>
 
-      {/* Attribution badge: always shown, except inside Opsville, our own game */}
-      {!inOpsville && <EmbedBadge gameSlug={slug} gameTitle={title} />}
+      {/* Attribution badge: always shown, except inside Opsville and Pro, our own apps */}
+      {!inOpsville && !inPro && <EmbedBadge gameSlug={slug} gameTitle={title} />}
     </div>
   );
 }
