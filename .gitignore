@@ -51,3 +51,6 @@ skill-eval-workspace/
 # Written before next build by scripts/fetch-security-data.ts from the
 # security Worker's API, with the snapshot in .cache/security/.
 /public/security/
+
+# Generated at build time by scripts/generate-catalog.ts (lib/catalog.ts).
+/public/catalog.json
