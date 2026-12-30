@@ -86,6 +86,8 @@ deploy  hard  nofile  65536
 
 The new limit applies to sessions that start after the change. A process can raise its soft limit up to its hard limit, and no limit can go above `fs.nr_open` (1048576 by default). The system-wide `fs.file-max` is very high by default on current 64-bit kernels, so you rarely need to change it. Some applications have their own setting on top: nginx needs `worker_rlimit_nofile` and `worker_connections` large enough for the connections you expect.
 
+Our [Too Many Open Files post](/posts/too-many-open-files) reproduces each of these limits, including the inotify limit that prints the same error.
+
 ## How Do I Get More Ports for Outgoing Connections?
 
 Check the range the kernel uses for local ports of outgoing connections:
