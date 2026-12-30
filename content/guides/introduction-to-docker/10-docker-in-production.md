@@ -231,6 +231,8 @@ The merged `api` service has the registry image and neither `build` nor `ports`.
 
 A Linux VM with 1 to 2 GB of memory runs hello-api, Postgres and Caddy. Create one with Ubuntu 24.04 LTS at your cloud provider, install Docker Engine as in [Part 2](/guides/introduction-to-docker/02-docker-installation), point a DNS name such as `api.example.com` at its public IP address, and allow ports 80 and 443 (and 22 from your own IP address only) in the provider's firewall, which Docker's published ports cannot bypass. On DigitalOcean, this is a [Droplet](https://m.do.co/c/2a9bba940f39) with a Cloud Firewall. This is a referral link: if you later spend $25 on DigitalOcean, this site gets $25 in credit. New accounts that sign up through it get DigitalOcean's standard signup credit, which its [documentation](https://docs.digitalocean.com/platform/billing/signup-credit/) lists as $5, valid for 90 days (checked in October 2026), and you need a valid payment method before you can create a Droplet.
 
+For the DigitalOcean version step by step, with `doctl`, the Cloud Firewall and the `ufw route` rules that the Docker 1-Click image now needs for published ports, see [Deploy Docker Compose to a DigitalOcean Droplet With HTTPS](/posts/docker-compose-droplet-https).
+
 ### First Deployment
 
 On the server, in a directory with `compose.yaml`, `compose.prod.yaml`, `Caddyfile`, the `db/init/` script and both secret files in `secrets/` (created on the server with `openssl rand`, never copied from your laptop's repository):
