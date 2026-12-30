@@ -252,6 +252,10 @@
   "relatedTags": ["AI", "DevOps", "CLI", "MCP", "Automation", "Model Context Protocol"],
   "relatedLinks": [
     {
+      "label": "Per-User OAuth for MCP Tool Calls: 5 Ways Access Leaks",
+      "href": "/posts/mcp-per-user-oauth-tool-calls"
+    },
+    {
       "label": "CLI vs MCP: When to Use Each for AI-Powered DevOps",
       "href": "/posts/cli-vs-mcp-when-to-use-each"
     },
