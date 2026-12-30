@@ -6,7 +6,8 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMinutes, type PathStage, type PathStep } from '@/lib/learning-path-types';
 import { STEP_ICONS } from './step-icons';
-import { usePathProgress, type StepProgress } from './use-path-progress';
+import { quizBestLabel, type StepProgress } from '@/lib/learning-path-progress';
+import { usePathProgress } from './use-path-progress';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -73,6 +74,9 @@ function StepRow({
             <span className="text-foreground">
               {progress.done}/{progress.total} done
             </span>
+          )}
+          {!complete && progress?.best != null && (
+            <span className="text-foreground">{quizBestLabel(progress.best)}</span>
           )}
           {isNext && (
             <span className="rounded-full bg-primary/15 px-2 py-0.5 font-sans font-medium text-primary">
