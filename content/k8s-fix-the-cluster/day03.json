@@ -1,0 +1,142 @@
+{
+  "id": "day03",
+  "day": 3,
+  "date": "2027-01-20",
+  "title": "The logs that just stop",
+  "brief": "The nightly report never arrives. The report-worker pod restarts all the time. Its log has one line, \"loading 120 MB of orders\", and then it stops. There is no error and no stack trace. The developer says it works on their laptop.",
+  "difficulty": "Beginner",
+  "namespace": "reports",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "report-worker",
+        "labels": {
+          "app": "report-worker"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "report-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "report-worker"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "worker",
+                "image": "python:3.12-alpine",
+                "command": ["python", "-u", "-c"],
+                "args": [
+                  "import time\nprint(\"loading 120 MB of orders\", flush=True)\ntime.sleep(2)\norders = bytearray(b\"x\" * (120 * 1024 * 1024))\nprint(\"report ready\", flush=True)\nwhile True:\n    time.sleep(60)\n"
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "64Mi"
+                  },
+                  "limits": {
+                    "memory": "64Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/report-worker",
+      "path": "{.spec.template.spec.containers[0].resources.limits.memory}",
+      "current": "64Mi",
+      "correct": "256Mi",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "CrashLoopBackOff",
+      "stage": 0,
+      "output": "NAME                            READY   STATUS             RESTARTS      AGE\nreport-worker-ff45d6d68-9m76g   0/1     CrashLoopBackOff   2 (11s ago)   36s"
+    },
+    {
+      "command": "kubectl logs deploy/report-worker --previous",
+      "expect": "loading 120 MB of orders",
+      "stage": 0,
+      "output": "loading 120 MB of orders"
+    },
+    {
+      "command": "kubectl describe pod -l app=report-worker",
+      "expect": "Exit Code:    137",
+      "stage": 0,
+      "output": "Name:             report-worker-ff45d6d68-9m76g\nNamespace:        reports\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:56:05 +0000\nLabels:           app=report-worker\n                  pod-template-hash=ff45d6d68\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.1.88\nIPs:\n  IP:           10.42.1.88\nControlled By:  ReplicaSet/report-worker-ff45d6d68\nContainers:\n  worker:\n    Container ID:  containerd://207b97ea75fb6ceff152851bf506a23556fc5cf20b2198a4ae24949e25a74296\n    Image:         python:3.12-alpine\n    Image ID:      sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13\n    Port:          <none>\n    Host Port:     <none>\n    Command:\n      python\n      -u\n      -c\n    Args:\n      import time\n      print(\"loading 120 MB of orders\", flush=True)\n      time.sleep(2)\n      orders = bytearray(b\"x\" * (120 * 1024 * 1024))\n      print(\"report ready\", flush=True)\n      while True:\n          time.sleep(60)\n\n    State:          Waiting\n      Reason:       CrashLoopBackOff\n    Last State:     Terminated\n      Reason:       OOMKilled\n      Exit Code:    137\n      Started:      Wed, 30 Dec 2026 20:56:28 +0000\n      Finished:     Wed, 30 Dec 2026 20:56:30 +0000\n    Ready:          False\n    Restart Count:  2\n    Limits:\n      memory:  64Mi\n    Requests:\n      cpu:        50m\n      memory:     64Mi\n    Environment:  <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-6rshk (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       False\n  ContainersReady             False\n  PodScheduled                True\nVolumes:\n  kube-api-access-6rshk:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   Burstable\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age                From               Message\n  ----     ------     ----               ----               -------\n  Normal   Scheduled  36s                default-scheduler  Successfully assigned reports/report-worker-ff45d6d68-9m76g to worker-1\n  Normal   Pulled     14s (x3 over 35s)  kubelet            Container image \"python:3.12-alpine\" already present on machine\n  Normal   Created    14s (x3 over 35s)  kubelet            Created container: worker\n  Normal   Started    13s (x3 over 35s)  kubelet            Started container worker\n  Warning  BackOff    1s (x3 over 28s)   kubelet            Back-off restarting failed container worker in pod report-worker-ff45d6d68-9m76g_reports(11fb7a53-1682-4130-a4df-12426e2aa4ce)"
+    }
+  ],
+  "trap": {
+    "command": "kubectl scale deployment/report-worker --replicas=3",
+    "note": "Three pods that die instead of one. Every pod loads the same data and hits the same limit.",
+    "output": "deployment.apps/report-worker scaled"
+  },
+  "fix": [
+    "kubectl set resources deployment/report-worker --requests=memory=256Mi --limits=memory=256Mi"
+  ],
+  "verify": [
+    {
+      "command": "kubectl logs deploy/report-worker",
+      "expect": "report ready",
+      "output": "report ready"
+    }
+  ],
+  "pass": {
+    "description": "The memory limit is at least 192Mi and the worker stays ready.",
+    "checks": [
+      {
+        "resource": "deployment/report-worker",
+        "jsonpath": "{.spec.template.spec.containers[0].resources.limits.memory}",
+        "atLeast": "192Mi"
+      },
+      {
+        "resource": "deployment/report-worker",
+        "jsonpath": "{.status.readyReplicas}",
+        "atLeast": "1"
+      },
+      {
+        "resource": "deployment/report-worker",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The worker needs about 130 MiB. Its memory limit is 64Mi. The kernel kills the process with SIGKILL, so the app has no chance to log anything. kubectl describe shows Last State: Terminated, Reason: OOMKilled, Exit Code: 137.",
+    "fix": "Set the memory request and limit to 256Mi, or load the orders in smaller parts.",
+    "avoid": "Set the limit from what the app uses under real load, and alert on OOMKilled. A log that stops in the middle of a job is a hint too."
+  },
+  "lesson": "A log that stops with no error often means the process was killed from outside. Check Last State, not the log."
+}

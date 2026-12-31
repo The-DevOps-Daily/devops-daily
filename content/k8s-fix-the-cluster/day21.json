@@ -1,0 +1,147 @@
+{
+  "id": "day21",
+  "day": 21,
+  "date": "2027-02-07",
+  "title": "All nodes Ready, no node available",
+  "brief": "The Sunday newsletter does not go out because both mailer pods are Pending. All nodes are Ready and have free CPU and memory. Last night the platform team did node maintenance, and they are sure that they finished it.",
+  "difficulty": "Intermediate",
+  "namespace": "mailer",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "mailer",
+        "labels": {
+          "app": "mailer"
+        }
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "mailer"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "mailer"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "mailer",
+                "image": "nginx:1.27",
+                "resources": {
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "32Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "setupBefore": ["kubectl taint nodes worker-1 worker-2 maintenance=true:NoSchedule"],
+  "faults": [
+    {
+      "object": "node/worker-1",
+      "path": "{.spec.taints[*].key}",
+      "current": "maintenance",
+      "correct": "",
+      "step": 0
+    },
+    {
+      "object": "node/worker-2",
+      "path": "{.spec.taints[*].key}",
+      "current": "maintenance",
+      "correct": "",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "Pending",
+      "stage": 0,
+      "output": "NAME                      READY   STATUS    RESTARTS   AGE\nmailer-696db47855-l4w8j   0/1     Pending   0          0s\nmailer-696db47855-vrxnn   0/1     Pending   0          0s"
+    },
+    {
+      "command": "kubectl get nodes",
+      "expect": "Ready",
+      "stage": 0,
+      "output": "NAME            STATUS   ROLES                       AGE     VERSION\ncontrol-plane   Ready    control-plane   7m27s   v1.33.6\nworker-1        Ready    <none>                      7m23s   v1.33.6\nworker-2        Ready    <none>                      7m22s   v1.33.6"
+    },
+    {
+      "command": "kubectl describe pod -l app=mailer",
+      "expect": "2 node(s) had untolerated taint {maintenance: true}",
+      "stage": 0,
+      "output": "Name:             mailer-696db47855-l4w8j\nNamespace:        mailer\nPriority:         0\nService Account:  default\nNode:             <none>\nLabels:           app=mailer\n                  pod-template-hash=696db47855\nAnnotations:      <none>\nStatus:           Pending\nIP:\nIPs:              <none>\nControlled By:    ReplicaSet/mailer-696db47855\nContainers:\n  mailer:\n    Image:      nginx:1.27\n    Port:       <none>\n    Host Port:  <none>\n    Requests:\n      cpu:        50m\n      memory:     32Mi\n    Environment:  <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-q7j4q (ro)\nConditions:\n  Type           Status\n  PodScheduled   False\nVolumes:\n  kube-api-access-q7j4q:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   Burstable\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  0s    default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 2 node(s) had untolerated taint {maintenance: true}. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.\n\n\nName:             mailer-696db47855-vrxnn\nNamespace:        mailer\nPriority:         0\nService Account:  default\nNode:             <none>\nLabels:           app=mailer\n                  pod-template-hash=696db47855\nAnnotations:      <none>\nStatus:           Pending\nIP:\nIPs:              <none>\nControlled By:    ReplicaSet/mailer-696db47855\nContainers:\n  mailer:\n    Image:      nginx:1.27\n    Port:       <none>\n    Host Port:  <none>\n    Requests:\n      cpu:        50m\n      memory:     32Mi\n    Environment:  <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-9jsxl (ro)\nConditions:\n  Type           Status\n  PodScheduled   False\nVolumes:\n  kube-api-access-9jsxl:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   Burstable\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  0s    default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 2 node(s) had untolerated taint {maintenance: true}. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling."
+    },
+    {
+      "command": "kubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints[*].key",
+      "expect": "maintenance",
+      "stage": 0,
+      "output": "NAME            TAINTS\ncontrol-plane   node-role.kubernetes.io/control-plane\nworker-1        maintenance\nworker-2        maintenance"
+    }
+  ],
+  "trap": {
+    "command": "kubectl uncordon worker-1 worker-2",
+    "note": "The nodes were never cordoned, so kubectl says \"already uncordoned\". A cordon and a taint you added by hand are two different things.",
+    "output": "node/worker-1 already uncordoned\nnode/worker-2 already uncordoned",
+    "expect": "already uncordoned"
+  },
+  "fix": ["kubectl taint nodes worker-1 worker-2 maintenance-"],
+  "verify": [],
+  "pass": {
+    "description": "The maintenance taint is gone from both workers and the mailer has 2 ready pods.",
+    "checks": [
+      {
+        "resource": "node/worker-1",
+        "jsonpath": "{.spec.taints[*].key}",
+        "equals": ""
+      },
+      {
+        "resource": "node/worker-2",
+        "jsonpath": "{.spec.taints[*].key}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/mailer",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "2"
+      },
+      {
+        "resource": "deployment/mailer",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "Somebody added the taint maintenance=true:NoSchedule to both workers and forgot to remove it. NoSchedule does not touch pods that already run, so nothing broke last night. Only new pods cannot land. kubectl get nodes does not show taints.",
+    "fix": "Remove the taint from both workers: kubectl taint nodes worker-1 worker-2 maintenance-",
+    "avoid": "Use kubectl drain and uncordon for maintenance, because get nodes shows them. If you use your own taint, put its removal in the same script."
+  },
+  "lesson": "Ready means that the node is healthy. It does not mean that your pod may run there."
+}

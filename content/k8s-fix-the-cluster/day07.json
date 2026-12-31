@@ -1,0 +1,210 @@
+{
+  "id": "day07",
+  "day": 7,
+  "date": "2027-01-24",
+  "title": "PodInitializing, forever",
+  "brief": "billing-api has been at Init:0/1 for 31 minutes. kubectl logs answers with an error. The database pod is healthy and accepts connections. The day before, the team moved the database to a new chart.",
+  "difficulty": "Intermediate",
+  "namespace": "billing",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "billing-postgres"
+      },
+      "spec": {
+        "selector": {
+          "app": "billing-postgres"
+        },
+        "ports": [
+          {
+            "port": 5432
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "billing-postgres",
+        "labels": {
+          "app": "billing-postgres"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "billing-postgres"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "billing-postgres"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "postgres",
+                "image": "postgres:16",
+                "env": [
+                  {
+                    "name": "POSTGRES_PASSWORD",
+                    "value": "example"
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 5432
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "billing-api",
+        "labels": {
+          "app": "billing-api"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "billing-api"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "billing-api"
+            }
+          },
+          "spec": {
+            "initContainers": [
+              {
+                "name": "wait-for-db",
+                "image": "busybox:1.36",
+                "env": [
+                  {
+                    "name": "DB_HOST",
+                    "value": "billing-db"
+                  }
+                ],
+                "command": [
+                  "sh",
+                  "-c",
+                  "until nc -z -w 2 \"$DB_HOST\" 5432; do echo \"waiting for $DB_HOST:5432\"; sleep 2; done"
+                ]
+              }
+            ],
+            "containers": [
+              {
+                "name": "api",
+                "image": "nginx:1.27"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/billing-api",
+      "path": "{.spec.template.spec.initContainers[0].env[0].value}",
+      "current": "billing-db",
+      "correct": "billing-postgres",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "",
+      "stage": 0,
+      "output": "NAME                               READY   STATUS     RESTARTS   AGE\nbilling-api-bb8d5b8c8-chdz7        0/1     Init:0/1   0          2s\nbilling-postgres-5f8b456df-c4b25   1/1     Running    0          3s"
+    },
+    {
+      "command": "kubectl logs deploy/billing-api",
+      "expect": "is waiting to start: PodInitializing",
+      "stage": 0,
+      "output": "Defaulted container \"api\" out of: api, wait-for-db (init)\nError from server (BadRequest): container \"api\" in pod \"billing-api-bb8d5b8c8-chdz7\" is waiting to start: PodInitializing"
+    },
+    {
+      "command": "kubectl logs deploy/billing-api -c wait-for-db",
+      "expect": "waiting for billing-db:5432",
+      "stage": 0,
+      "output": "nc: bad address 'billing-db'\nwaiting for billing-db:5432"
+    },
+    {
+      "command": "kubectl get svc",
+      "expect": "billing-postgres",
+      "stage": 0,
+      "output": "NAME               TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)    AGE\nbilling-postgres   ClusterIP   10.43.94.61   <none>        5432/TCP   4s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl rollout restart deployment/billing-postgres",
+    "note": "The database was healthy. Now it restarts for nothing and the init container still waits for a name that does not exist.",
+    "output": "deployment.apps/billing-postgres restarted"
+  },
+  "fix": ["kubectl set env deployment/billing-api -c wait-for-db DB_HOST=billing-postgres"],
+  "verify": [],
+  "pass": {
+    "description": "The init container finishes and billing-api is ready.",
+    "checks": [
+      {
+        "resource": "deployment/billing-api",
+        "jsonpath": "{.spec.template.spec.initContainers[0].env[0].value}",
+        "equals": "billing-postgres"
+      },
+      {
+        "resource": "deployment/billing-api",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/billing-api",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/billing-api",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "1"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The init container loops until it can reach billing-db:5432. The new chart called the Service billing-postgres. Its log repeats \"nc: bad address 'billing-db'\". The app container starts only after every init container is done, so it waits forever.",
+    "fix": "Set DB_HOST to billing-postgres on the init container.",
+    "avoid": "Give wait loops a time limit, so that they fail loudly. And remember to check the app container too: it often has the same host name in its config."
+  },
+  "lesson": "Init:0/1 means the first init container is not done. Ask that container, not the app."
+}

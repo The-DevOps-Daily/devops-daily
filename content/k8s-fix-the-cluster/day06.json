@@ -1,0 +1,152 @@
+{
+  "id": "day06",
+  "day": 6,
+  "date": "2027-01-23",
+  "title": "Kubernetes keeps killing a healthy app",
+  "brief": "invoice-api got a new cache that warms up at start. Since then the pod restarts all the time and never serves a request. The exit code is 137, so the team already doubled the memory. It did not help. The log ends with \"warming up the cache, takes about 40s\".",
+  "difficulty": "Intermediate",
+  "namespace": "invoices",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "invoice-api",
+        "labels": {
+          "app": "invoice-api"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "invoice-api"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "invoice-api"
+            }
+          },
+          "spec": {
+            "terminationGracePeriodSeconds": 5,
+            "containers": [
+              {
+                "name": "api",
+                "image": "python:3.12-alpine",
+                "command": ["python", "-u", "-c"],
+                "args": [
+                  "import time\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nprint(\"warming up the cache, takes about 40s\", flush=True)\ntime.sleep(40)\nclass H(BaseHTTPRequestHandler):\n    def do_GET(self):\n        self.send_response(200)\n        self.end_headers()\n        self.wfile.write(b\"ok\")\nprint(\"listening on :8080\", flush=True)\nHTTPServer((\"\", 8080), H).serve_forever()\n"
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8080
+                  }
+                ],
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 5,
+                  "failureThreshold": 3
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/invoice-api",
+      "path": "{.spec.template.spec.containers[0].startupProbe}",
+      "current": "",
+      "correct": "{\"httpGet\":{\"path\":\"/healthz\",\"port\":8080},\"periodSeconds\":5,\"failureThreshold\":30}",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "",
+      "stage": 0,
+      "output": "NAME                           READY   STATUS    RESTARTS     AGE\ninvoice-api-557498cdb5-5p8p7   1/1     Running   1 (1s ago)   32s"
+    },
+    {
+      "command": "kubectl describe pod -l app=invoice-api",
+      "expect": "Container api failed liveness probe, will be restarted",
+      "stage": 0,
+      "output": "Name:             invoice-api-557498cdb5-5p8p7\nNamespace:        invoices\nPriority:         0\nService Account:  default\nNode:             worker-2/172.18.0.5\nStart Time:       Wed, 30 Dec 2026 20:41:13 +0000\nLabels:           app=invoice-api\n                  pod-template-hash=557498cdb5\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.2.8\nIPs:\n  IP:           10.42.2.8\nControlled By:  ReplicaSet/invoice-api-557498cdb5\nContainers:\n  api:\n    Container ID:  containerd://7abde25e30fdc6b4759596f751837b9b8869609a381b98c150d1cb413265054a\n    Image:         python:3.12-alpine\n    Image ID:      sha256:89566be1960185b4cdb3d5c2173d134ad681de75909305f41d554cfeca76aa13\n    Port:          8080/TCP\n    Host Port:     0/TCP\n    Command:\n      python\n      -u\n      -c\n    Args:\n      import time\n      from http.server import BaseHTTPRequestHandler, HTTPServer\n      print(\"warming up the cache, takes about 40s\", flush=True)\n      time.sleep(40)\n      class H(BaseHTTPRequestHandler):\n          def do_GET(self):\n              self.send_response(200)\n              self.end_headers()\n              self.wfile.write(b\"ok\")\n      print(\"listening on :8080\", flush=True)\n      HTTPServer((\"\", 8080), H).serve_forever()\n\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:41:44 +0000\n    Last State:     Terminated\n      Reason:       Error\n      Exit Code:    137\n      Started:      Wed, 30 Dec 2026 20:41:19 +0000\n      Finished:     Wed, 30 Dec 2026 20:41:44 +0000\n    Ready:          True\n    Restart Count:  1\n    Liveness:       http-get http://:8080/healthz delay=5s timeout=1s period=5s #success=1 #failure=3\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-xnkjq (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       True\n  ContainersReady             True\n  PodScheduled                True\nVolumes:\n  kube-api-access-xnkjq:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age               From               Message\n  ----     ------     ----              ----               -------\n  Normal   Scheduled  32s               default-scheduler  Successfully assigned invoices/invoice-api-557498cdb5-5p8p7 to worker-2\n  Warning  Unhealthy  7s (x3 over 17s)  kubelet            Liveness probe failed: Get \"http://10.42.2.8:8080/healthz\": dial tcp 10.42.2.8:8080: connect: connection refused\n  Normal   Killing    6s                kubelet            Container api failed liveness probe, will be restarted\n  Normal   Pulled     1s (x2 over 30s)  kubelet            Container image \"python:3.12-alpine\" already present on machine\n  Normal   Created    1s (x2 over 27s)  kubelet            Created container: api\n  Normal   Started    1s (x2 over 26s)  kubelet            Started container api"
+    },
+    {
+      "command": "kubectl logs deploy/invoice-api --previous",
+      "expect": "warming up the cache",
+      "stage": 0,
+      "output": "warming up the cache, takes about 40s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl set resources deployment/invoice-api --limits=memory=512Mi",
+    "note": "Exit code 137 looks like OOM, but the reason is \"Error\", not \"OOMKilled\". More memory does not make the app start faster.",
+    "output": "deployment.apps/invoice-api resource requirements updated"
+  },
+  "fix": [
+    "kubectl patch deployment invoice-api -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"api\",\"startupProbe\":{\"httpGet\":{\"path\":\"/healthz\",\"port\":8080},\"periodSeconds\":5,\"failureThreshold\":30}}]}}}}'"
+  ],
+  "verify": [],
+  "pass": {
+    "description": "A startup probe gives the app at least 60 seconds to start, and the pod runs without new restarts.",
+    "checks": [
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.spec.template.spec.containers[0].startupProbe.httpGet.path}",
+        "equals": "/healthz"
+      },
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.spec.template.spec.containers[0].startupProbe.failureThreshold}",
+        "atLeast": "12"
+      },
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "1"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The app needs about 40 seconds before it listens on port 8080. The liveness probe starts after 5 seconds, tries every 5 seconds, and gives up after 3 failures. So the kubelet kills a healthy app at about 20 seconds, every time. The process does not stop on SIGTERM, so it gets SIGKILL and exit code 137.",
+    "fix": "Add a startupProbe with enough room, for example periodSeconds 5 and failureThreshold 30. Kubernetes does not run the liveness probe until the startup probe passes.",
+    "avoid": "Use a startup probe for slow starts and keep the liveness probe simple. Add a readiness probe too, because without one this pod shows 1/1 while nothing listens."
+  },
+  "lesson": "Exit code 137 means killed, not \"out of memory\". The events tell you who did it."
+}

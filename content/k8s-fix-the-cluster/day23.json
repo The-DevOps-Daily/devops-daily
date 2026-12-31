@@ -1,0 +1,150 @@
+{
+  "id": "day23",
+  "day": 23,
+  "date": "2027-02-09",
+  "title": "The autoscaler that sees nothing",
+  "brief": "Traffic doubled after a TV mention and quotes-api is slow. There is an HPA with 2 to 10 replicas and a CPU target of 70%. It still has 2 replicas and shows <unknown>/70%. metrics-server works and kubectl top shows numbers.",
+  "difficulty": "Intermediate",
+  "namespace": "quotes",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "quotes-api",
+        "labels": {
+          "app": "quotes-api"
+        }
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "quotes-api"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "quotes-api"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "api",
+                "image": "nginx:1.27"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "autoscaling/v2",
+      "kind": "HorizontalPodAutoscaler",
+      "metadata": {
+        "name": "quotes-api"
+      },
+      "spec": {
+        "scaleTargetRef": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "quotes-api"
+        },
+        "minReplicas": 2,
+        "maxReplicas": 10,
+        "metrics": [
+          {
+            "type": "Resource",
+            "resource": {
+              "name": "cpu",
+              "target": {
+                "type": "Utilization",
+                "averageUtilization": 70
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/quotes-api",
+      "path": "{.spec.template.spec.containers[0].resources.requests.cpu}",
+      "current": "",
+      "correct": "100m",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get hpa",
+      "expect": "",
+      "stage": 0,
+      "output": "NAME         REFERENCE               TARGETS              MINPODS   MAXPODS   REPLICAS   AGE\nquotes-api   Deployment/quotes-api   cpu: <unknown>/70%   2         10        2          16s"
+    },
+    {
+      "command": "kubectl describe hpa quotes-api",
+      "expect": "missing request for cpu in container api of Pod quotes-api-",
+      "stage": 0,
+      "output": "Name:                                                  quotes-api\nNamespace:                                             quotes\nLabels:                                                <none>\nAnnotations:                                           <none>\nCreationTimestamp:                                     Wed, 30 Dec 2026 20:56:05 +0000\nReference:                                             Deployment/quotes-api\nMetrics:                                               ( current / target )\n  resource cpu on pods  (as a percentage of request):  <unknown> / 70%\nMin replicas:                                          2\nMax replicas:                                          10\nDeployment pods:                                       2 current / 0 desired\nConditions:\n  Type           Status  Reason                   Message\n  ----           ------  ------                   -------\n  AbleToScale    True    SucceededGetScale        the HPA controller was able to get the target's current scale\n  ScalingActive  False   FailedGetResourceMetric  the HPA was unable to compute the replica count: failed to get cpu utilization: missing request for cpu in container api of Pod quotes-api-75576c74cf-qtp4m\nEvents:\n  Type     Reason                        Age   From                       Message\n  ----     ------                        ----  ----                       -------\n  Warning  FailedGetResourceMetric       17s   horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API\n  Warning  FailedComputeMetricsReplicas  17s   horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API\n  Warning  FailedGetResourceMetric       2s    horizontal-pod-autoscaler  failed to get cpu utilization: missing request for cpu in container api of Pod quotes-api-75576c74cf-qtp4m\n  Warning  FailedComputeMetricsReplicas  2s    horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: missing request for cpu in container api of Pod quotes-api-75576c74cf-qtp4m"
+    },
+    {
+      "command": "kubectl top pods",
+      "expect": "quotes-api",
+      "stage": 0,
+      "output": "NAME                          CPU(cores)   MEMORY(bytes)\nquotes-api-75576c74cf-q44wj   3m           4Mi\nquotes-api-75576c74cf-qtp4m   3m           4Mi"
+    },
+    {
+      "command": "kubectl get deployment quotes-api -o jsonpath='{.spec.template.spec.containers[0].resources}'",
+      "expect": "{}",
+      "stage": 0,
+      "output": "{}"
+    }
+  ],
+  "trap": {
+    "command": "kubectl -n kube-system rollout restart deployment/metrics-server",
+    "note": "metrics-server was fine, kubectl top proves it. The HPA still has no request to compare with.",
+    "output": "deployment.apps/metrics-server restarted"
+  },
+  "fix": ["kubectl set resources deployment/quotes-api --requests=cpu=100m"],
+  "verify": [],
+  "pass": {
+    "description": "The container has a CPU request and the HPA can read its metric.",
+    "checks": [
+      {
+        "resource": "deployment/quotes-api",
+        "jsonpath": "{.spec.template.spec.containers[0].resources.requests.cpu}",
+        "equals": "100m"
+      },
+      {
+        "resource": "hpa/quotes-api",
+        "jsonpath": "{.status.conditions[?(@.type==\"ScalingActive\")].status}",
+        "equals": "True"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "A Utilization target is a percentage of the CPU request. The container has no CPU request, so the HPA cannot do the math. It shows <unknown> and does not scale up on CPU. It has been like this since day one.",
+    "fix": "Set a CPU request on the container. If you need capacity right now, first scale by hand with kubectl scale.",
+    "avoid": "Alert on the HPA condition ScalingActive=False. After you create an HPA, look at it once and check that TARGETS shows a number."
+  },
+  "lesson": "70% of what? The HPA needs a CPU request. Without one, it only decorates your cluster."
+}

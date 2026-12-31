@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { BookOpen, Boxes, Cloud, FileText, Network, Play, Server, Terminal } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,9 @@ import {
   labStats,
   useSimLab,
 } from '@/components/games/sim';
+import dynamic from 'next/dynamic';
+import { ScenarioSkeleton } from '@/components/games/k8s30/scenario-frame';
+import { parseDayId } from '@/lib/k8s30/schedule';
 import { cn } from '@/lib/utils';
 import {
   useTerminalSimulator,
@@ -589,7 +592,28 @@ function statusColor(status: PodPhase) {
   return 'text-wrong-foreground';
 }
 
+// The day's cluster model loads only for ?scenario= links.
+const K8sScenarioLab = dynamic(
+  () => import('@/components/games/k8s30/k8s-scenario-lab').then((m) => m.K8sScenarioLab),
+  { ssr: false, loading: () => <ScenarioSkeleton day={scenarioInUrl() ?? 1} /> }
+);
+
+const noSubscribe = () => () => {};
+const scenarioInUrl = () => parseDayId(new URLSearchParams(window.location.search).get('scenario'));
+
+/**
+ * The lessons, or with ?scenario=day01..day30 one day of "30 Days of
+ * Kubernetes: Fix the Cluster". The static HTML has the lessons; a script in
+ * the page hides them before paint when the link names a day, so the swap
+ * after hydration does not flash.
+ */
 export default function KubernetesTerminalSimulator() {
+  const day = useSyncExternalStore(noSubscribe, scenarioInUrl, () => null);
+  if (day) return <K8sScenarioLab day={day} />;
+  return <KubernetesLessons />;
+}
+
+function KubernetesLessons() {
   const [clusterState, setClusterState] = useState<KubeClusterState>(createInitialState);
 
   const webDeployment = clusterState.deployments.find((deployment) => deployment.name === 'web');
@@ -1169,7 +1193,8 @@ NGINX_VERSION=${pod.image.replace('nginx:', '')}`;
     : undefined;
 
   return (
-    <SimFrame>
+    // data-k8s-scenario: K8S30_SCENARIO_HINT in the page set it for a ?scenario= link.
+    <SimFrame className="[html[data-k8s-scenario]_&]:invisible">
       <SimLabTop
         title="Kubernetes Terminal Simulator"
         icon={Boxes}

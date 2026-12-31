@@ -1,0 +1,123 @@
+{
+  "id": "day26",
+  "day": 26,
+  "date": "2027-02-12",
+  "title": "One job became eleven",
+  "brief": "supplier-sync runs every minute and normally takes 20 seconds. The API of the supplier is slow today, so one run takes about 10 minutes. Now 11 jobs run at the same time and all of them call the same slow API. The supplier thinks it is an attack.",
+  "difficulty": "Intermediate",
+  "namespace": "suppliers",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "batch/v1",
+      "kind": "CronJob",
+      "metadata": {
+        "name": "supplier-sync"
+      },
+      "spec": {
+        "schedule": "* * * * *",
+        "concurrencyPolicy": "Allow",
+        "jobTemplate": {
+          "metadata": {
+            "labels": {
+              "app": "supplier-sync"
+            }
+          },
+          "spec": {
+            "template": {
+              "metadata": {
+                "labels": {
+                  "app": "supplier-sync"
+                }
+              },
+              "spec": {
+                "restartPolicy": "Never",
+                "containers": [
+                  {
+                    "name": "sync",
+                    "image": "busybox:1.36",
+                    "command": ["sh", "-c", "echo waiting for the supplier API; sleep 600"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "cronjob/supplier-sync",
+      "path": "{.spec.concurrencyPolicy}",
+      "current": "Allow",
+      "correct": "Forbid",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get cronjob",
+      "expect": "",
+      "stage": 0,
+      "output": "NAME            SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE\nsupplier-sync   * * * * *   <none>     False     2        0s              68s"
+    },
+    {
+      "command": "kubectl get jobs",
+      "expect": "Running",
+      "stage": 0,
+      "output": "NAME                     STATUS    COMPLETIONS   DURATION   AGE\nsupplier-sync-29977733   Running   0/1           60s        60s\nsupplier-sync-29977734   Running   0/1           0s         0s"
+    },
+    {
+      "command": "kubectl describe cronjob supplier-sync",
+      "expect": "Concurrency Policy:            Allow",
+      "stage": 0,
+      "output": "Name:                          supplier-sync\nNamespace:                     suppliers\nLabels:                        <none>\nAnnotations:                   <none>\nSchedule:                      * * * * *\nConcurrency Policy:            Allow\nSuspend:                       False\nSuccessful Job History Limit:  3\nFailed Job History Limit:      1\nStarting Deadline Seconds:     <unset>\nSelector:                      <unset>\nParallelism:                   <unset>\nCompletions:                   <unset>\nPod Template:\n  Labels:  app=supplier-sync\n  Containers:\n   sync:\n    Image:      busybox:1.36\n    Port:       <none>\n    Host Port:  <none>\n    Command:\n      sh\n      -c\n      echo waiting for the supplier API; sleep 600\n    Environment:     <none>\n    Mounts:          <none>\n  Volumes:           <none>\n  Node-Selectors:    <none>\n  Tolerations:       <none>\nLast Schedule Time:  Wed, 30 Dec 2026 20:54:00 +0000\nActive Jobs:         supplier-sync-29977733, supplier-sync-29977734\nEvents:\n  Type    Reason            Age   From                Message\n  ----    ------            ----  ----                -------\n  Normal  SuccessfulCreate  60s   cronjob-controller  Created job supplier-sync-29977733\n  Normal  SuccessfulCreate  0s    cronjob-controller  Created job supplier-sync-29977734"
+    }
+  ],
+  "trap": {
+    "command": "kubectl delete pod -l app=supplier-sync --wait=false",
+    "note": "The Jobs start new pods for the ones you deleted, and the CronJob adds one more Job every minute.",
+    "output": "pod \"supplier-sync-29977733-6kct6\" deleted\npod \"supplier-sync-29977734-dpksr\" deleted"
+  },
+  "fix": [
+    "kubectl patch cronjob supplier-sync -p '{\"spec\":{\"concurrencyPolicy\":\"Forbid\"}}'",
+    "kubectl delete jobs -l app=supplier-sync"
+  ],
+  "verify": [],
+  "pass": {
+    "description": "The CronJob does not start a run while one is active, and at most 1 Job is running.",
+    "checks": [
+      {
+        "resource": "cronjob/supplier-sync",
+        "jsonpath": "{.spec.concurrencyPolicy}",
+        "equals": "Forbid"
+      },
+      {
+        "resource": "cronjob/supplier-sync",
+        "jsonpath": "{.status.active[*].name}",
+        "atMostItems": 1
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The default concurrencyPolicy is Allow. When a run takes longer than the schedule, the next one starts anyway. All of them call the slow API, which makes it slower, which makes the runs longer.",
+    "fix": "Set concurrencyPolicy: Forbid, then delete the jobs that already run. The change does not stop those.",
+    "avoid": "Set concurrencyPolicy on every CronJob on purpose. Add activeDeadlineSeconds, so that one stuck run cannot block the next ones forever."
+  },
+  "lesson": "A CronJob does not care if the last run is done. The default lets them pile up."
+}

@@ -1,0 +1,135 @@
+{
+  "id": "day02",
+  "day": 2,
+  "date": "2027-01-19",
+  "title": "The deploy that never arrived",
+  "brief": "You shipped an nginx update 18 minutes ago. The site works, no alert fired, but customers still get the old version. One new pod is in ImagePullBackOff and the two old pods keep serving traffic. A colleague says the registry credentials must be expired.",
+  "difficulty": "Beginner",
+  "namespace": "web",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "storefront",
+        "labels": {
+          "app": "storefront"
+        }
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "storefront"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "storefront"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "nginx",
+                "image": "nginx:1.27",
+                "ports": [
+                  {
+                    "containerPort": 80
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "setup": [
+    "kubectl rollout status deployment/storefront --timeout=60s",
+    "kubectl set image deployment/storefront nginx=nginx:1.72"
+  ],
+  "faults": [
+    {
+      "object": "deployment/storefront",
+      "path": "{.spec.template.spec.containers[0].image}",
+      "current": "nginx:1.72",
+      "correct": "nginx:1.27",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "ImagePullBackOff",
+      "stage": 0,
+      "output": "NAME                          READY   STATUS             RESTARTS   AGE\nstorefront-854b845664-mlhvw   1/1     Running            0          36s\nstorefront-854b845664-q8bl8   1/1     Running            0          36s\nstorefront-984868f7d-r69gc    0/1     ImagePullBackOff   0          17s"
+    },
+    {
+      "command": "kubectl describe pod -l app=storefront",
+      "expect": "docker.io/library/nginx:1.72: not found",
+      "stage": 0,
+      "output": "Name:             storefront-854b845664-mlhvw\nNamespace:        web\nPriority:         0\nService Account:  default\nNode:             worker-2/172.18.0.5\nStart Time:       Wed, 30 Dec 2026 20:41:13 +0000\nLabels:           app=storefront\n                  pod-template-hash=854b845664\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.2.6\nIPs:\n  IP:           10.42.2.6\nControlled By:  ReplicaSet/storefront-854b845664\nContainers:\n  nginx:\n    Container ID:   containerd://1317d5ab84b2f739618eb8d498510a5196dc2c5c4e3bf404f07e4db24dcbd5dd\n    Image:          nginx:1.27\n    Image ID:       sha256:1e5f3c5b981a9f91ca91cf13ce87c2eedfc7a083f4f279552084dd08fc477512\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:41:30 +0000\n    Ready:          True\n    Restart Count:  0\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-zwxlp (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       True\n  ContainersReady             True\n  PodScheduled                True\nVolumes:\n  kube-api-access-zwxlp:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type    Reason     Age   From               Message\n  ----    ------     ----  ----               -------\n  Normal  Scheduled  36s   default-scheduler  Successfully assigned web/storefront-854b845664-mlhvw to worker-2\n  Normal  Pulled     35s   kubelet            Container image \"nginx:1.27\" already present on machine\n  Normal  Created    19s   kubelet            Created container: nginx\n  Normal  Started    19s   kubelet            Started container nginx\n\n\nName:             storefront-854b845664-q8bl8\nNamespace:        web\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:41:13 +0000\nLabels:           app=storefront\n                  pod-template-hash=854b845664\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.1.9\nIPs:\n  IP:           10.42.1.9\nControlled By:  ReplicaSet/storefront-854b845664\nContainers:\n  nginx:\n    Container ID:   containerd://15f349d56812e4f0ebf0ebab27d4656b7a7f9a5f990a483f1a08ac13e8a69b3b\n    Image:          nginx:1.27\n    Image ID:       sha256:1e5f3c5b981a9f91ca91cf13ce87c2eedfc7a083f4f279552084dd08fc477512\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:41:30 +0000\n    Ready:          True\n    Restart Count:  0\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-jccw9 (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       True\n  ContainersReady             True\n  PodScheduled                True\nVolumes:\n  kube-api-access-jccw9:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type    Reason     Age   From               Message\n  ----    ------     ----  ----               -------\n  Normal  Scheduled  36s   default-scheduler  Successfully assigned web/storefront-854b845664-q8bl8 to worker-1\n  Normal  Pulled     35s   kubelet            Container image \"nginx:1.27\" already present on machine\n  Normal  Created    20s   kubelet            Created container: nginx\n  Normal  Started    19s   kubelet            Started container nginx\n\n\nName:             storefront-984868f7d-r69gc\nNamespace:        web\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:41:32 +0000\nLabels:           app=storefront\n                  pod-template-hash=984868f7d\nAnnotations:      <none>\nStatus:           Pending\nIP:               10.42.1.21\nIPs:\n  IP:           10.42.1.21\nControlled By:  ReplicaSet/storefront-984868f7d\nContainers:\n  nginx:\n    Container ID:\n    Image:          nginx:1.72\n    Image ID:\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Waiting\n      Reason:       ImagePullBackOff\n    Ready:          False\n    Restart Count:  0\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-dlqtv (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       False\n  ContainersReady             False\n  PodScheduled                True\nVolumes:\n  kube-api-access-dlqtv:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age               From               Message\n  ----     ------     ----              ----               -------\n  Normal   Scheduled  17s               default-scheduler  Successfully assigned web/storefront-984868f7d-r69gc to worker-1\n  Normal   BackOff    16s               kubelet            Back-off pulling image \"nginx:1.72\"\n  Warning  Failed     16s               kubelet            Error: ImagePullBackOff\n  Normal   Pulling    2s (x2 over 16s)  kubelet            Pulling image \"nginx:1.72\"\n  Warning  Failed     2s (x2 over 16s)  kubelet            Failed to pull image \"nginx:1.72\": rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/nginx:1.72\": failed to resolve reference \"docker.io/library/nginx:1.72\": docker.io/library/nginx:1.72: not found\n  Warning  Failed     2s (x2 over 16s)  kubelet            Error: ErrImagePull"
+    },
+    {
+      "command": "kubectl get deployment storefront -o wide",
+      "expect": "nginx:1.72",
+      "stage": 0,
+      "output": "NAME         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR\nstorefront   2/2     1            2           37s   nginx        nginx:1.72   app=storefront"
+    }
+  ],
+  "trap": {
+    "command": "kubectl create secret docker-registry regcred --docker-server=docker.io --docker-username=demo --docker-password=demo",
+    "note": "The secret is created and nothing changes. The registry said \"not found\", not \"unauthorized\".",
+    "output": "secret/regcred created"
+  },
+  "fix": ["kubectl set image deployment/storefront nginx=nginx:1.27"],
+  "verify": [],
+  "pass": {
+    "description": "storefront is back on nginx:1.27 with 2 ready pods and no pod left in ImagePullBackOff.",
+    "checks": [
+      {
+        "resource": "deployment/storefront",
+        "jsonpath": "{.spec.template.spec.containers[0].image}",
+        "equals": "nginx:1.27"
+      },
+      {
+        "resource": "deployment/storefront",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "2"
+      },
+      {
+        "resource": "deployment/storefront",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/storefront",
+        "jsonpath": "{.status.replicas}",
+        "equals": "2"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The event says \"docker.io/library/nginx:1.72: not found\". The tag has two digits swapped: 1.72 instead of 1.27. The site stayed up because a rolling update does not remove old pods until the new ones are ready.",
+    "fix": "Set the image to a tag that exists: nginx:1.27.",
+    "avoid": "Make the pipeline wait with kubectl rollout status and fail when it does not finish. Let the build write the tag, not a human."
+  },
+  "lesson": "\"not found\" and \"unauthorized\" are different problems. The pod event tells you which one you have."
+}
