@@ -1,0 +1,168 @@
+{
+  "id": "day05",
+  "day": 5,
+  "date": "2027-01-22",
+  "title": "The database pod that will not leave",
+  "brief": "You deleted orders-db-0 to move it to another node. That was 22 minutes ago. The pod is still in the list, now as Completed, and the StatefulSet shows 0/1. The database is down. You tried a force delete and kubectl timed out. Last week the team removed an old backup operator.",
+  "difficulty": "Intermediate",
+  "namespace": "orders",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "orders-db"
+      },
+      "spec": {
+        "clusterIP": "None",
+        "selector": {
+          "app": "orders-db"
+        },
+        "ports": [
+          {
+            "port": 5432
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": {
+        "name": "orders-db",
+        "labels": {
+          "app": "orders-db"
+        }
+      },
+      "spec": {
+        "serviceName": "orders-db",
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "orders-db"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "orders-db"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "postgres",
+                "image": "postgres:16",
+                "env": [
+                  {
+                    "name": "POSTGRES_PASSWORD",
+                    "value": "example"
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 5432
+                  }
+                ],
+                "readinessProbe": {
+                  "exec": {
+                    "command": ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+                  },
+                  "periodSeconds": 2
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "setup": [
+    "kubectl rollout status statefulset/orders-db --timeout=60s",
+    "kubectl patch pod orders-db-0 --type=merge -p '{\"metadata\":{\"finalizers\":[\"backup.example.com/snapshot\"]}}'",
+    "kubectl delete pod orders-db-0 --wait=false"
+  ],
+  "faults": [
+    {
+      "object": "pod/orders-db-0",
+      "path": "{.metadata.finalizers[0]}",
+      "current": "backup.example.com/snapshot",
+      "correct": "",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "Completed",
+      "stage": 0,
+      "output": "NAME          READY   STATUS      RESTARTS   AGE\norders-db-0   0/1     Completed   0          5s"
+    },
+    {
+      "command": "kubectl get pod orders-db-0 -o jsonpath='{.metadata.deletionTimestamp} {.metadata.finalizers}'",
+      "expect": "backup.example.com/snapshot",
+      "stage": 0,
+      "output": "2026-12-30T21:07:55Z [\"backup.example.com/snapshot\"]"
+    },
+    {
+      "command": "kubectl get pod orders-db-0 -o yaml",
+      "expect": "finalizers",
+      "stage": 0,
+      "output": "apiVersion: v1\nkind: Pod\nmetadata:\n  creationTimestamp: \"2026-12-30T21:07:22Z\"\n  deletionGracePeriodSeconds: 30\n  deletionTimestamp: \"2026-12-30T21:07:55Z\"\n  finalizers:\n  - backup.example.com/snapshot\n  generateName: orders-db-\n  generation: 2\n  labels:\n    app: orders-db\n    apps.kubernetes.io/pod-index: \"0\"\n    controller-revision-hash: orders-db-74696c4489\n    statefulset.kubernetes.io/pod-name: orders-db-0\n  name: orders-db-0\n  namespace: orders\n  ownerReferences:\n  - apiVersion: apps/v1\n    blockOwnerDeletion: true\n    controller: true\n    kind: StatefulSet\n    name: orders-db\n    uid: 14931009-ee26-41d1-b999-676d0d485ea3\n  resourceVersion: \"16129\"\n  uid: 8eb2125b-3d46-4cc7-b180-915999c8a5dd\nspec:\n  containers:\n  - env:\n    - name: POSTGRES_PASSWORD\n      value: example\n    image: postgres:16\n    imagePullPolicy: IfNotPresent\n    name: postgres\n    ports:\n    - containerPort: 5432\n      protocol: TCP\n    readinessProbe:\n      exec:\n        command:\n        - pg_isready\n        - -h\n        - 127.0.0.1\n        - -U\n        - postgres\n      failureThreshold: 3\n      periodSeconds: 2\n      successThreshold: 1\n      timeoutSeconds: 1\n    resources: {}\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-77m85\n      readOnly: true\n  dnsPolicy: ClusterFirst\n  enableServiceLinks: true\n  hostname: orders-db-0\n  nodeName: worker-1\n  preemptionPolicy: PreemptLowerPriority\n  priority: 0\n  restartPolicy: Always\n  schedulerName: default-scheduler\n  securityContext: {}\n  serviceAccount: default\n  serviceAccountName: default\n  subdomain: orders-db\n  terminationGracePeriodSeconds: 30\n  tolerations:\n  - effect: NoExecute\n    key: node.kubernetes.io/not-ready\n    operator: Exists\n    tolerationSeconds: 300\n  - effect: NoExecute\n    key: node.kubernetes.io/unreachable\n    operator: Exists\n    tolerationSeconds: 300\n  volumes:\n  - name: kube-api-access-77m85\n    projected:\n      defaultMode: 420\n      sources:\n      - serviceAccountToken:\n          expirationSeconds: 3607\n          path: token\n      - configMap:\n          items:\n          - key: ca.crt\n            path: ca.crt\n          name: kube-root-ca.crt\n      - downwardAPI:\n          items:\n          - fieldRef:\n              apiVersion: v1\n              fieldPath: metadata.namespace\n            path: namespace\nstatus:\n  conditions:\n  - lastProbeTime: null\n    lastTransitionTime: \"2026-12-30T21:07:27Z\"\n    status: \"False\"\n    type: PodReadyToStartContainers\n  - lastProbeTime: null\n    lastTransitionTime: \"2026-12-30T21:07:22Z\"\n    reason: PodCompleted\n    status: \"True\"\n    type: Initialized\n  - lastProbeTime: null\n    lastTransitionTime: \"2026-12-30T21:07:27Z\"\n    reason: PodCompleted\n    status: \"False\"\n    type: Ready\n  - lastProbeTime: null\n    lastTransitionTime: \"2026-12-30T21:07:27Z\"\n    reason: PodCompleted\n    status: \"False\"\n    type: ContainersReady\n  - lastProbeTime: null\n    lastTransitionTime: \"2026-12-30T21:07:22Z\"\n    status: \"True\"\n    type: PodScheduled\n  containerStatuses:\n  - containerID: containerd://3906109234941c8d04c67c908dee8f06c81cc6ddca2f4a753ea701278bf32a11\n    image: docker.io/library/postgres:16\n    imageID: sha256:ed7ec702e8139f8857382358c4cdd18602c4f57bfc30e03d7f53ddc1ca3fe4e5\n    lastState: {}\n    name: postgres\n    ready: false\n    resources: {}\n    restartCount: 0\n    started: false\n    state:\n      terminated:\n        containerID: containerd://3906109234941c8d04c67c908dee8f06c81cc6ddca2f4a753ea701278bf32a11\n        exitCode: 0\n        finishedAt: \"2026-12-30T21:07:26Z\"\n        reason: Completed\n        startedAt: \"2026-12-30T21:07:23Z\"\n    user:\n      linux:\n        gid: 0\n        supplementalGroups:\n        - 0\n        uid: 0\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-77m85\n      readOnly: true\n      recursiveReadOnly: Disabled\n  hostIP: 172.18.0.4\n  hostIPs:\n  - ip: 172.18.0.4\n  phase: Succeeded\n  podIP: 10.42.1.159\n  podIPs:\n  - ip: 10.42.1.159\n  qosClass: BestEffort\n  startTime: \"2026-12-30T21:07:22Z\""
+    },
+    {
+      "command": "kubectl get statefulset orders-db",
+      "expect": "0/1",
+      "stage": 0,
+      "output": "NAME        READY   AGE\norders-db   0/1     5s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl delete pod orders-db-0 --grace-period=0 --force --timeout=5s",
+    "note": "Force delete skips the grace period. It does not skip finalizers, so the pod object is still there.",
+    "output": "Warning: Immediate deletion does not wait for confirmation that the running resource has been terminated. The resource may continue to run on the cluster indefinitely.\npod \"orders-db-0\" force deleted\nerror: timed out waiting for the condition on pods/orders-db-0"
+  },
+  "fix": ["kubectl patch pod orders-db-0 --type=merge -p '{\"metadata\":{\"finalizers\":null}}'"],
+  "verify": [],
+  "pass": {
+    "description": "The old pod object is gone and the StatefulSet has a new ready orders-db-0 with no finalizer.",
+    "checks": [
+      {
+        "resource": "pod/orders-db-0",
+        "jsonpath": "{.metadata.finalizers}",
+        "equals": ""
+      },
+      {
+        "resource": "pod/orders-db-0",
+        "jsonpath": "{.metadata.deletionTimestamp}",
+        "equals": ""
+      },
+      {
+        "resource": "statefulset/orders-db",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The pod has the finalizer backup.example.com/snapshot. The old backup operator put it there and is supposed to remove it after a snapshot. The operator is gone, so nobody ever will. The API server keeps the object, and the StatefulSet cannot reuse the name. Since the container has already stopped, current versions print Completed here. Older clusters print Terminating.",
+    "fix": "First check that you do not need the cleanup that the finalizer stands for (here: a last snapshot). Then remove the finalizer with kubectl patch.",
+    "avoid": "Before you remove an operator, look for objects that still have its finalizers. Remove those first, the operator last."
+  },
+  "lesson": "A finalizer is a promise that some controller will clean up. If the controller is gone, the object stays forever."
+}

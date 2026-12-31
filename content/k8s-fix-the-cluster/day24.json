@@ -1,0 +1,163 @@
+{
+  "id": "day24",
+  "day": 24,
+  "date": "2027-02-10",
+  "title": "The drain that never ends",
+  "brief": "You drain worker-1 to patch the kernel. kubectl tries to evict one auth-api pod every 5 seconds and never succeeds. auth-api has 2 replicas and a PodDisruptionBudget. If auth-api goes down, nobody can log in.",
+  "difficulty": "Intermediate",
+  "namespace": "auth",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "auth-api",
+        "labels": {
+          "app": "auth-api"
+        }
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "auth-api"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "auth-api"
+            }
+          },
+          "spec": {
+            "topologySpreadConstraints": [
+              {
+                "maxSkew": 1,
+                "topologyKey": "kubernetes.io/hostname",
+                "whenUnsatisfiable": "ScheduleAnyway",
+                "labelSelector": {
+                  "matchLabels": {
+                    "app": "auth-api"
+                  }
+                }
+              }
+            ],
+            "containers": [
+              {
+                "name": "api",
+                "image": "nginx:1.27"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "policy/v1",
+      "kind": "PodDisruptionBudget",
+      "metadata": {
+        "name": "auth-api"
+      },
+      "spec": {
+        "minAvailable": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "auth-api"
+          }
+        }
+      }
+    }
+  ],
+  "setup": ["kubectl rollout status deployment/auth-api --timeout=60s"],
+  "faults": [
+    {
+      "object": "pdb/auth-api",
+      "path": "{.spec.minAvailable}",
+      "current": "2",
+      "correct": "",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data --timeout=15s",
+      "expect": "Cannot evict pod as it would violate the pod's disruption budget.",
+      "stage": 0,
+      "output": "node/worker-1 cordoned\nWarning: ignoring DaemonSet-managed Pods: kube-system/svclb-traefik-789830e2-csmf4\nevicting pod kube-system/helm-install-traefik-mrg8s\nevicting pod kube-system/helm-install-traefik-crd-zcf5l\nevicting pod auth/auth-api-76cfc76994-97f6t\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\npod/helm-install-traefik-mrg8s evicted\npod/helm-install-traefik-crd-zcf5l evicted\nevicting pod auth/auth-api-76cfc76994-97f6t\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\nevicting pod auth/auth-api-76cfc76994-97f6t\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\nevicting pod auth/auth-api-76cfc76994-97f6t\nThere are pending pods in node \"worker-1\" when an error occurred: error when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\": global timeout reached: 15s\npod/auth-api-76cfc76994-97f6t\nerror: unable to drain node \"worker-1\" due to error: error when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\": global timeout reached: 15s, continuing command...\nThere are pending nodes to be drained:\n worker-1\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\": global timeout reached: 15s"
+    },
+    {
+      "command": "kubectl get pdb",
+      "expect": "auth-api",
+      "stage": 0,
+      "output": "NAME       MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE\nauth-api   2               N/A               0                     16s"
+    },
+    {
+      "command": "kubectl describe pdb auth-api",
+      "expect": "Allowed disruptions:  0",
+      "stage": 0,
+      "output": "Name:           auth-api\nNamespace:      auth\nMin available:  2\nSelector:       app=auth-api\nStatus:\n    Allowed disruptions:  0\n    Current:              2\n    Desired:              2\n    Total:                2\nEvents:                   <none>"
+    },
+    {
+      "command": "kubectl get deployment auth-api",
+      "expect": "2/2",
+      "stage": 0,
+      "output": "NAME       READY   UP-TO-DATE   AVAILABLE   AGE\nauth-api   2/2     2            2           17s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data --force --timeout=10s",
+    "note": "--force is for pods that no controller manages. It does not skip a PodDisruptionBudget, so the drain still waits.",
+    "output": "node/worker-1 already cordoned\nWarning: ignoring DaemonSet-managed Pods: kube-system/svclb-traefik-789830e2-csmf4\nevicting pod auth/auth-api-76cfc76994-97f6t\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\nevicting pod auth/auth-api-76cfc76994-97f6t\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.\nevicting pod auth/auth-api-76cfc76994-97f6t\nThere are pending pods in node \"worker-1\" when an error occurred: error when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\": global timeout reached: 10s\npod/auth-api-76cfc76994-97f6t\nerror: unable to drain node \"worker-1\" due to error: error when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\": global timeout reached: 10s, continuing command...\nThere are pending nodes to be drained:\n worker-1\nerror when evicting pods/\"auth-api-76cfc76994-97f6t\" -n \"auth\": global timeout reached: 10s",
+    "expect": "Cannot evict pod as it would violate the pod's disruption budget."
+  },
+  "fix": [
+    "kubectl patch pdb auth-api --type=merge -p '{\"spec\":{\"minAvailable\":null,\"maxUnavailable\":1}}'"
+  ],
+  "verify": [
+    {
+      "command": "kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data --timeout=60s",
+      "expect": "node/worker-1 drained"
+    }
+  ],
+  "pass": {
+    "description": "The PDB allows 1 disruption and still exists, so the drain can move one pod at a time.",
+    "checks": [
+      {
+        "resource": "pdb/auth-api",
+        "jsonpath": "{.status.disruptionsAllowed}",
+        "atLeast": "1"
+      },
+      {
+        "resource": "deployment/auth-api",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "2"
+      },
+      {
+        "resource": "deployment/auth-api",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The PDB says minAvailable: 2 and there are 2 replicas. So 0 pods may go, ever. The PDB does exactly what somebody asked for. It just makes maintenance impossible.",
+    "fix": "Change the PDB from minAvailable: 2 to maxUnavailable: 1. You can also scale to 3 replicas first.",
+    "avoid": "Prefer maxUnavailable, because it still works when the number of replicas changes. Alert on PDBs with 0 allowed disruptions while all pods are healthy."
+  },
+  "lesson": "minAvailable equal to replicas means \"never touch this app\". Your next node upgrade will find it."
+}

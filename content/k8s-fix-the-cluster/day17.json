@@ -1,0 +1,175 @@
+{
+  "id": "day17",
+  "day": 17,
+  "date": "2027-02-03",
+  "title": "The Role says yes, the API says no",
+  "brief": "The CI job cannot deploy to prod. The API answers Forbidden for the ServiceAccount ci/deployer. The Role has deployments with get, list, watch, patch and update. The RoleBinding points to the right ServiceAccount. Somebody suggests cluster-admin, \"just for tonight\".",
+  "difficulty": "Intermediate",
+  "namespace": "prod",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "name": "deployer",
+        "namespace": "ci"
+      }
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "deployer"
+      },
+      "rules": [
+        {
+          "apiGroups": [""],
+          "resources": ["deployments"],
+          "verbs": ["get", "list", "watch", "patch", "update"]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "deployer"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "deployer"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "deployer",
+          "namespace": "ci"
+        }
+      ]
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "web",
+        "labels": {
+          "app": "web"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "web"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "web"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "nginx",
+                "image": "nginx:1.27"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "role/deployer",
+      "path": "{.rules[0].apiGroups[0]}",
+      "current": "",
+      "correct": "apps",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get deployments --as=system:serviceaccount:ci:deployer",
+      "expect": "deployments.apps is forbidden: User \"system:serviceaccount:ci:deployer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"prod\"",
+      "stage": 0,
+      "output": "Error from server (Forbidden): deployments.apps is forbidden: User \"system:serviceaccount:ci:deployer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"prod\""
+    },
+    {
+      "command": "kubectl auth can-i patch deployments --as=system:serviceaccount:ci:deployer",
+      "expect": "no",
+      "stage": 0,
+      "output": "no"
+    },
+    {
+      "command": "kubectl describe role deployer",
+      "expect": "deployments",
+      "stage": 0,
+      "output": "Name:         deployer\nLabels:       <none>\nAnnotations:  <none>\nPolicyRule:\n  Resources    Non-Resource URLs  Resource Names  Verbs\n  ---------    -----------------  --------------  -----\n  deployments  []                 []              [get list watch patch update]"
+    },
+    {
+      "command": "kubectl get role deployer -o yaml",
+      "expect": "apiGroups",
+      "stage": 0,
+      "output": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"kind\":\"Role\",\"metadata\":{\"annotations\":{},\"name\":\"deployer\",\"namespace\":\"prod\"},\"rules\":[{\"apiGroups\":[\"\"],\"resources\":[\"deployments\"],\"verbs\":[\"get\",\"list\",\"watch\",\"patch\",\"update\"]}]}\n  creationTimestamp: \"2026-12-30T20:42:14Z\"\n  name: deployer\n  namespace: prod\n  resourceVersion: \"2749\"\n  uid: 3a96a935-041c-4c70-ac8d-db9fca9a9b07\nrules:\n- apiGroups:\n  - \"\"\n  resources:\n  - deployments\n  verbs:\n  - get\n  - list\n  - watch\n  - patch\n  - update"
+    },
+    {
+      "command": "kubectl api-resources --api-group=apps",
+      "expect": "deployments",
+      "stage": 0,
+      "output": "NAME                  SHORTNAMES   APIVERSION   NAMESPACED   KIND\ncontrollerrevisions                apps/v1      true         ControllerRevision\ndaemonsets            ds           apps/v1      true         DaemonSet\ndeployments           deploy       apps/v1      true         Deployment\nreplicasets           rs           apps/v1      true         ReplicaSet\nstatefulsets          sts          apps/v1      true         StatefulSet"
+    }
+  ],
+  "trap": {
+    "command": "kubectl create rolebinding deployer-2 --role=deployer --serviceaccount=ci:deployer",
+    "note": "The binding was never the problem. A second binding to the same broken Role gives the same zero permissions.",
+    "output": "rolebinding.rbac.authorization.k8s.io/deployer-2 created"
+  },
+  "fix": [
+    "kubectl patch role deployer --type=json -p='[{\"op\":\"replace\",\"path\":\"/rules/0/apiGroups\",\"value\":[\"apps\"]}]'"
+  ],
+  "verify": [
+    {
+      "command": "kubectl auth can-i patch deployments --as=system:serviceaccount:ci:deployer",
+      "expect": "yes"
+    },
+    {
+      "command": "kubectl auth can-i delete nodes --as=system:serviceaccount:ci:deployer",
+      "expect": "no"
+    }
+  ],
+  "pass": {
+    "description": "The deployer ServiceAccount can patch deployments in prod, and only through a namespaced Role.",
+    "checks": [
+      {
+        "resource": "role/deployer",
+        "jsonpath": "{.rules[0].apiGroups[*]}",
+        "contains": "apps"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The rule has apiGroups: [\"\"], the core group, which has pods, services and configmaps. Deployments live in the apps group. So the rule allows a resource that does not exist, and Kubernetes does not complain. The hint is in both outputs: the error says deployments.apps, the Role says only deployments.",
+    "fix": "Change apiGroups to [\"apps\"] in the Role.",
+    "avoid": "Test permissions with kubectl auth can-i --as in CI. Create roles with kubectl create role --resource=deployments.apps, and kubectl fills in the right group for you."
+  },
+  "lesson": "RBAC never warns you about a rule that matches nothing. Compare the API group in the error with the one in the Role."
+}
