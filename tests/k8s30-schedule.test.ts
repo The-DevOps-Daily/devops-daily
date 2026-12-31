@@ -80,8 +80,11 @@ describe('30 Days of Kubernetes build-time lock', () => {
     expect(openAtBuild(3, at('2027-01-19T23:40:00Z'))).toBe(true);
   });
 
-  it('opens every day on preview builds of other branches', () => {
+  it('opens every day only for an explicit review build, not public branch previews', () => {
     vi.stubEnv('CF_PAGES_BRANCH', 'feat-k8s30');
+    vi.stubEnv('K8S30_PREVIEW', '');
+    expect(openAtBuild(30, at('2026-12-31T00:00:00Z'))).toBe(false);
+    vi.stubEnv('K8S30_PREVIEW', '1');
     expect(openAtBuild(30, at('2026-12-31T00:00:00Z'))).toBe(true);
   });
 

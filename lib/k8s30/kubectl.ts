@@ -14,6 +14,7 @@ import type {
 } from './types';
 import {
   CLUSTER_SCOPED,
+  MAX_REPLICAS,
   allFaultsResolved,
   compareCheck,
   computeStage,
@@ -25,6 +26,7 @@ import {
   podReady,
   podView,
   reconcile,
+  removePod,
   resourceName,
   serviceIp,
   serviceEndpoints,
@@ -642,6 +644,8 @@ function cmdRolloutRead(state: ClusterState, a: Args, action: string): string {
   const ns = namespaceOf(state, a);
   const [k, n] = (a.pos[1] ?? '').includes('/') ? a.pos[1].split('/') : [a.pos[1], a.pos[2]];
   const kind = kindOf(k ?? '') ?? 'Deployment';
+  if (kind !== 'Deployment')
+    return `error: ${action === 'history' ? 'rollout history' : 'rollout status'} is only modelled for Deployments here`;
   const obj = n ? viewObject(state, kind, n, ns) : undefined;
   if (!obj) return notFound(kind, n ?? '');
   if (action === 'history') {
@@ -929,6 +933,8 @@ function validateUpdate(state: ClusterState, before: KubeObject, after: KubeObje
 }
 
 function replaceObject(state: ClusterState, before: KubeObject, after: KubeObject): string | null {
+  // Like the API server: spec.paused is omitted when false.
+  if (after.kind === 'Deployment' && after.spec?.paused === false) delete after.spec.paused;
   if (before.kind === 'Pod') {
     const pod = state.pods.find(
       (p) => p.name === before.metadata.name && p.namespace === before.metadata.namespace
@@ -1092,6 +1098,11 @@ function cmdScale(state: ClusterState, a: Args): Mutation {
         'error: The --replicas=COUNT flag is required, and COUNT must be greater than or equal to 0',
       error: true,
     };
+  if (n > MAX_REPLICAS)
+    return {
+      output: `error: this lab runs at most ${MAX_REPLICAS} replicas per workload`,
+      error: true,
+    };
   if (
     !('replicas' in (r.obj.spec ?? {})) &&
     !['Deployment', 'StatefulSet', 'ReplicaSet'].includes(r.kind)
@@ -1253,7 +1264,7 @@ function cmdDrain(state: ClusterState, a: Args): Mutation {
       failures.push(pod.name);
       continue;
     }
-    state.pods = state.pods.filter((p) => p !== pod);
+    removePod(state, pod);
     lines.push(`pod/${pod.name} evicted`);
     reconcile(state);
   }
@@ -1571,6 +1582,11 @@ function cmdRollout(state: ClusterState, a: Args): Mutation {
   const r = resolveOne(state, sub);
   if (typeof r === 'string') return { output: r, error: true };
   const label = `${typeName(r.kind)}/${r.name}`;
+  if (!['Deployment', 'StatefulSet'].includes(r.kind))
+    return {
+      output: `error: ${resourceName(r.kind)} "${r.name}" ${action === 'undo' ? 'rollback' : action === 'restart' ? 'restarting' : action === 'pause' ? 'pausing' : 'resuming'} is not supported`,
+      error: true,
+    };
   const next = clone(r.obj);
   if (action === 'restart') {
     if (r.obj.spec.paused)
@@ -1928,12 +1944,32 @@ function sameCommand(a: string, b: string): boolean {
   return norm(a) === norm(b);
 }
 
-/** Runs one line. The state passed in is not changed. */
+/**
+ * Runs one line. The state passed in is not changed. A visitor can type
+ * anything: a command the model cannot handle leaves the cluster as it was.
+ */
 export function runCommand(
   input: ClusterState,
   line: string,
   opts: { tick?: boolean } = {}
 ): RunResult {
+  try {
+    const result = runLine(input, line, opts);
+    // Everything the page reads from the new state must work before it is kept.
+    for (const pod of result.state.pods) podView(result.state, pod);
+    evaluatePass(result.state);
+    return result;
+  } catch {
+    return {
+      state: input,
+      output:
+        'error: the lab could not apply that. The cluster is unchanged; try kubectl patch, set or apply.',
+      error: true,
+    };
+  }
+}
+
+function runLine(input: ClusterState, line: string, opts: { tick?: boolean }): RunResult {
   const text = line.trim();
   if (!text) return { state: input, output: '', error: false };
   if (text === 'clear') return { state: input, output: '', error: false, clear: true };
@@ -1971,6 +2007,20 @@ export function runCommand(
     };
 
   const a = parseArgs(words.slice(1));
+  const dryRun = a.flags['dry-run'];
+  if (dryRun !== undefined && dryRun !== 'none' && isMutating(a.verb, a)) {
+    // Validated and printed, never stored.
+    const scratch = clone(state);
+    const r = runKubectl(scratch, words.slice(1));
+    const tag = dryRun === 'server' ? ' (server dry run)' : ' (dry run)';
+    const output = r.error
+      ? r.output
+      : r.output
+          .split('\n')
+          .map((l) => (l ? `${l}${tag}` : l))
+          .join('\n');
+    return { state, output, error: r.error };
+  }
   const mutating = isMutating(a.verb, a);
   const before = snapshot(state);
   const cleanBefore = state.clean;
@@ -2368,7 +2418,8 @@ export interface CheckResult {
 function resourceFor(state: ClusterState, resource: string): Json {
   const words = shellWords(resource);
   const a = parseArgs(['get', ...words]);
-  const ns = namespaceOf(state, a);
+  // The scenario's namespace, whatever the visitor switched kubectl to.
+  const ns = flag(a, 'namespace') ?? state.scenario.namespace;
   const first = a.pos[0] ?? '';
   if (first.includes('/')) {
     const [k, n] = first.split('/');
@@ -2386,5 +2437,14 @@ export function evaluatePass(state: ClusterState): { passed: boolean; results: C
     const actual = obj ? jsonpath(obj, check.jsonpath) : '';
     return { check, actual, ok: compareCheck(actual, check) };
   });
+  // Permissions are checked as the API server would answer them, not only the Role.
+  for (const v of state.scenario.verify) {
+    const words = shellWords(v.command);
+    if (words[1] !== 'auth' || words[2] !== 'can-i') continue;
+    const a = parseArgs(words.slice(1));
+    const actual = cmdAuth({ ...state, namespace: state.scenario.namespace }, a);
+    const check = { resource: 'kubectl auth can-i', jsonpath: v.command, equals: v.expect };
+    results.push({ check, actual, ok: actual === v.expect });
+  }
   return { passed: results.every((r) => r.ok), results };
 }

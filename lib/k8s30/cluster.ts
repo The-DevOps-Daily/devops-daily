@@ -208,6 +208,11 @@ function podRequest(template: PodTemplate, resource: string): number | null {
   return total;
 }
 
+/** More replicas than this would only slow the browser down. */
+export const MAX_REPLICAS = 20;
+const replicasOf = (obj: KubeObject) =>
+  Math.max(0, Math.min(MAX_REPLICAS, Number(obj.spec?.replicas ?? 1) || 0));
+
 export const livePods = (state: ClusterState) => state.pods.filter((p) => !p.deleting && !p.failed);
 
 // --- Faults ---------------------------------------------------------------
@@ -240,13 +245,44 @@ function refKey(resource: string): string {
   return `${kindOf(kindPart ?? '') ?? kindPart}/${name ?? ''}`;
 }
 
+/** "host[:port]" of a URL, for checks such as "contains payments-api.finance". */
+function urlAuthority(token: string): { host: string; port: string } | null {
+  const m = /^[a-z]+:\/\/([^/:?#]+)(?::(\d+))?/i.exec(token);
+  return m ? { host: m[1], port: m[2] ?? '' } : null;
+}
+
+/**
+ * "contains" matches a whole value, never part of one: "storefront" is not in
+ * "storefront-old". In a URL it matches the host and port, so
+ * "payments-api.finance" matches http://payments-api.finance and its FQDN.
+ */
+function containsValue(actual: string, want: string): boolean {
+  const [wantHost, wantPort = ''] = want.split(':');
+  return actual.split(/\s+/).some((token) => {
+    if (token === want) return true;
+    const url = urlAuthority(token);
+    if (!url) return false;
+    const hostOk = url.host === wantHost || url.host.startsWith(`${wantHost}.`);
+    return hostOk && (!wantPort || url.port === wantPort);
+  });
+}
+
+function probeSeconds(text: string): number {
+  try {
+    const p = JSON.parse(text);
+    return (p.initialDelaySeconds ?? 0) + (p.failureThreshold ?? 3) * (p.periodSeconds ?? 10);
+  } catch {
+    return NaN;
+  }
+}
+
 export function compareCheck(
   actual: string,
-  check: Pick<PassCheck, 'equals' | 'atLeast' | 'contains' | 'atMostItems'>
+  check: Pick<PassCheck, 'equals' | 'atLeast' | 'contains' | 'atMostItems' | 'probeSecondsAtLeast'>
 ): boolean {
   const value = actual.trim();
   if (check.equals !== undefined) return value === check.equals;
-  if (check.contains !== undefined) return value.includes(check.contains);
+  if (check.contains !== undefined) return containsValue(value, check.contains);
   if (check.atLeast !== undefined) {
     const a = parseQuantity(value);
     const b = parseQuantity(check.atLeast);
@@ -254,6 +290,8 @@ export function compareCheck(
   }
   if (check.atMostItems !== undefined)
     return (value ? value.split(/\s+/).length : 0) <= check.atMostItems;
+  if (check.probeSecondsAtLeast !== undefined)
+    return probeSeconds(value) >= check.probeSecondsAtLeast;
   return false;
 }
 
@@ -678,7 +716,7 @@ function reconcileDeployment(state: ClusterState, dep: KubeObject): boolean {
   }
   const template = state.rolled[key];
   const hash = templateHash(state, template);
-  const replicas = dep.spec.replicas ?? 1;
+  const replicas = replicasOf(dep);
   const owner = { kind: 'Deployment' as const, name: dep.metadata.name };
   const mine = () =>
     state.pods.filter(
@@ -701,7 +739,7 @@ function reconcileDeployment(state: ClusterState, dep: KubeObject): boolean {
         const drop = [...fresh].sort(
           (a, b) => Number(podReady(state, a)) - Number(podReady(state, b)) || b.seq - a.seq
         )[0];
-        state.pods = state.pods.filter((p) => p !== drop);
+        removePod(state, drop);
         changed = true;
       }
     } else {
@@ -714,13 +752,13 @@ function reconcileDeployment(state: ClusterState, dep: KubeObject): boolean {
         const readyFresh = fresh.filter((p) => podReady(state, p)).length;
         const notReadyOld = old.filter((p) => !podReady(state, p));
         if (notReadyOld.length) {
-          state.pods = state.pods.filter((p) => p !== notReadyOld[0]);
+          removePod(state, notReadyOld[0]);
           changed = true;
         } else {
           const available = readyFresh + old.length;
           if (available - 1 >= replicas - maxUnavailable && old.length) {
             const drop = [...old].sort((a, b) => a.seq - b.seq)[0];
-            state.pods = state.pods.filter((p) => p !== drop);
+            removePod(state, drop);
             changed = true;
           }
         }
@@ -734,7 +772,7 @@ function reconcileDeployment(state: ClusterState, dep: KubeObject): boolean {
 
 function reconcileStatefulSet(state: ClusterState, sts: KubeObject): boolean {
   const ns = nsOf(state, sts);
-  const replicas = sts.spec.replicas ?? 1;
+  const replicas = replicasOf(sts);
   const template = sts.spec.template;
   const owner = { kind: 'StatefulSet' as const, name: sts.metadata.name };
   let changed = false;
@@ -760,11 +798,18 @@ function reconcileStatefulSet(state: ClusterState, sts: KubeObject): boolean {
       p.namespace === ns &&
       Number(p.name.slice(owner.name.length + 1)) >= replicas
   );
-  if (extra.length) {
-    state.pods = state.pods.filter((p) => !extra.includes(p));
+  for (const pod of extra) {
+    if (pod.deleting) continue;
+    removePod(state, pod);
     changed = true;
   }
   return changed;
+}
+
+/** Deletes a pod; one with finalizers stays, Terminating, until they are removed. */
+export function removePod(state: ClusterState, pod: SimPod) {
+  if (pod.finalizers.length) pod.deleting = true;
+  else state.pods = state.pods.filter((p) => p !== pod);
 }
 
 function jobTemplate(cron: KubeObject): PodTemplate {
@@ -1019,8 +1064,18 @@ export function hpaStatus(state: ClusterState, hpa: KubeObject): Json {
     ns
   );
   const containers = target?.spec?.template?.spec?.containers ?? [];
+  // Utilization is measured on the running pods, so their requests count.
+  const pods = target
+    ? state.pods.filter(
+        (p) =>
+          p.owner.name === target.metadata.name && p.namespace === ns && !p.deleting && !p.failed
+      )
+    : [];
   const hasRequests =
-    containers.length > 0 && containers.every((c: Json) => c.resources?.requests?.cpu);
+    pods.length > 0 &&
+    pods.every((p) =>
+      (p.template.spec?.containers ?? []).every((c: Json) => c.resources?.requests?.cpu)
+    );
   const replicas = target ? (target.spec.replicas ?? 1) : 0;
   return {
     currentReplicas: replicas,

@@ -19,15 +19,14 @@ export function getK8s30Scenarios(): K8sScenario[] {
   return cache;
 }
 
-// Same rule as the Advent of Postgres days: a build up to 20 minutes before a
-// day opens includes it (a rebuild just before 00:00 UTC publishes it on
-// time; the browser still waits for 00:00). Preview builds of other branches
-// include every day, for review.
+// A build up to 20 minutes before a day opens includes it, so the rebuild
+// just before 00:00 UTC (.github/workflows/k8s30-rebuild.yml) publishes it on
+// time; the browser still waits for 00:00. Branch previews are public URLs,
+// so they open every day only with K8S30_PREVIEW=1 (a local review build).
 const BUILD_LEAD_MS = 20 * 60 * 1000;
 
 export function isPreviewBuild(): boolean {
-  const branch = process.env.CF_PAGES_BRANCH;
-  return process.env.K8S30_PREVIEW === '1' || (!!branch && branch !== 'main');
+  return process.env.K8S30_PREVIEW === '1';
 }
 
 export function openAtBuild(day: number, now = Date.now()): boolean {

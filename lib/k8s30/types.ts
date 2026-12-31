@@ -37,6 +37,8 @@ export interface PassCheck {
   atLeast?: string;
   contains?: string;
   atMostItems?: number;
+  /** A probe object: initialDelaySeconds + failureThreshold x periodSeconds, with Kubernetes defaults. */
+  probeSecondsAtLeast?: number;
 }
 
 export interface ScenarioFault {

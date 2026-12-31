@@ -140,6 +140,16 @@
         "resource": "deployment/invoice-api",
         "jsonpath": "{.status.updatedReplicas}",
         "equals": "1"
+      },
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.spec.template.spec.containers[0].startupProbe.httpGet.port}",
+        "equals": "8080"
+      },
+      {
+        "resource": "deployment/invoice-api",
+        "jsonpath": "{.spec.template.spec.containers[0].startupProbe}",
+        "probeSecondsAtLeast": 45
       }
     ]
   },
