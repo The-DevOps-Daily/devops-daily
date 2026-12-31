@@ -11,6 +11,7 @@ import { getAllAdventDays } from '../lib/advent.js';
 import { getAllGames } from '../lib/games.js';
 import { CATEGORY_LABEL, TOOLS } from '../lib/tools.js';
 import { getAllDatasets } from '../lib/datasets/index.js';
+import { K8S30_TITLE } from '../lib/k8s30/schedule.js';
 import { insertStaticRedirects } from './redirects-order.js';
 import {
   buildContentCoverSvg,
@@ -275,6 +276,17 @@ async function collectItems(): Promise<CoverItem[]> {
       ogSuffix: true,
     });
   }
+  // The /challenges/kubernetes-30 hub is a page, not a content/challenges file.
+  items.push({
+    type: 'challenge',
+    slug: 'kubernetes-30',
+    title: K8S30_TITLE,
+    category: 'Kubernetes',
+    topicCategory: 'Kubernetes',
+    coverArt: 'blueprint',
+    directory: 'challenges',
+    ogSuffix: true,
+  });
   for (const flashcard of await readJsonDirectory('content/flashcards')) {
     items.push({
       type: 'flashcard',

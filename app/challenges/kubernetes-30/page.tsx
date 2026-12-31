@@ -9,7 +9,7 @@ import { K8S30_DAYS, K8S30_HUB, K8S30_TITLE } from '@/lib/k8s30/schedule';
 const description =
   'A broken Kubernetes cluster a day for 30 days, from 18 January 2027. Find the cause with kubectl in your browser, fix it, and keep your streak.';
 const image = {
-  url: '/images/games/kubernetes-terminal-simulator-og.jpg',
+  url: '/images/challenges/kubernetes-30-og.jpg',
   width: 1200,
   height: 630,
   alt: K8S30_TITLE,
