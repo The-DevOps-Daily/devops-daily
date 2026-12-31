@@ -182,6 +182,12 @@ html:not([data-signed-in]) .account-in-hint {
   display: none !important;
 }
 
+/* "Save your progress" (components/save-progress-prompt.tsx) after a dismissal,
+   from localStorage by an inline script in the page head. */
+html[data-save-prompt-off] .save-progress-prompt {
+  display: none !important;
+}
+
 /* Simulator pages (components/games/sim-focus.tsx) open as a landing page.
    Start, or the inline script in the page head for a #play link, sets
    html[data-sim-focus]: the site chrome and the landing page (data-sim-chrome)

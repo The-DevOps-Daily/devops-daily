@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { freePlanFeatures } from '@/lib/pro/free-account';
 import { money, type ProPricing } from '@/lib/pro/pricing';
 import { learnUrl } from '@/lib/pro-sync/account';
 import { useAccount } from '@/hooks/use-account';
@@ -118,7 +119,7 @@ export function ProPricingTable({ pricing }: { pricing: ProPricing }) {
           note="No card needed."
           cta={account ? 'Go to your dashboard' : 'Start free'}
           href={learnUrl(account ? '/dashboard' : '/signup')}
-          features={free.features}
+          features={freePlanFeatures(free.features)}
           primary={!account}
         />
         <Plan
