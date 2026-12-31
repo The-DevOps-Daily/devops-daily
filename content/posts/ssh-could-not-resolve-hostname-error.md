@@ -282,6 +282,8 @@ ssh -v user@example.server
 
 The verbose output shows you exactly what hostname SSH is trying to resolve and whether it's reading from your SSH config.
 
+If the name resolves and the connection opens but you get `Permission denied (publickey)` instead, the problem is the key, not DNS. Our guide to [debugging Permission denied (publickey) with ssh -v](/posts/ssh-permission-denied-publickey) shows which debug lines point to each cause.
+
 ## Testing Name Resolution
 
 :::tip
