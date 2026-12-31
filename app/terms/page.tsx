@@ -178,10 +178,9 @@ export default function TermsPage() {
         <h2>11. Governing Law</h2>
         <p>
           These Terms are governed by the laws that apply where the operator of DevOps Daily is
-          based. This does not limit any consumer rights you have under the laws of the country where
-          you live. Our failure to
-          enforce any right or provision of these Terms will not be considered a waiver of those
-          rights.
+          based. This does not limit any consumer rights you have under the laws of the country
+          where you live. Our failure to enforce any right or provision of these Terms will not be
+          considered a waiver of those rights.
         </p>
 
         <h2>12. Changes to Terms</h2>
