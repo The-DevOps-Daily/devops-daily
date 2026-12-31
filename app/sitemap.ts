@@ -323,6 +323,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/flashcards',
     '/checklists',
     '/challenges',
+    '/challenges/kubernetes-30',
     '/interview-questions',
     '/advent-of-devops',
     '/advent-of-devops/certificate',

@@ -1,0 +1,40 @@
+name: Nightly rebuild for 30 Days of Kubernetes
+
+# Each day of "30 Days of Kubernetes: Fix the Cluster" (18 Jan to 16 Feb 2027)
+# goes into the build only once it opens at 00:00 UTC (lib/k8s30/content.ts
+# includes it from 20 minutes before). This builds the site just before each
+# day opens, through the same Pages deploy hook as security-rebuild.yml.
+on:
+  schedule:
+    - cron: '45 23 17-31 1 *'
+    - cron: '45 23 1-15 2 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k8s30-rebuild
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger a Cloudflare Pages build
+        env:
+          HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          if [[ "$today" < "2027-01-17" || "$today" > "2027-02-15" ]]; then
+            echo "Outside the series: nothing to publish."
+            exit 0
+          fi
+          if [ -z "$HOOK" ]; then
+            echo "::notice::CF_PAGES_DEPLOY_HOOK is not set; no rebuild triggered."
+            exit 0
+          fi
+          # The hook URL is a secret: pass it on stdin, not on the command line.
+          printf 'url = "%s"\n' "$HOOK" | curl -fsS -X POST --config - -o /dev/null
+          echo "Build triggered."
