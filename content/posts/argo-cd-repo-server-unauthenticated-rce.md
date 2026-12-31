@@ -1,6 +1,6 @@
 ---
 title: 'Your GitOps Controller Is Tier Zero: the Argo CD repo-server RCE'
-excerpt: 'An unauthenticated RCE in Argo CD''s repo-server turns one compromised pod into full cluster takeover. Reported 18 months ago, still unpatched. Here is how it works and the one control that stops it.'
+excerpt: "An unauthenticated RCE in Argo CD's repo-server turns one compromised pod into full cluster takeover. Reported 18 months ago, still unpatched. Here is how it works and the one control that stops it."
 category:
   name: 'Security'
   slug: 'security'
@@ -198,6 +198,8 @@ The CVE-of-the-week churn is easy to tune out. This one is worth internalizing b
 Most teams do not. Argo CD gets installed with the default chart, wired to a Git repo, and forgotten, sitting there with cluster-admin and an unauthenticated internal API and no network policy, because it "just works." The Synacktiv research is a concrete reminder that the delivery pipeline deserves the same scrutiny as the production workloads it deploys. The same thinking applies to the rest of your CD stack: a bug in the thing that ships your code is a bug in everything it ships.
 
 If you want the deeper Argo CD security backdrop, we also covered [an authenticated Argo CD secret-leak bug](https://devops-daily.com/posts/argocd-cve-2026-42880-serversidediff-secret-leak) earlier this year. Different flaw, same message: the control plane is worth guarding.
+
+In December 2026 two more critical repo-server bugs followed, both reachable with a Git push or an Argo CD login: [symlinks into .git and a Kustomize Helm release name](/posts/argo-cd-symlinks-into-git-repo-server).
 
 ## Summary
 

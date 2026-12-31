@@ -11,6 +11,8 @@ const NAMES: Record<string, string> = {
   exercise: 'exercises',
   interview: 'interview questions',
   mark: 'learning path steps',
+  sim: 'simulators',
+  quiz: 'quizzes',
 };
 
 /** "roadmaps, guides and checklists" */

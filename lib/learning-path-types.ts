@@ -18,17 +18,25 @@ export type StepType = (typeof STEP_TYPES)[number];
 export const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 export type PathLevel = (typeof LEVELS)[number];
 
+/** The result a quiz or simulator page saves when it is finished (lib/learning-results.ts). */
+export interface StepResult {
+  kind: 'sim' | 'quiz';
+  key: string;
+  id: string;
+}
+
 /**
  * Where a step's progress lives in localStorage. The first four reuse the
  * keys the content pages already write, so Pro progress sync carries them;
- * "manual" is a path-only "mark as done" for pages that save nothing.
+ * "manual" is a path-only "mark as done" for pages that save nothing. Quiz
+ * and simulator steps are also done when their page saved a `result`.
  */
 export type StepTrack =
   | { kind: 'guide'; key: string; items: string[] }
   | { kind: 'exercise'; key: string; items: string[] }
   | { kind: 'checklist'; key: string; items: string[] }
   | { kind: 'interview'; key: string; items: string[] }
-  | { kind: 'manual'; key: string; items: string[] };
+  | { kind: 'manual'; key: string; items: string[]; result?: StepResult };
 
 export interface PathStep {
   /** "<type>/<slug>" plus the guide chapters, unique in a path. */

@@ -1,0 +1,154 @@
+{
+  "id": "day22",
+  "day": 22,
+  "date": "2027-02-08",
+  "title": "1 out of 3, and then nothing",
+  "brief": "The deploy of the landing page failed with \"exceeded its progress deadline\". The site still works on 3 old pods. One new pod is Running but 0/1. The release has the same image and only a \"better health check\". Marketing wants to know if the new version is live.",
+  "difficulty": "Intermediate",
+  "namespace": "landing",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "landing",
+        "labels": {
+          "app": "landing"
+        }
+      },
+      "spec": {
+        "replicas": 3,
+        "progressDeadlineSeconds": 30,
+        "selector": {
+          "matchLabels": {
+            "app": "landing"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "landing"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "nginx",
+                "image": "nginx:1.27",
+                "ports": [
+                  {
+                    "containerPort": 80
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/",
+                    "port": 80
+                  },
+                  "periodSeconds": 5
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "setup": [
+    "kubectl rollout status deployment/landing --timeout=60s",
+    "kubectl patch deployment landing -p '{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"nginx\",\"readinessProbe\":{\"httpGet\":{\"path\":\"/healthz\"}}}]}}}}'"
+  ],
+  "faults": [
+    {
+      "object": "deployment/landing",
+      "path": "{.spec.template.spec.containers[0].readinessProbe.httpGet.path}",
+      "current": "/healthz",
+      "correct": "/",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl rollout status deployment/landing --timeout=60s",
+      "expect": "error: deployment \"landing\" exceeded its progress deadline",
+      "stage": 0,
+      "output": "Waiting for deployment \"landing\" rollout to finish: 1 out of 3 new replicas have been updated...\nerror: deployment \"landing\" exceeded its progress deadline"
+    },
+    {
+      "command": "kubectl get pods",
+      "expect": "0/1",
+      "stage": 0,
+      "output": "NAME                       READY   STATUS    RESTARTS   AGE\nlanding-54d459f6c9-gvnr7   0/1     Running   0          31s\nlanding-65dd59c6dc-dmn2q   1/1     Running   0          33s\nlanding-65dd59c6dc-mrkt2   1/1     Running   0          33s\nlanding-65dd59c6dc-w7pbn   1/1     Running   0          33s"
+    },
+    {
+      "command": "kubectl describe pod -l app=landing",
+      "expect": "Readiness probe failed: HTTP probe failed with statuscode: 404",
+      "stage": 0,
+      "output": "Name:             landing-54d459f6c9-gvnr7\nNamespace:        landing\nPriority:         0\nService Account:  default\nNode:             worker-2/172.18.0.5\nStart Time:       Wed, 30 Dec 2026 20:42:23 +0000\nLabels:           app=landing\n                  pod-template-hash=54d459f6c9\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.2.27\nIPs:\n  IP:           10.42.2.27\nControlled By:  ReplicaSet/landing-54d459f6c9\nContainers:\n  nginx:\n    Container ID:   containerd://899fcb0198d02ff0a5abba8b3d67178af56776f8b2f77762b099ad36380aaf76\n    Image:          nginx:1.27\n    Image ID:       sha256:1e5f3c5b981a9f91ca91cf13ce87c2eedfc7a083f4f279552084dd08fc477512\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:42:23 +0000\n    Ready:          False\n    Restart Count:  0\n    Readiness:      http-get http://:80/healthz delay=0s timeout=1s period=5s #success=1 #failure=3\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-6rncl (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       False\n  ContainersReady             False\n  PodScheduled                True\nVolumes:\n  kube-api-access-6rncl:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age               From               Message\n  ----     ------     ----              ----               -------\n  Normal   Scheduled  30s               default-scheduler  Successfully assigned landing/landing-54d459f6c9-gvnr7 to worker-2\n  Normal   Pulled     31s               kubelet            Container image \"nginx:1.27\" already present on machine\n  Normal   Created    31s               kubelet            Created container: nginx\n  Normal   Started    31s               kubelet            Started container nginx\n  Warning  Unhealthy  4s (x7 over 30s)  kubelet            Readiness probe failed: HTTP probe failed with statuscode: 404\n\n\nName:             landing-65dd59c6dc-dmn2q\nNamespace:        landing\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:42:21 +0000\nLabels:           app=landing\n                  pod-template-hash=65dd59c6dc\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.1.35\nIPs:\n  IP:           10.42.1.35\nControlled By:  ReplicaSet/landing-65dd59c6dc\nContainers:\n  nginx:\n    Container ID:   containerd://ad0323aa0e4d1fef4101506c26c74b39b9f3a4b14b18149d5fb64a8dc399924a\n    Image:          nginx:1.27\n    Image ID:       sha256:1e5f3c5b981a9f91ca91cf13ce87c2eedfc7a083f4f279552084dd08fc477512\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:42:22 +0000\n    Ready:          True\n    Restart Count:  0\n    Readiness:      http-get http://:80/ delay=0s timeout=1s period=5s #success=1 #failure=3\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-hpw28 (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       True\n  ContainersReady             True\n  PodScheduled                True\nVolumes:\n  kube-api-access-hpw28:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type    Reason     Age   From               Message\n  ----    ------     ----  ----               -------\n  Normal  Scheduled  32s   default-scheduler  Successfully assigned landing/landing-65dd59c6dc-dmn2q to worker-1\n  Normal  Pulled     32s   kubelet            Container image \"nginx:1.27\" already present on machine\n  Normal  Created    32s   kubelet            Created container: nginx\n  Normal  Started    32s   kubelet            Started container nginx\n\n\nName:             landing-65dd59c6dc-mrkt2\nNamespace:        landing\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:42:21 +0000\nLabels:           app=landing\n                  pod-template-hash=65dd59c6dc\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.1.36\nIPs:\n  IP:           10.42.1.36\nControlled By:  ReplicaSet/landing-65dd59c6dc\nContainers:\n  nginx:\n    Container ID:   containerd://361eb30500d581cb326e492e8f7c112098c2c4aff73173b319aaaec66857ae6a\n    Image:          nginx:1.27\n    Image ID:       sha256:1e5f3c5b981a9f91ca91cf13ce87c2eedfc7a083f4f279552084dd08fc477512\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:42:22 +0000\n    Ready:          True\n    Restart Count:  0\n    Readiness:      http-get http://:80/ delay=0s timeout=1s period=5s #success=1 #failure=3\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-cg5q8 (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       True\n  ContainersReady             True\n  PodScheduled                True\nVolumes:\n  kube-api-access-cg5q8:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type    Reason     Age   From               Message\n  ----    ------     ----  ----               -------\n  Normal  Scheduled  32s   default-scheduler  Successfully assigned landing/landing-65dd59c6dc-mrkt2 to worker-1\n  Normal  Pulled     32s   kubelet            Container image \"nginx:1.27\" already present on machine\n  Normal  Created    32s   kubelet            Created container: nginx\n  Normal  Started    32s   kubelet            Started container nginx\n\n\nName:             landing-65dd59c6dc-w7pbn\nNamespace:        landing\nPriority:         0\nService Account:  default\nNode:             worker-2/172.18.0.5\nStart Time:       Wed, 30 Dec 2026 20:42:21 +0000\nLabels:           app=landing\n                  pod-template-hash=65dd59c6dc\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.2.26\nIPs:\n  IP:           10.42.2.26\nControlled By:  ReplicaSet/landing-65dd59c6dc\nContainers:\n  nginx:\n    Container ID:   containerd://3e1ade6de5595a0a8caea0ac2b9db4cbaf48fdb190020b9f0e989155983f7ea2\n    Image:          nginx:1.27\n    Image ID:       sha256:1e5f3c5b981a9f91ca91cf13ce87c2eedfc7a083f4f279552084dd08fc477512\n    Port:           80/TCP\n    Host Port:      0/TCP\n    State:          Running\n      Started:      Wed, 30 Dec 2026 20:42:22 +0000\n    Ready:          True\n    Restart Count:  0\n    Readiness:      http-get http://:80/ delay=0s timeout=1s period=5s #success=1 #failure=3\n    Environment:    <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-244m9 (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       True\n  ContainersReady             True\n  PodScheduled                True\nVolumes:\n  kube-api-access-244m9:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type    Reason     Age   From               Message\n  ----    ------     ----  ----               -------\n  Normal  Scheduled  32s   default-scheduler  Successfully assigned landing/landing-65dd59c6dc-w7pbn to worker-2\n  Normal  Pulled     32s   kubelet            Container image \"nginx:1.27\" already present on machine\n  Normal  Created    32s   kubelet            Created container: nginx\n  Normal  Started    32s   kubelet            Started container nginx"
+    },
+    {
+      "command": "kubectl rollout history deployment/landing",
+      "expect": "REVISION",
+      "stage": 0,
+      "output": "deployment.apps/landing\nREVISION  CHANGE-CAUSE\n1         <none>\n2         <none>"
+    }
+  ],
+  "trap": {
+    "command": "kubectl rollout restart deployment/landing",
+    "note": "A restart makes a third revision with the same broken probe. You now wait for the same timeout again.",
+    "breaksFix": true
+  },
+  "fix": ["kubectl rollout undo deployment/landing"],
+  "verify": [],
+  "pass": {
+    "description": "landing is back on the working revision and all 3 pods are updated and available.",
+    "checks": [
+      {
+        "resource": "deployment/landing",
+        "jsonpath": "{.spec.template.spec.containers[0].readinessProbe.httpGet.path}",
+        "equals": "/"
+      },
+      {
+        "resource": "deployment/landing",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "3"
+      },
+      {
+        "resource": "deployment/landing",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/landing",
+        "jsonpath": "{.status.availableReplicas}",
+        "equals": "3"
+      },
+      {
+        "resource": "deployment/landing",
+        "jsonpath": "{.status.replicas}",
+        "equals": "3"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The new revision checks /healthz. nginx has no such page and answers 404, so the new pod never gets ready. The rolling update waits, and after the progress deadline Kubernetes marks it as failed. It does not roll back on its own.",
+    "fix": "Run kubectl rollout undo deployment/landing. Then add the /healthz page, or go back to checking /.",
+    "avoid": "Keep kubectl rollout status in the pipeline, and run rollout undo when it fails. Test the probe path against the real image before the merge."
+  },
+  "lesson": "\"exceeded its progress deadline\" is a report, not an action. Kubernetes stops the rollout, but the rollback is your job."
+}

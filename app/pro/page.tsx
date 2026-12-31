@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
-import { ArrowRight, GraduationCap, Route, SquareTerminal } from 'lucide-react';
+import { ArrowRight, Check, GraduationCap, Route, SquareTerminal } from 'lucide-react';
 import { HeroArt } from '@/components/hero-art';
 import { PageHero } from '@/components/page-hero';
 import { ProPricingTable } from '@/components/pro/pro-pricing';
 import { PRO_PRICING } from '@/lib/pro/pricing';
 import { CERT_PATHS, CLAUDE_CODE_MODULES } from '@/lib/pro/catalog';
+import { FREE_ACCOUNT, PRO_ADDS } from '@/lib/pro/free-account';
 import { LEARN_URL } from '@/lib/pro-sync/account';
 import { cn } from '@/lib/utils';
 
 const TITLE = 'DevOps Daily Pro: AI mock interviews, exam paths and labs';
 const DESCRIPTION =
-  'AI mock interviews that grade your answers, certification paths with timed mock exams, hands-on labs and progress saved to one account. Start free, no card needed.';
+  'Free account: the Library of devops-daily.com content, skill paths and progress on every device. Pro adds real labs, mock exams and certificates.';
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -62,8 +63,12 @@ const FAQ = [
     a: 'No. Your DevOps Daily account works on both sites. Sign in on either site to use both.',
   },
   {
+    q: 'Are the Library and skill paths free?',
+    a: 'Yes. Sign in to learning.devops-daily.com with a free account to open both. Your ticks and stage progress come from what you finish on devops-daily.com.',
+  },
+  {
     q: 'What progress can I save?',
-    a: 'With sync on, your account saves progress on roadmaps, guides, checklists, exercises and interview questions. Simulator and quiz progress does not sync yet.',
+    a: 'Your account saves progress on roadmaps, guides, checklists, exercises, interview questions and learning path steps, plus the simulators you finish and your best score on each quiz. A free account keeps up to 500 items.',
   },
   {
     q: 'Can I cancel Pro?',
@@ -138,7 +143,7 @@ export default function ProPage() {
         badge="DevOps Daily Pro"
         title="Get ready for the interview, not just the reading"
         accentWord="interview"
-        description="AI mock interviews that grade your answers, exam paths with timed mock exams, real labs and your progress saved to one account. Start free, no card needed."
+        description="AI mock interviews that grade your answers, exam paths with timed mock exams and real labs. A free account already gets the Library, skill paths and your progress on every device. No card needed."
         icon={GraduationCap}
         breadcrumbs={[{ label: 'Pro' }]}
         stats={[
@@ -160,6 +165,38 @@ export default function ProPage() {
           You sign up on learning.devops-daily.com, our learning app. Same account on both sites.
         </p>
       </PageHero>
+
+      <section id="free" className="scroll-mt-24 border-b border-border/50">
+        <div className="container mx-auto grid items-start gap-8 px-4 py-12 lg:grid-cols-[3fr_2fr] lg:gap-16 lg:py-16">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">What a free account gets</h2>
+            <dl className="mt-6 grid gap-6 sm:grid-cols-2">
+              {FREE_ACCOUNT.map((item) => (
+                <div key={item.title}>
+                  <dt className="font-semibold">{item.title}</dt>
+                  <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {item.text}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-5 sm:p-7">
+            <h2 className="text-xl font-semibold">What Pro adds</h2>
+            <ul className="mt-4 space-y-3">
+              {PRO_ADDS.map((line) => (
+                <li key={line} className="flex gap-2.5 text-sm leading-relaxed">
+                  <Check
+                    aria-hidden="true"
+                    className="mt-1 size-4 shrink-0 text-correct-foreground"
+                  />
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <section
         id="features"
@@ -237,8 +274,8 @@ export default function ProPage() {
               Compare Free and Pro
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-center leading-relaxed text-muted-foreground">
-              Upgrade for full exams, more interviews and spaced review. Pro brings back questions
-              you missed so you can practice them again.
+              Free keeps the Library, skill paths and your synced progress. Pro adds real labs, full
+              exams with certificates, more interviews and spaced review.
             </p>
             <ProPricingTable pricing={pricing} />
           </div>

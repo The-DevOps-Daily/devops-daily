@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import KubernetesTerminalSimulator from '@/components/games/kubernetes-terminal-simulator';
 import { SimulatorShell } from '@/components/games/simulator-shell';
 import { generateGameMetadata } from '@/lib/game-metadata';
+import { K8S30_HUB, K8S30_SCENARIO_HINT, K8S30_TITLE } from '@/lib/k8s30/schedule';
 
 export async function generateMetadata(): Promise<Metadata> {
   return generateGameMetadata('kubernetes-terminal-simulator');
@@ -56,11 +58,25 @@ function KubernetesTerminalEducational() {
       </div>
 
       <div className="mt-4 rounded-md border border-primary/20 bg-primary/5 p-4">
+        <h4 className="mb-2 text-sm font-semibold">
+          <Link href={K8S30_HUB} className="hover:underline">
+            {K8S30_TITLE}
+          </Link>
+        </h4>
+        <p className="text-sm text-muted-foreground">
+          A broken cluster a day for 30 days from 18 January 2027, played in this terminal.
+        </p>
+      </div>
+
+      <div className="mt-4 rounded-md border border-primary/20 bg-primary/5 p-4">
         <h4 className="mb-2 text-sm font-semibold">Why learn Kubernetes this way?</h4>
         <ul className="space-y-1 text-sm text-muted-foreground">
           <li>Kubernetes can feel abstract until you see how controllers reconcile state.</li>
           <li>Most day-to-day debugging starts with a small set of repeatable kubectl commands.</li>
-          <li>Understanding Pods, Deployments, Services, and Events makes production incidents less mysterious.</li>
+          <li>
+            Understanding Pods, Deployments, Services, and Events makes production incidents less
+            mysterious.
+          </li>
         </ul>
       </div>
     </>
@@ -69,14 +85,18 @@ function KubernetesTerminalEducational() {
 
 export default function KubernetesTerminalSimulatorPage() {
   return (
-    <SimulatorShell
-      slug="kubernetes-terminal-simulator"
-      fallbackTitle="Kubernetes Terminal Simulator"
-      fallbackDescription="Practice Kubernetes commands in an interactive browser terminal. Learn kubectl contexts, nodes, Pods, Deployments, Services, rollouts, logs, exec, events, ConfigMaps, and cleanup workflows."
-      educational={<KubernetesTerminalEducational />}
-      shareText="Practice kubectl in a browser with this interactive Kubernetes Terminal Simulator."
-    >
-      <KubernetesTerminalSimulator />
-    </SimulatorShell>
+    <>
+      {/* ?scenario=dayNN: hide the lessons before paint; the day loads in their place. */}
+      <script dangerouslySetInnerHTML={{ __html: K8S30_SCENARIO_HINT }} />
+      <SimulatorShell
+        slug="kubernetes-terminal-simulator"
+        fallbackTitle="Kubernetes Terminal Simulator"
+        fallbackDescription="Practice Kubernetes commands in an interactive browser terminal. Learn kubectl contexts, nodes, Pods, Deployments, Services, rollouts, logs, exec, events, ConfigMaps, and cleanup workflows."
+        educational={<KubernetesTerminalEducational />}
+        shareText="Practice kubectl in a browser with this interactive Kubernetes Terminal Simulator."
+      >
+        <KubernetesTerminalSimulator />
+      </SimulatorShell>
+    </>
   );
 }

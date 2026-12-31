@@ -1,0 +1,181 @@
+{
+  "id": "day19",
+  "day": 19,
+  "date": "2027-02-05",
+  "title": "Same YAML, other cloud, no disk",
+  "brief": "You moved the uploads service to a new cluster. The YAML is the same and it worked for two years. Now the pod is Pending and its PVC is Pending. The cluster has a StorageClass called standard, and it works for other teams.",
+  "difficulty": "Intermediate",
+  "namespace": "data",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "storage.k8s.io/v1",
+      "kind": "StorageClass",
+      "metadata": {
+        "name": "standard"
+      },
+      "provisioner": "rancher.io/local-path",
+      "volumeBindingMode": "WaitForFirstConsumer",
+      "reclaimPolicy": "Delete"
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "uploads"
+      },
+      "spec": {
+        "accessModes": ["ReadWriteOnce"],
+        "resources": {
+          "requests": {
+            "storage": "1Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "uploads",
+        "labels": {
+          "app": "uploads"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "uploads"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "uploads"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "uploads",
+                "image": "nginx:1.27",
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/data"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "uploads"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "storageclass/standard",
+      "path": "{.metadata.annotations.storageclass\\.kubernetes\\.io/is-default-class}",
+      "current": "",
+      "correct": "true",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pvc",
+      "expect": "Pending",
+      "stage": 0,
+      "output": "NAME      STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE\nuploads   Pending                                                     <unset>                 0s"
+    },
+    {
+      "command": "kubectl get pvc -o custom-columns=NAME:.metadata.name,STATUS:.status.phase,CLASS:.spec.storageClassName",
+      "expect": "<none>",
+      "stage": 0,
+      "output": "NAME      STATUS    CLASS\nuploads   Pending   <none>"
+    },
+    {
+      "command": "kubectl describe pvc uploads",
+      "expect": "no persistent volumes available for this claim and no storage class is set",
+      "stage": 0,
+      "output": "Name:          uploads\nNamespace:     data\nStorageClass:\nStatus:        Pending\nVolume:\nLabels:        <none>\nAnnotations:   <none>\nFinalizers:    [kubernetes.io/pvc-protection]\nCapacity:\nAccess Modes:\nVolumeMode:    Filesystem\nUsed By:       uploads-5bb6f6b585-czpjt\nEvents:\n  Type    Reason         Age   From                         Message\n  ----    ------         ----  ----                         -------\n  Normal  FailedBinding  0s    persistentvolume-controller  no persistent volumes available for this claim and no storage class is set"
+    },
+    {
+      "command": "kubectl get storageclass",
+      "expect": "standard",
+      "stage": 0,
+      "output": "NAME         PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE\nstandard     rancher.io/local-path   Delete          WaitForFirstConsumer   false                  1s"
+    },
+    {
+      "command": "kubectl describe pod -l app=uploads",
+      "expect": "pod has unbound immediate PersistentVolumeClaims",
+      "stage": 0,
+      "output": "Name:             uploads-5bb6f6b585-czpjt\nNamespace:        data\nPriority:         0\nService Account:  default\nNode:             <none>\nLabels:           app=uploads\n                  pod-template-hash=5bb6f6b585\nAnnotations:      <none>\nStatus:           Pending\nIP:\nIPs:              <none>\nControlled By:    ReplicaSet/uploads-5bb6f6b585\nContainers:\n  uploads:\n    Image:        nginx:1.27\n    Port:         <none>\n    Host Port:    <none>\n    Environment:  <none>\n    Mounts:\n      /data from data (rw)\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-zb8m5 (ro)\nConditions:\n  Type           Status\n  PodScheduled   False\nVolumes:\n  data:\n    Type:       PersistentVolumeClaim (a reference to a PersistentVolumeClaim in the same namespace)\n    ClaimName:  uploads\n    ReadOnly:   false\n  kube-api-access-zb8m5:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  0s    default-scheduler  0/3 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling."
+    }
+  ],
+  "trap": {
+    "command": "kubectl delete pod -l app=uploads",
+    "note": "The pod is Pending because the PVC is Pending. A new pod waits for the same claim.",
+    "output": "pod \"uploads-5bb6f6b585-czpjt\" deleted"
+  },
+  "fix": [
+    "kubectl annotate storageclass standard storageclass.kubernetes.io/is-default-class=true",
+    "kubectl wait pvc/uploads --for=jsonpath='{.spec.storageClassName}'=standard --timeout=60s",
+    "kubectl delete pod -l app=uploads"
+  ],
+  "verify": [],
+  "pass": {
+    "description": "There is a default StorageClass, the PVC is Bound, and the pod is ready.",
+    "checks": [
+      {
+        "resource": "storageclass/standard",
+        "jsonpath": "{.metadata.annotations.storageclass\\.kubernetes\\.io/is-default-class}",
+        "equals": "true"
+      },
+      {
+        "resource": "pvc/uploads",
+        "jsonpath": "{.status.phase}",
+        "equals": "Bound"
+      },
+      {
+        "resource": "deployment/uploads",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/uploads",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The PVC does not say which StorageClass it wants. The old cluster had a default one, so this worked. The new cluster has the class standard, but nobody marked it as the default. So nothing makes the volume.",
+    "fix": "Mark standard as the default StorageClass. Kubernetes also fills it in for claims that already wait, so you do not need to create the PVC again. If the pod stays Pending after that, delete it. The scheduler can take some minutes to look at an old pod again.",
+    "avoid": "Check for one default class (and only one) when you set up a cluster. Or write storageClassName in every PVC, and then you do not depend on the cluster."
+  },
+  "lesson": "An empty STORAGECLASS column in kubectl get pvc means \"use the default\". Check that there is one."
+}

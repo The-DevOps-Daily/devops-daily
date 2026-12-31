@@ -302,11 +302,12 @@ With a managed service, the provider runs and upgrades the control plane, backs 
 doctl auth init
 doctl kubernetes cluster create k8s-guide \
   --region fra1 \
+  --ha=false \
   --node-pool "name=workers;size=s-2vcpu-4gb;count=2"
 kubectl get nodes # doctl adds the context and switches to it
 ```
 
-If you do not have a DigitalOcean account yet, you can sign up through our [referral link](https://m.do.co/c/2a9bba940f39). A new account gets DigitalOcean's standard [signup credit](https://docs.digitalocean.com/platform/billing/signup-credit/) ($5 that expires 90 days after sign-up), and you must add a payment method before you can create resources. If you later spend $25 on DigitalOcean, this site gets $25 of credit ([referral program](https://docs.digitalocean.com/platform/teams/refer-others/)). The worker nodes are billed while they exist; delete the cluster and the load balancers and volumes it created with `doctl kubernetes cluster delete k8s-guide --dangerous`.
+If you do not have a DigitalOcean account yet, you can sign up through our [referral link](https://m.do.co/c/2a9bba940f39). A new account gets DigitalOcean's standard [signup credit](https://docs.digitalocean.com/platform/billing/signup-credit/) ($5 that expires 90 days after sign-up), and you must add a payment method before you can create resources. If you later spend $25 on DigitalOcean, this site gets $25 of credit ([referral program](https://docs.digitalocean.com/platform/teams/refer-others/)). `--ha=false` keeps the free control plane; new clusters on Kubernetes 1.36 and later otherwise get the high-availability control plane, which DigitalOcean bills separately. The worker nodes are billed while they exist; delete the cluster and the load balancers and volumes it created with `doctl kubernetes cluster delete k8s-guide --dangerous`.
 
 The other large providers, each with its own CLI (examples, not run for this guide):
 

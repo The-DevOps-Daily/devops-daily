@@ -1,0 +1,176 @@
+{
+  "id": "day20",
+  "day": 20,
+  "date": "2027-02-06",
+  "title": "The fix is in Git, the cluster says no",
+  "brief": "The thumbnails PVC asks for the StorageClass fast-sdd. The class is called fast-ssd. You fixed the typo in Git and ran kubectl apply. The API server rejects it because the spec is immutable. The PVC is Pending and was never bound to a volume.",
+  "difficulty": "Intermediate",
+  "namespace": "media",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "storage.k8s.io/v1",
+      "kind": "StorageClass",
+      "metadata": {
+        "name": "fast-ssd"
+      },
+      "provisioner": "rancher.io/local-path",
+      "volumeBindingMode": "WaitForFirstConsumer",
+      "reclaimPolicy": "Delete"
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "thumbnails"
+      },
+      "spec": {
+        "storageClassName": "fast-sdd",
+        "accessModes": ["ReadWriteOnce"],
+        "resources": {
+          "requests": {
+            "storage": "1Gi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "thumbnails",
+        "labels": {
+          "app": "thumbnails"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "thumbnails"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "thumbnails"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "thumbnails",
+                "image": "nginx:1.27",
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/data"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "thumbnails"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "files": {
+    "pvc.yaml": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: thumbnails\nspec:\n  storageClassName: fast-ssd\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 1Gi\n"
+  },
+  "faults": [
+    {
+      "object": "pvc/thumbnails",
+      "path": "{.spec.storageClassName}",
+      "current": "fast-sdd",
+      "correct": "fast-ssd",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pvc",
+      "expect": "fast-sdd",
+      "stage": 0,
+      "output": "NAME         STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE\nthumbnails   Pending                                      fast-sdd       <unset>                 1s"
+    },
+    {
+      "command": "kubectl get pvc -o custom-columns=NAME:.metadata.name,STATUS:.status.phase,CLASS:.spec.storageClassName",
+      "expect": "fast-sdd",
+      "stage": 0,
+      "output": "NAME         STATUS    CLASS\nthumbnails   Pending   fast-sdd"
+    },
+    {
+      "command": "kubectl describe pvc thumbnails",
+      "expect": "storageclass.storage.k8s.io \"fast-sdd\" not found",
+      "stage": 0,
+      "output": "Name:          thumbnails\nNamespace:     media\nStorageClass:  fast-sdd\nStatus:        Pending\nVolume:\nLabels:        <none>\nAnnotations:   <none>\nFinalizers:    [kubernetes.io/pvc-protection]\nCapacity:\nAccess Modes:\nVolumeMode:    Filesystem\nUsed By:       thumbnails-6db6498f88-mdv7q\nEvents:\n  Type     Reason              Age   From                         Message\n  ----     ------              ----  ----                         -------\n  Warning  ProvisioningFailed  1s    persistentvolume-controller  storageclass.storage.k8s.io \"fast-sdd\" not found"
+    },
+    {
+      "command": "kubectl get storageclass",
+      "expect": "fast-ssd",
+      "stage": 0,
+      "output": "NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE\nfast-ssd               rancher.io/local-path   Delete          WaitForFirstConsumer   false                  1s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl apply -f pvc.yaml",
+    "note": "The file is right, but storageClassName cannot change on an existing PVC. The API server rejects the update.",
+    "output": "The PersistentVolumeClaim \"thumbnails\" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims\n  core.PersistentVolumeClaimSpec{\n  \t... // 2 identical fields\n  \tResources:        {Requests: {s\"storage\": {i: {...}, s: \"1Gi\", Format: \"BinarySI\"}}},\n  \tVolumeName:       \"\",\n- \tStorageClassName: &\"fast-sdd\",\n+ \tStorageClassName: &\"fast-ssd\",\n  \tVolumeMode:       &\"Filesystem\",\n  \tDataSource:       nil,\n  \t... // 2 identical fields\n  }",
+    "expect": "spec: Forbidden: spec is immutable after creation"
+  },
+  "fix": ["kubectl delete pvc thumbnails", "kubectl apply -f pvc.yaml"],
+  "verify": [],
+  "pass": {
+    "description": "The PVC uses fast-ssd and is Bound, and the pod is ready.",
+    "checks": [
+      {
+        "resource": "pvc/thumbnails",
+        "jsonpath": "{.spec.storageClassName}",
+        "equals": "fast-ssd"
+      },
+      {
+        "resource": "pvc/thumbnails",
+        "jsonpath": "{.status.phase}",
+        "equals": "Bound"
+      },
+      {
+        "resource": "deployment/thumbnails",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/thumbnails",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "storageClassName cannot change after you create a PVC. The API server says so in a long error with a small diff in it. The claim never got a volume, because the class fast-sdd does not exist.",
+    "fix": "Delete the PVC and apply the fixed file. The pod that waits for it picks up the new claim on its own.",
+    "avoid": "Check the STATUS first, always. For a Bound claim, a delete can also delete the volume and your data (reclaimPolicy: Delete). Then you need a snapshot or a copy before you do anything."
+  },
+  "lesson": "Pending claim: delete it and make a new one. Bound claim: stop and think about the data first."
+}
