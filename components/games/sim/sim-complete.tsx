@@ -9,6 +9,7 @@ import { SimFeedback } from '@/components/games/sim/sim-feedback';
 import { revealTop } from '@/components/games/sim/sim-frame';
 import { useSimGame } from '@/components/games/sim/sim-game';
 import { NewsletterNudge } from '@/components/newsletter/newsletter-nudge';
+import { SaveProgressPrompt } from '@/components/save-progress-prompt';
 import { useEmbed } from '@/lib/games/embed-context';
 import { dispatchSimBit } from '@/lib/games/bit-mood';
 import { signalGameComplete } from '@/lib/games/game-complete';
@@ -233,6 +234,9 @@ export function SimComplete({
           </Button>
         )}
       </div>
+
+      {/* A quiz saves its own score (saveProgress off); a simulator saves when it has a game. */}
+      {done && (!saveProgress || game) && <SaveProgressPrompt />}
 
       {newsletter && !embedded && tone !== 'danger' && (
         <NewsletterNudge

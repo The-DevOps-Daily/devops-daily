@@ -3,39 +3,19 @@
 import Link from 'next/link';
 import { ArrowRight, PartyPopper } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { SaveProgressPrompt } from '@/components/save-progress-prompt';
 import { SyncStatus } from '@/components/pro-sync-status';
 import { useAccount } from '@/hooks/use-account';
-import { learnUrl, signUpUrl } from '@/lib/pro-sync/account';
 import { cn } from '@/lib/utils';
 import type { PathStep } from '@/lib/learning-path-types';
 import { usePathProgress } from './use-path-progress';
 
-const comeBack = (event: React.SyntheticEvent<HTMLAnchorElement>) => {
-  event.currentTarget.href = signUpUrl();
-};
-
 function AccountLine() {
   const account = useAccount();
-  if (account.status === 'loading') return null;
   if (account.status === 'in') {
     return account.account.sync ? <SyncStatus className="mt-4" /> : null;
   }
-  return (
-    <p className="mt-4 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-      Your progress is saved in this browser.{' '}
-      <a
-        href={learnUrl('/auth/sign-up')}
-        // The static HTML has no page address; point the link back here just before use.
-        onMouseDown={comeBack}
-        onFocus={comeBack}
-        onClick={comeBack}
-        className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-      >
-        Create a free account
-      </a>{' '}
-      to keep it on every device.
-    </p>
-  );
+  return <SaveProgressPrompt className="mt-4 border-t border-border pt-4" />;
 }
 
 /** "4 / 25 steps", a bar and a button to the first step not done yet. */
