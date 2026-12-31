@@ -7,7 +7,7 @@
 export const FREE_ACCOUNT = [
   {
     title: 'Library',
-    text: 'Every roadmap, learning path, guide, exercise, checklist, quiz, flashcard set, simulator, challenge and interview topic on devops-daily.com in one list, with a tick on what you finished.',
+    text: 'Every roadmap, learning path, guide, exercise, checklist, quiz, flashcard set, simulator, challenge and interview topic on devops-daily.com in one list, with a tick on each tracked item you finish.',
   },
   {
     title: 'Skill paths',
@@ -15,7 +15,7 @@ export const FREE_ACCOUNT = [
   },
   {
     title: 'Progress on every device',
-    text: 'What you finish on devops-daily.com is saved to your account, up to 500 items, and shows on every device you sign in on.',
+    text: 'Your progress on roadmaps, guides, checklists, exercises, interview questions, learning paths, simulators and quizzes is saved to your account, up to 500 items, on every device you sign in on.',
   },
   {
     title: 'Quiz best scores',
@@ -36,7 +36,7 @@ export const PRO_ADDS = [
 const FREE_PLAN_EXTRAS: [RegExp, string][] = [
   [
     /library/i,
-    'The Library: devops-daily.com guides, quizzes, simulators and more, with a tick on what you finished',
+    'The Library: devops-daily.com guides, quizzes, simulators and more, with ticks on tracked items',
   ],
   [/skill paths?/i, 'Skill paths with your progress on each stage'],
   [/quiz.*(best|70%)|(best|70%).*quiz/i, 'Your best score on each quiz, done at 70% or more'],

@@ -47,7 +47,9 @@ export function SaveProgressPrompt({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'account-out-hint save-progress-prompt flex items-start gap-2 text-xs leading-relaxed text-muted-foreground',
+        'save-progress-prompt flex items-start gap-2 text-xs leading-relaxed text-muted-foreground',
+        // Only while the account loads, as in the header: a stale dd_s cookie must not hide it for good.
+        account.status === 'loading' && 'account-out-hint',
         className
       )}
     >
