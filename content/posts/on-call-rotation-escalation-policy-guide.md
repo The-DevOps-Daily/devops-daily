@@ -212,7 +212,7 @@ groups:
       runbook: "https://runbooks.example.com/disk-space"
 ```
 
-The `for:` clause is what keeps a short blip from paging anyone. To practise writing rules like these, the [Write the Alerts challenge](/challenges/write-the-alerts) asks for four Prometheus alerts for a checkout service that page for real outages and stay quiet for blips, and CI tests them with `promtool`.
+The `for:` clause is what keeps a short blip from paging anyone. To practise writing rules like these, the [Write the Alerts challenge](/challenges/write-the-alerts) asks for four Prometheus alerts for a checkout service that page for real outages and stay quiet for blips, and CI tests them with `promtool`. For what `for`, `keep_firing_for` and burn-rate paging change on stock rule sets, over four simulated weeks with a known answer key, see [Alert Fatigue, Measured](/posts/alert-fatigue-measured).
 
 Then route on severity in Alertmanager. `page` goes to PagerDuty, `ticket` opens a Jira issue, `info` posts to a Slack channel nobody is required to read:
 

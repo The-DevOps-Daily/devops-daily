@@ -63,3 +63,14 @@ CSV/JSON downloads; register it in `lib/datasets/index.ts` only in a PR that
 merges on or after its post's publish day (`tests/datasets.test.ts` fails
 until the post is in `content/posts/`). Publish aggregates only: no hostnames,
 IPs, droplet IDs or our own production numbers.
+
+## Content catalog ids
+
+`public/catalog.json` (built by `scripts/generate-catalog.ts`) lists every
+learnable page with the ids that saved progress uses. After adding a guide,
+exercise, checklist, quiz, flashcard deck, simulator, challenge, interview
+question, roadmap topic or learning path, run `pnpm catalog:ids` and commit
+`tests/fixtures/catalog-ids.json`. Never rename or delete a slug, guide
+chapter, exercise step or checklist item id without an entry in
+`content/catalog-aliases.json` (`"old": "new"`, or `"old": null` for a removal
+on purpose); `tests/catalog.test.ts` fails otherwise.

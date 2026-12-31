@@ -6,7 +6,8 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMinutes, type PathStage, type PathStep } from '@/lib/learning-path-types';
 import { STEP_ICONS } from './step-icons';
-import { usePathProgress, type StepProgress } from './use-path-progress';
+import { quizBestLabel, type StepProgress } from '@/lib/learning-path-progress';
+import { usePathProgress } from './use-path-progress';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -27,6 +28,8 @@ function StepRow({
 }) {
   const Icon = STEP_ICONS[step.type];
   const complete = progress?.complete ?? false;
+  // Finished on its page: there is no mark to take back.
+  const finished = progress?.finished ?? false;
   const partial = !!progress && !complete && progress.done > 0 && progress.total > 1;
 
   return (
@@ -40,11 +43,12 @@ function StepRow({
       <button
         type="button"
         onClick={() => onToggle(!complete)}
+        disabled={finished}
         aria-pressed={complete}
-        aria-label={`Step ${number}, ${step.title}: ${complete ? 'done. Mark as not done' : 'mark as done'}`}
-        title={complete ? 'Mark as not done' : 'Mark as done'}
+        aria-label={`Step ${number}, ${step.title}: ${finished ? 'done' : complete ? 'done. Mark as not done' : 'mark as done'}`}
+        title={finished ? undefined : complete ? 'Mark as not done' : 'Mark as done'}
         className={cn(
-          'relative mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-colors',
+          'relative mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-colors disabled:pointer-events-none',
           complete
             ? 'border-transparent bg-green-600/15 text-green-700 hover:bg-green-600/25 dark:bg-green-500/20 dark:text-green-400'
             : isNext
@@ -70,6 +74,9 @@ function StepRow({
             <span className="text-foreground">
               {progress.done}/{progress.total} done
             </span>
+          )}
+          {!complete && progress?.best != null && (
+            <span className="text-foreground">{quizBestLabel(progress.best)}</span>
           )}
           {isNext && (
             <span className="rounded-full bg-primary/15 px-2 py-0.5 font-sans font-medium text-primary">

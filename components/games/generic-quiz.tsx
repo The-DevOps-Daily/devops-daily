@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   BookOpen,
   CircleCheck,
@@ -29,6 +29,7 @@ import {
   SimResetButton,
   useSimGame,
 } from '@/components/games/sim';
+import { saveQuizScore } from '@/lib/learning-results';
 import { cn } from '@/lib/utils';
 import type { QuizConfig } from '@/lib/quiz-types';
 
@@ -66,6 +67,12 @@ export default function GenericQuiz({ quizConfig, detailsOnPage = false }: Gener
 
   const question = quizConfig.questions[currentQuestion];
   const totalPoints = quizConfig.totalPoints;
+  const finished = gameStarted && currentQuestion >= quizConfig.questions.length;
+
+  // The same quiz on /quizzes and on a game page saves under the quiz id.
+  useEffect(() => {
+    if (finished && totalPoints > 0) saveQuizScore(quizConfig.id, (score / totalPoints) * 100);
+  }, [finished, score, totalPoints, quizConfig.id]);
 
   // Get the icon component dynamically
   const IconComponent = iconMap[quizConfig.icon as keyof typeof iconMap] || Target;
@@ -251,6 +258,7 @@ export default function GenericQuiz({ quizConfig, detailsOnPage = false }: Gener
                 { label: 'Percent', value: `${Math.round((score / totalPoints) * 100)}%` },
               ]}
               signal
+              saveProgress={false}
               onPlayAgain={handleRestart}
               playAgainLabel="Play again"
             />

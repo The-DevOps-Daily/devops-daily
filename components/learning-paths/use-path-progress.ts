@@ -3,14 +3,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { writeLocalStorage } from '@/lib/local-storage';
 import { STORAGE_SYNC_EVENT } from '@/lib/pro-sync/storage';
-import { doneItems, withStepDone } from '@/lib/learning-path-progress';
+import { stepProgress, withStepDone, type StepProgress } from '@/lib/learning-path-progress';
 import type { StepTrack } from '@/lib/learning-path-types';
-
-export interface StepProgress {
-  done: number;
-  total: number;
-  complete: boolean;
-}
 
 interface TrackedStep {
   id: string;
@@ -34,13 +28,16 @@ function parse(raw: string | null | undefined): unknown {
   }
 }
 
+const keysOf = (track: StepTrack) =>
+  track.kind === 'manual' && track.result ? [track.key, track.result.key] : [track.key];
+
 /**
  * Progress for a list of steps. The server and the first client render have
  * none (null); it then follows the steps' keys whenever one changes: a tick
  * here, on the content page in another tab, or Pro sync from another device.
  */
 export function usePathProgress(steps: TrackedStep[]) {
-  const keys = useMemo(() => [...new Set(steps.map((step) => step.track.key))], [steps]);
+  const keys = useMemo(() => [...new Set(steps.flatMap((step) => keysOf(step.track)))], [steps]);
 
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -71,11 +68,7 @@ export function usePathProgress(steps: TrackedStep[]) {
     const raws = JSON.parse(snapshot) as (string | null)[];
     const values = new Map(keys.map((key, i) => [key, parse(raws[i])]));
     const result: Record<string, StepProgress> = {};
-    for (const step of steps) {
-      const done = doneItems(step.track, values.get(step.track.key)).length;
-      const total = step.track.items.length;
-      result[step.id] = { done, total, complete: total > 0 && done === total };
-    }
+    for (const step of steps) result[step.id] = stepProgress(step.track, (key) => values.get(key));
     return result;
   }, [snapshot, keys, steps]);
 

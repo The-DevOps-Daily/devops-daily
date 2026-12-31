@@ -1,11 +1,12 @@
 // Merge rules for Pro progress sync, kept pure so they can be tested. The
 // learning app applies the same rule on its side (src/lib/sync/items.ts,
-// planWrite): per item, the change with the later clientUpdatedAt wins, and a
-// tie keeps the server's copy. Unchecking a topic is a "cleared" item with
-// its own time, so an older "done" from another device cannot undo it.
+// wins): per item, the change with the later clientUpdatedAt wins, and a tie
+// keeps the server's copy. Unchecking a topic is a "cleared" item with its
+// own time, so an older "done" from another device cannot undo it. A quiz
+// keeps its best score instead, and a finished sim never changes.
 
 import type { RoadmapProgress, TopicStatus } from '@/lib/roadmap-progress';
-import { outboxId, splitOutboxId, type ContentType } from './content';
+import { outboxId, splitOutboxId, type ContentType, type QuizData } from './content';
 import { LAST, type RoadmapName, type Times } from './local';
 
 export type ItemState = TopicStatus | 'cleared';
@@ -21,7 +22,7 @@ export interface SyncItem {
   itemType: ItemType;
   itemId: string;
   state: ItemState;
-  data: LastData | null;
+  data: LastData | QuizData | null;
   /** Epoch ms of the change; 0 when it was made before sync existed. */
   clientUpdatedAt: number;
 }
@@ -96,11 +97,17 @@ export function sameContent(a: SyncItem, b: SyncItem): boolean {
   return a.state === b.state && JSON.stringify(a.data ?? null) === JSON.stringify(b.data ?? null);
 }
 
+const bestOf = (item: SyncItem) => {
+  const best = (item.data as Partial<QuizData> | null)?.best;
+  return typeof best === 'number' ? best : -1;
+};
+
 /** What to do with one item: send ours, take theirs, or nothing. */
 export function decide(local: SyncItem | null, remote: SyncItem | null): 'push' | 'apply' | 'same' {
   if (!remote) return local ? 'push' : 'same';
   if (!local) return 'apply';
   if (sameContent(local, remote)) return 'same';
+  if (remote.itemType === 'quiz') return bestOf(local) > bestOf(remote) ? 'push' : 'apply';
   return local.clientUpdatedAt > remote.clientUpdatedAt ? 'push' : 'apply';
 }
 
@@ -118,7 +125,7 @@ export function applyItems(
     nextTimes[key] = item.clientUpdatedAt;
     if (key === LAST) {
       if (item.state === 'cleared' || !item.data) delete next.last;
-      else next.last = { ...item.data, at: item.clientUpdatedAt };
+      else next.last = { ...(item.data as LastData), at: item.clientUpdatedAt };
     } else if (item.state === 'cleared') {
       delete next.topics[key];
     } else {

@@ -111,7 +111,7 @@ tofu apply -exclude=aws_db_instance.primary
 
 ### Early variable evaluation
 
-OpenTofu can evaluate variables early, which means you can use them in places Terraform rejects, such as module `source` and `backend` configuration. That removes a class of workarounds teams have carried for years.
+OpenTofu can evaluate variables early, which means you can use them in places Terraform rejects, such as module `source` and `backend` configuration. That removes a class of workarounds teams have carried for years. Early evaluation runs during `tofu init`, so it was also the place where two December 2026 advisories let remote modules read local files; see [the tofu init advisory post](/posts/opentofu-tofu-init-module-advisory) for the patched versions and how to pin modules.
 
 ### What v1.12 added (May 2026)
 
