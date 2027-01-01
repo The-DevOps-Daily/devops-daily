@@ -313,6 +313,8 @@ PgBouncer connects to PostgreSQL from `127.0.0.1`, so `pg_hba.conf` needs a line
 
 In **transaction** mode, a client holds a server connection only for the duration of a transaction. That gives the best reuse, but session state does not survive between transactions: `SET` (use `SET LOCAL`), session-level advisory locks, `LISTEN`, and temporary tables do not work as expected. PgBouncer 1.21 and later support protocol-level prepared statements in transaction mode (`max_prepared_statements`, 200 by default since 1.24).
 
+Keep PgBouncer itself patched, and know that distribution packages can trail upstream by weeks: Ubuntu 24.04's `apt install pgbouncer` gives 1.22.0. PgBouncer 1.26.2 fixed a bug that lets a client in transaction mode run SQL as another user; see [which PgBouncer 1.26.2 fixes matter for your config](/posts/pgbouncer-1-26-2-which-fixes-matter).
+
 ### Vacuum and Analyze
 
 Because of MVCC ([Part 8](/guides/introduction-to-postgres/08-transactions-and-concurrency#h2-how-postgresql-isolates-transactions-mvcc)), every update and delete leaves a dead row version behind. `VACUUM` makes that space reusable and freezes old rows; `ANALYZE` refreshes the statistics the planner uses. **Autovacuum** does both in the background, and it must stay on.
