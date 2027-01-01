@@ -1,0 +1,150 @@
+{
+  "id": "day25",
+  "day": 25,
+  "date": "2027-02-11",
+  "title": "You asked for 6 pods and got 4",
+  "brief": "You scaled pricing-api from 3 to 6 before the sale starts. The command worked. 25 minutes later there are 4 pods. All 4 are Running and there is no Pending pod. The nodes have lots of free CPU.",
+  "difficulty": "Intermediate",
+  "namespace": "team-a",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "ResourceQuota",
+      "metadata": {
+        "name": "team-a-quota"
+      },
+      "spec": {
+        "hard": {
+          "requests.cpu": "2"
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "pricing-api",
+        "labels": {
+          "app": "pricing-api"
+        }
+      },
+      "spec": {
+        "replicas": 3,
+        "selector": {
+          "matchLabels": {
+            "app": "pricing-api"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "pricing-api"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "api",
+                "image": "nginx:1.27",
+                "resources": {
+                  "requests": {
+                    "cpu": "500m"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "setup": [
+    "kubectl rollout status deployment/pricing-api --timeout=60s",
+    "kubectl scale deployment/pricing-api --replicas=6"
+  ],
+  "faults": [
+    {
+      "object": "resourcequota/team-a-quota",
+      "path": "{.spec.hard.requests\\.cpu}",
+      "current": "2",
+      "correct": "4",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get deployment pricing-api",
+      "expect": "4/6",
+      "stage": 0,
+      "output": "NAME          READY   UP-TO-DATE   AVAILABLE   AGE\npricing-api   4/6     4            4           3s"
+    },
+    {
+      "command": "kubectl get pods",
+      "expect": "Running",
+      "stage": 0,
+      "output": "NAME                          READY   STATUS    RESTARTS   AGE\npricing-api-cfc84b74f-6p8hm   1/1     Running   0          4s\npricing-api-cfc84b74f-95twx   1/1     Running   0          4s\npricing-api-cfc84b74f-bbsdg   1/1     Running   0          4s\npricing-api-cfc84b74f-l9pnz   1/1     Running   0          3s"
+    },
+    {
+      "command": "kubectl describe replicaset -l app=pricing-api",
+      "expect": "is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2",
+      "stage": 0,
+      "output": "Name:           pricing-api-cfc84b74f\nNamespace:      team-a\nSelector:       app=pricing-api,pod-template-hash=cfc84b74f\nLabels:         app=pricing-api\n                pod-template-hash=cfc84b74f\nAnnotations:    deployment.kubernetes.io/desired-replicas: 6\n                deployment.kubernetes.io/max-replicas: 8\n                deployment.kubernetes.io/revision: 1\nControlled By:  Deployment/pricing-api\nReplicas:       4 current / 6 desired\nPods Status:    4 Running / 0 Waiting / 0 Succeeded / 0 Failed\nPod Template:\n  Labels:  app=pricing-api\n           pod-template-hash=cfc84b74f\n  Containers:\n   api:\n    Image:      nginx:1.27\n    Port:       <none>\n    Host Port:  <none>\n    Requests:\n      cpu:         500m\n    Environment:   <none>\n    Mounts:        <none>\n  Volumes:         <none>\n  Node-Selectors:  <none>\n  Tolerations:     <none>\nConditions:\n  Type             Status  Reason\n  ----             ------  ------\n  ReplicaFailure   True    FailedCreate\nEvents:\n  Type     Reason            Age              From                   Message\n  ----     ------            ----             ----                   -------\n  Normal   SuccessfulCreate  4s               replicaset-controller  Created pod: pricing-api-cfc84b74f-95twx\n  Normal   SuccessfulCreate  4s               replicaset-controller  Created pod: pricing-api-cfc84b74f-bbsdg\n  Normal   SuccessfulCreate  4s               replicaset-controller  Created pod: pricing-api-cfc84b74f-6p8hm\n  Normal   SuccessfulCreate  3s               replicaset-controller  Created pod: pricing-api-cfc84b74f-l9pnz\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-h5fcv\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-2sp48\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-vbwht\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-x8fkb\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-7rhs2\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-xvch9\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      3s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-nzjhr\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      2s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-ms826\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      2s               replicaset-controller  Error creating: pods \"pricing-api-cfc84b74f-c5p2b\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2\n  Warning  FailedCreate      1s (x3 over 2s)  replicaset-controller  (combined from similar events): Error creating: pods \"pricing-api-cfc84b74f-wwrdv\" is forbidden: exceeded quota: team-a-quota, requested: requests.cpu=500m, used: requests.cpu=2, limited: requests.cpu=2"
+    },
+    {
+      "command": "kubectl get resourcequota",
+      "expect": "requests.cpu: 2/2",
+      "stage": 0,
+      "output": "NAME           REQUEST             LIMIT   AGE\nteam-a-quota   requests.cpu: 2/2           4s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl scale deployment/pricing-api --replicas=8",
+    "note": "The Deployment accepts any number. The quota still stops the pods, so you get 4 of 8.",
+    "output": "deployment.apps/pricing-api scaled"
+  },
+  "fix": [
+    "kubectl patch resourcequota team-a-quota --type=merge -p '{\"spec\":{\"hard\":{\"requests.cpu\":\"4\"}}}'"
+  ],
+  "verify": [],
+  "pass": {
+    "description": "The quota has room for 6 pods and all 6 are ready. The ReplicaSet retries on its own, which can take a few minutes on a real cluster.",
+    "checks": [
+      {
+        "resource": "resourcequota/team-a-quota",
+        "jsonpath": "{.spec.hard.requests\\.cpu}",
+        "atLeast": "3"
+      },
+      {
+        "resource": "deployment/pricing-api",
+        "jsonpath": "{.status.readyReplicas}",
+        "atLeast": "6"
+      },
+      {
+        "resource": "deployment/pricing-api",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The namespace has a ResourceQuota of 2 CPUs of requests. Each pod asks for 500m, so 4 pods use all of it. The API server rejects pod number 5 before it exists. That is why you see no Pending pod. The error is in the events of the ReplicaSet: \"is forbidden: exceeded quota: team-a-quota\".",
+    "fix": "Raise the quota to 4 CPUs, or lower the CPU request if the pods do not use it. The ReplicaSet tries again on its own. That can take some minutes, because it waits longer after every failure.",
+    "avoid": "Check kubectl describe quota before a planned scale-up. Alert when a namespace uses more than 80% of its quota."
+  },
+  "lesson": "Missing pods with no Pending pod: ask the ReplicaSet. The pod cannot tell you, because it was never born."
+}

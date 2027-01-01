@@ -15,6 +15,7 @@ import { DeferredSiteExtras } from '@/components/deferred-site-extras';
 import { GoLinkPageTag } from '@/components/go-link-page-tag';
 import { SponsorImpressions } from '@/components/sponsor-impressions';
 import { ProSyncLoader } from '@/components/pro-sync-loader';
+import { SAVE_PROMPT_HINT } from '@/lib/save-progress-prompt';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -138,6 +139,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Marks a signed-in reader before the page paints, so the header shows
             no "Sign in" flash (components/header/account-button.tsx). */}
         <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_HINT }} />
+        <script dangerouslySetInnerHTML={{ __html: SAVE_PROMPT_HINT }} />
         {/* Simulator focus mode before the page paints (lib/games/sim-focus.ts). */}
         <script dangerouslySetInnerHTML={{ __html: SIM_FOCUS_HINT }} />
       </head>

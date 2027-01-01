@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="container mx-auto px-4 py-8">
-      <PageHeader title="Terms of Service" description="Last updated: March 20, 2026" />
+      <PageHeader title="Terms of Service" description="Last updated: December 31, 2026" />
 
       <div className="prose dark:prose-invert max-w-4xl mx-auto">
         <h2>1. Agreement to Terms</h2>
@@ -177,10 +177,10 @@ export default function TermsPage() {
 
         <h2>11. Governing Law</h2>
         <p>
-          These Terms shall be governed and construed in accordance with the laws of the State of
-          Delaware, United States, without regard to its conflict of law provisions. Our failure to
-          enforce any right or provision of these Terms will not be considered a waiver of those
-          rights.
+          These Terms are governed by the laws that apply where the operator of DevOps Daily is
+          based. This does not limit any consumer rights you have under the laws of the country
+          where you live. Our failure to enforce any right or provision of these Terms will not be
+          considered a waiver of those rights.
         </p>
 
         <h2>12. Changes to Terms</h2>

@@ -1,0 +1,143 @@
+{
+  "id": "day15",
+  "day": 15,
+  "date": "2027-02-01",
+  "title": "The key is there. It is right there",
+  "brief": "No customer gets an order email. The new notifier pod is in CreateContainerConfigError. The ConfigMap notifier-config exists, and a colleague proves it with a screenshot. The container never started, so there are no logs.",
+  "difficulty": "Beginner",
+  "namespace": "notify",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "notifier-config"
+      },
+      "data": {
+        "log_level": "info",
+        "SMTP_HOST": "mail.example.com"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "notifier",
+        "labels": {
+          "app": "notifier"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "notifier"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "notifier"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "notifier",
+                "image": "nginx:1.27",
+                "env": [
+                  {
+                    "name": "LOG_LEVEL",
+                    "valueFrom": {
+                      "configMapKeyRef": {
+                        "name": "notifier-config",
+                        "key": "LOG_LEVEL"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "configmap/notifier-config",
+      "path": "{.data.LOG_LEVEL}",
+      "current": "",
+      "correct": "info",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "CreateContainerConfigError",
+      "stage": 0,
+      "output": "NAME                       READY   STATUS                       RESTARTS   AGE\nnotifier-cfd785bff-sffhd   0/1     CreateContainerConfigError   0          3s"
+    },
+    {
+      "command": "kubectl describe pod -l app=notifier",
+      "expect": "Error: couldn't find key LOG_LEVEL in ConfigMap notify/notifier-config",
+      "stage": 0,
+      "output": "Name:             notifier-cfd785bff-sffhd\nNamespace:        notify\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:42:09 +0000\nLabels:           app=notifier\n                  pod-template-hash=cfd785bff\nAnnotations:      <none>\nStatus:           Pending\nIP:               10.42.1.31\nIPs:\n  IP:           10.42.1.31\nControlled By:  ReplicaSet/notifier-cfd785bff\nContainers:\n  notifier:\n    Container ID:\n    Image:          nginx:1.27\n    Image ID:\n    Port:           <none>\n    Host Port:      <none>\n    State:          Waiting\n      Reason:       CreateContainerConfigError\n    Ready:          False\n    Restart Count:  0\n    Environment:\n      LOG_LEVEL:  <set to the key 'LOG_LEVEL' of config map 'notifier-config'>  Optional: false\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-wb2lk (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       False\n  ContainersReady             False\n  PodScheduled                True\nVolumes:\n  kube-api-access-wb2lk:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age              From               Message\n  ----     ------     ----             ----               -------\n  Normal   Scheduled  2s               default-scheduler  Successfully assigned notify/notifier-cfd785bff-sffhd to worker-1\n  Normal   Pulled     1s (x2 over 2s)  kubelet            Container image \"nginx:1.27\" already present on machine\n  Warning  Failed     1s (x2 over 2s)  kubelet            Error: couldn't find key LOG_LEVEL in ConfigMap notify/notifier-config"
+    },
+    {
+      "command": "kubectl describe configmap notifier-config",
+      "expect": "log_level",
+      "stage": 0,
+      "output": "Name:         notifier-config\nNamespace:    notify\nLabels:       <none>\nAnnotations:  <none>\n\nData\n====\nSMTP_HOST:\n----\nmail.example.com\n\nlog_level:\n----\ninfo\n\n\nBinaryData\n====\n\nEvents:  <none>"
+    }
+  ],
+  "trap": {
+    "command": "kubectl rollout restart deployment/notifier",
+    "note": "The new pod looks for the same key and stops at the same place.",
+    "output": "deployment.apps/notifier restarted"
+  },
+  "fix": ["kubectl patch configmap notifier-config -p '{\"data\":{\"LOG_LEVEL\":\"info\"}}'"],
+  "verify": [],
+  "pass": {
+    "description": "The ConfigMap has the key LOG_LEVEL and the pod is ready. No restart is needed.",
+    "checks": [
+      {
+        "resource": "configmap/notifier-config",
+        "jsonpath": "{.data.LOG_LEVEL}",
+        "equals": "info"
+      },
+      {
+        "resource": "deployment/notifier",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/notifier",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The Deployment reads the key LOG_LEVEL. The ConfigMap has log_level. Keys are case-sensitive, so the kubelet cannot build the environment of the container and does not start it.",
+    "fix": "Add the key LOG_LEVEL to the ConfigMap. The kubelet tries again on its own, so you do not need a restart.",
+    "avoid": "Use envFrom when you want all keys, or check the keys in CI. Use optional: true only when the app has a good default."
+  },
+  "lesson": "CreateContainerConfigError means that a ConfigMap, a Secret or one of their keys is missing. The event tells you which one."
+}

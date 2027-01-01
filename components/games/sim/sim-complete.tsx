@@ -9,9 +9,11 @@ import { SimFeedback } from '@/components/games/sim/sim-feedback';
 import { revealTop } from '@/components/games/sim/sim-frame';
 import { useSimGame } from '@/components/games/sim/sim-game';
 import { NewsletterNudge } from '@/components/newsletter/newsletter-nudge';
+import { SaveProgressPrompt } from '@/components/save-progress-prompt';
 import { useEmbed } from '@/lib/games/embed-context';
 import { dispatchSimBit } from '@/lib/games/bit-mood';
 import { signalGameComplete } from '@/lib/games/game-complete';
+import { saveSimComplete } from '@/lib/learning-results';
 import { cn } from '@/lib/utils';
 
 export interface SimStat {
@@ -39,6 +41,12 @@ export interface SimCompleteProps {
    * Opsville one message per run, however often a game signals.
    */
   signal?: boolean;
+  /**
+   * Saves the finished simulator in this browser (and to the account with
+   * Pro sync) when it signals. GenericQuiz turns it off: it saves the quiz
+   * score instead, so a quiz on a game page has one result.
+   */
+  saveProgress?: boolean;
   /** The primary link. Undefined uses the page's first "Try next" game; null hides it. */
   next?: { title: string; href: string } | null;
   /** Text of the primary link; defaults to "Next: <title>". */
@@ -87,6 +95,7 @@ export function SimComplete({
   stats,
   learned,
   signal,
+  saveProgress = true,
   next,
   nextLabel,
   more,
@@ -109,7 +118,8 @@ export function SimComplete({
     if (!done || signalled.current) return;
     signalled.current = true;
     signalGameComplete();
-  }, [done]);
+    if (saveProgress && game) saveSimComplete(game.slug);
+  }, [done, saveProgress, game]);
 
   // Bit in the focus bar shows the result until the player plays again.
   useEffect(() => {
@@ -224,6 +234,9 @@ export function SimComplete({
           </Button>
         )}
       </div>
+
+      {/* A quiz saves its own score (saveProgress off); a simulator saves when it has a game. */}
+      {done && (!saveProgress || game) && <SaveProgressPrompt />}
 
       {newsletter && !embedded && tone !== 'danger' && (
         <NewsletterNudge

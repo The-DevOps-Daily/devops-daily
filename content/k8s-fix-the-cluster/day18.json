@@ -1,0 +1,191 @@
+{
+  "id": "day18",
+  "day": 18,
+  "date": "2027-02-04",
+  "title": "Permission granted. No ID card",
+  "brief": "pod-watcher crashes at start with FileNotFoundError on its ServiceAccount token. The permissions are right: kubectl auth can-i says yes. Last week a security scan told the team to harden all ServiceAccounts.",
+  "difficulty": "Intermediate",
+  "namespace": "ops",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "name": "pod-watcher"
+      },
+      "automountServiceAccountToken": false
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "pod-watcher"
+      },
+      "rules": [
+        {
+          "apiGroups": [""],
+          "resources": ["pods"],
+          "verbs": ["get", "list", "watch"]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "pod-watcher"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "pod-watcher"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "pod-watcher",
+          "namespace": "ops"
+        }
+      ]
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "pod-watcher",
+        "labels": {
+          "app": "pod-watcher"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "pod-watcher"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "pod-watcher"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "pod-watcher",
+            "containers": [
+              {
+                "name": "watcher",
+                "image": "python:3.12-alpine",
+                "command": ["python", "-u", "-c"],
+                "args": [
+                  "import json, ssl, time, urllib.request\nbase = \"/var/run/secrets/kubernetes.io/serviceaccount\"\ntoken = open(f\"{base}/token\").read()\nctx = ssl.create_default_context(cafile=f\"{base}/ca.crt\")\nwhile True:\n    req = urllib.request.Request(\"https://kubernetes.default.svc/api/v1/namespaces/ops/pods\", headers={\"Authorization\": f\"Bearer {token}\"})\n    pods = json.load(urllib.request.urlopen(req, context=ctx))[\"items\"]\n    print(f\"watching {len(pods)} pods\", flush=True)\n    time.sleep(30)\n"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/pod-watcher",
+      "path": "{.spec.template.spec.automountServiceAccountToken}",
+      "current": "",
+      "correct": "true",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "CrashLoopBackOff",
+      "stage": 0,
+      "output": "NAME                           READY   STATUS             RESTARTS      AGE\npod-watcher-746d54b679-p5rhb   0/1     CrashLoopBackOff   2 (15s ago)   31s"
+    },
+    {
+      "command": "kubectl logs deploy/pod-watcher",
+      "expect": "FileNotFoundError: [Errno 2] No such file or directory: '/var/run/secrets/kubernetes.io/serviceaccount/token'",
+      "stage": 0,
+      "output": "Traceback (most recent call last):\n  File \"<string>\", line 3, in <module>\nFileNotFoundError: [Errno 2] No such file or directory: '/var/run/secrets/kubernetes.io/serviceaccount/token'"
+    },
+    {
+      "command": "kubectl auth can-i list pods --as=system:serviceaccount:ops:pod-watcher",
+      "expect": "yes",
+      "stage": 0,
+      "output": "yes"
+    },
+    {
+      "command": "kubectl get serviceaccount pod-watcher -o yaml",
+      "expect": "automountServiceAccountToken: false",
+      "stage": 0,
+      "output": "apiVersion: v1\nautomountServiceAccountToken: false\nkind: ServiceAccount\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"automountServiceAccountToken\":false,\"kind\":\"ServiceAccount\",\"metadata\":{\"annotations\":{},\"name\":\"pod-watcher\",\"namespace\":\"ops\"}}\n  creationTimestamp: \"2026-12-30T20:42:17Z\"\n  name: pod-watcher\n  namespace: ops\n  resourceVersion: \"2863\"\n  uid: 2173375a-8625-45de-9196-a376032455dc"
+    }
+  ],
+  "trap": {
+    "command": "kubectl create rolebinding pod-watcher-admin --clusterrole=admin --serviceaccount=ops:pod-watcher",
+    "note": "More permissions for a pod that has no token to use them. It crashes on the same line.",
+    "output": "rolebinding.rbac.authorization.k8s.io/pod-watcher-admin created"
+  },
+  "fix": [
+    "kubectl patch deployment pod-watcher -p '{\"spec\":{\"template\":{\"spec\":{\"automountServiceAccountToken\":true}}}}'"
+  ],
+  "verify": [
+    {
+      "command": "kubectl logs deploy/pod-watcher",
+      "expect": "watching",
+      "output": "watching"
+    }
+  ],
+  "pass": {
+    "description": "This one workload mounts its token. The ServiceAccount default stays false.",
+    "checks": [
+      {
+        "resource": "deployment/pod-watcher",
+        "jsonpath": "{.spec.template.spec.automountServiceAccountToken}",
+        "equals": "true"
+      },
+      {
+        "resource": "serviceaccount/pod-watcher",
+        "jsonpath": "{.automountServiceAccountToken}",
+        "equals": "false"
+      },
+      {
+        "resource": "deployment/pod-watcher",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/pod-watcher",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/pod-watcher",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "1"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The hardening set automountServiceAccountToken: false on the ServiceAccount. That is good advice, because most apps never talk to the Kubernetes API. This one does. RBAC says what you are allowed to do. The token says who you are. You need both.",
+    "fix": "Set automountServiceAccountToken: true in the pod spec of this one Deployment. The pod setting wins over the ServiceAccount.",
+    "avoid": "Keep the default on false, and turn it on only for workloads that call the API. Write a short comment next to it, so the next scan does not turn it off."
+  },
+  "lesson": "Permission and identity are two things. can-i checks the first one only."
+}

@@ -1,0 +1,148 @@
+{
+  "id": "day28",
+  "day": 28,
+  "date": "2027-02-14",
+  "title": "Image updated. Nothing updated",
+  "brief": "You shipped nginx 1.28 to fix a security issue. kubectl set image worked and the Deployment shows the new image. All 3 pods still run 1.27, with no error, no new pod and no failed pod. A colleague worked on this Deployment on Friday and then went on holiday.",
+  "difficulty": "Intermediate",
+  "namespace": "www",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "www",
+        "labels": {
+          "app": "www"
+        }
+      },
+      "spec": {
+        "replicas": 3,
+        "selector": {
+          "matchLabels": {
+            "app": "www"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "www"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "nginx",
+                "image": "nginx:1.27"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "setup": [
+    "kubectl rollout status deployment/www --timeout=60s",
+    "kubectl rollout pause deployment/www",
+    "kubectl set image deployment/www nginx=nginx:1.28"
+  ],
+  "faults": [
+    {
+      "object": "deployment/www",
+      "path": "{.spec.paused}",
+      "current": "true",
+      "correct": "",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get deployment www",
+      "expect": "3/3",
+      "stage": 0,
+      "output": "NAME   READY   UP-TO-DATE   AVAILABLE   AGE\nwww    3/3     0            3           2s"
+    },
+    {
+      "command": "kubectl get pods -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image",
+      "expect": "nginx:1.27",
+      "stage": 0,
+      "output": "NAME                   IMAGE\nwww-5647cd9c9b-4kx4m   nginx:1.27\nwww-5647cd9c9b-6fknh   nginx:1.27\nwww-5647cd9c9b-hjg7s   nginx:1.27"
+    },
+    {
+      "command": "kubectl rollout status deployment/www --timeout=5s",
+      "expect": "Waiting for deployment \"www\" rollout to finish: 0 out of 3 new replicas have been updated...",
+      "stage": 0,
+      "output": "Waiting for deployment \"www\" rollout to finish: 0 out of 3 new replicas have been updated...\nerror: timed out waiting for the condition"
+    },
+    {
+      "command": "kubectl describe deployment www",
+      "expect": "DeploymentPaused",
+      "stage": 0,
+      "output": "Name:                   www\nNamespace:              www\nCreationTimestamp:      Wed, 30 Dec 2026 20:42:35 +0000\nLabels:                 app=www\nAnnotations:            deployment.kubernetes.io/revision: 1\nSelector:               app=www\nReplicas:               3 desired | 0 updated | 3 total | 3 available | 0 unavailable\nStrategyType:           RollingUpdate\nMinReadySeconds:        0\nRollingUpdateStrategy:  25% max unavailable, 25% max surge\nPod Template:\n  Labels:  app=www\n  Containers:\n   nginx:\n    Image:         nginx:1.28\n    Port:          <none>\n    Host Port:     <none>\n    Environment:   <none>\n    Mounts:        <none>\n  Volumes:         <none>\n  Node-Selectors:  <none>\n  Tolerations:     <none>\nConditions:\n  Type           Status   Reason\n  ----           ------   ------\n  Available      True     MinimumReplicasAvailable\n  Progressing    Unknown  DeploymentPaused\nOldReplicaSets:  www-5647cd9c9b (3/3 replicas created)\nNewReplicaSet:   <none>\nEvents:\n  Type    Reason             Age   From                   Message\n  ----    ------             ----  ----                   -------\n  Normal  ScalingReplicaSet  7s    deployment-controller  Scaled up replica set www-5647cd9c9b from 0 to 3"
+    }
+  ],
+  "trap": {
+    "command": "kubectl rollout restart deployment/www",
+    "note": "kubectl refuses to restart a paused Deployment, and the error tells you what to do next.",
+    "output": "error: deployments.apps \"www\" can't restart paused deployment (run rollout resume first)",
+    "expect": "can't restart paused deployment (run rollout resume first)"
+  },
+  "fix": ["kubectl rollout resume deployment/www"],
+  "verify": [],
+  "pass": {
+    "description": "The rollout is not paused and all 3 pods run nginx:1.28.",
+    "checks": [
+      {
+        "resource": "deployment/www",
+        "jsonpath": "{.spec.paused}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/www",
+        "jsonpath": "{.spec.template.spec.containers[0].image}",
+        "equals": "nginx:1.28"
+      },
+      {
+        "resource": "deployment/www",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "3"
+      },
+      {
+        "resource": "deployment/www",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/www",
+        "jsonpath": "{.status.availableReplicas}",
+        "equals": "3"
+      },
+      {
+        "resource": "deployment/www",
+        "jsonpath": "{.status.replicas}",
+        "equals": "3"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "Your colleague ran kubectl rollout pause on Friday to collect a few changes, and never resumed it. A paused Deployment accepts every change and starts no new pods. Nothing fails, so nothing alerts.",
+    "fix": "Look at what else changed since Friday, because it all goes out together. Then run kubectl rollout resume deployment/www.",
+    "avoid": "Alert on Deployments with spec.paused: true for more than one hour. And always end a deploy with kubectl rollout status."
+  },
+  "lesson": "\"image updated\" means that the Deployment object changed. Only rollout status tells you about the pods."
+}

@@ -26,6 +26,11 @@
 /data/*
   Access-Control-Allow-Origin: *
 
+# The content catalog for the learning app (scripts/generate-catalog.ts).
+/catalog.json
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=300
+
 # The site-wide object-src 'none' can stop a browser's built-in PDF viewer.
 /books/the-devops-survival-guide-sample.pdf
   ! Content-Security-Policy
