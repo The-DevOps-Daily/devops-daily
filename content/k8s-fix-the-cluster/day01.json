@@ -1,0 +1,160 @@
+{
+  "id": "day01",
+  "day": 1,
+  "date": "2027-01-18",
+  "title": "The Redis that dies before you can look at it",
+  "brief": "It is 23:40 and every customer has an empty cart. The cart-cache pod is in CrashLoopBackOff with 7 restarts in 14 minutes. kubectl describe only says \"Back-off restarting failed container\". The last merged PR was \"tidy up the Redis manifest\".",
+  "difficulty": "Beginner",
+  "namespace": "cart",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "redis-config"
+      },
+      "data": {
+        "redis.conf": "maxmemory 64mb\nmaxmemory-policy allkeys-lru\n"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "cart-cache",
+        "labels": {
+          "app": "cart-cache"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "cart-cache"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "cart-cache"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "redis",
+                "image": "redis:7.4",
+                "command": ["redis-server"],
+                "args": ["/etc/redis/redis.cnf"],
+                "volumeMounts": [
+                  {
+                    "name": "config",
+                    "mountPath": "/etc/redis"
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "config",
+                "configMap": {
+                  "name": "redis-config"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/cart-cache",
+      "path": "{.spec.template.spec.containers[0].args[0]}",
+      "current": "/etc/redis/redis.cnf",
+      "correct": "/etc/redis/redis.conf",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "CrashLoopBackOff",
+      "stage": 0,
+      "output": "NAME                          READY   STATUS             RESTARTS     AGE\ncart-cache-7554cb46b9-97nzd   0/1     CrashLoopBackOff   1 (4s ago)   17s"
+    },
+    {
+      "command": "kubectl logs deploy/cart-cache --previous",
+      "expect": "Fatal error, can't open config file '/etc/redis/redis.cnf': No such file or directory",
+      "stage": 0,
+      "output": "1:C 30 Dec 2026 20:41:27.804 # Fatal error, can't open config file '/etc/redis/redis.cnf': No such file or directory"
+    },
+    {
+      "command": "kubectl describe pod -l app=cart-cache",
+      "expect": "Back-off restarting failed container redis",
+      "stage": 0,
+      "output": "Name:             cart-cache-7554cb46b9-97nzd\nNamespace:        cart\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:41:14 +0000\nLabels:           app=cart-cache\n                  pod-template-hash=7554cb46b9\nAnnotations:      <none>\nStatus:           Running\nIP:               10.42.1.13\nIPs:\n  IP:           10.42.1.13\nControlled By:  ReplicaSet/cart-cache-7554cb46b9\nContainers:\n  redis:\n    Container ID:  containerd://ab598243a4359d7166123cef3d968375fce0667e5338912f866e8fdc9f4644ad\n    Image:         redis:7.4\n    Image ID:      sha256:a2b507fe6b2e82fcb18886555c8366638942bc435c61b4d93d76296dd34ae500\n    Port:          <none>\n    Host Port:     <none>\n    Command:\n      redis-server\n    Args:\n      /etc/redis/redis.cnf\n    State:          Waiting\n      Reason:       CrashLoopBackOff\n    Last State:     Terminated\n      Reason:       Error\n      Exit Code:    1\n      Started:      Wed, 30 Dec 2026 20:41:27 +0000\n      Finished:     Wed, 30 Dec 2026 20:41:27 +0000\n    Ready:          False\n    Restart Count:  1\n    Environment:    <none>\n    Mounts:\n      /etc/redis from config (rw)\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-x4smg (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True\n  Initialized                 True\n  Ready                       False\n  ContainersReady             False\n  PodScheduled                True\nVolumes:\n  config:\n    Type:      ConfigMap (a volume populated by a ConfigMap)\n    Name:      redis-config\n    Optional:  false\n  kube-api-access-x4smg:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age               From               Message\n  ----     ------     ----              ----               -------\n  Normal   Scheduled  17s               default-scheduler  Successfully assigned cart/cart-cache-7554cb46b9-97nzd to worker-1\n  Normal   Pulled     5s (x2 over 16s)  kubelet            Container image \"redis:7.4\" already present on machine\n  Normal   Created    5s (x2 over 7s)   kubelet            Created container: redis\n  Normal   Started    5s (x2 over 6s)   kubelet            Started container redis\n  Warning  BackOff    3s (x2 over 4s)   kubelet            Back-off restarting failed container redis in pod cart-cache-7554cb46b9-97nzd_cart(be8e6087-1d5f-479e-b823-dfbbb9582c6d)"
+    },
+    {
+      "command": "kubectl describe configmap redis-config",
+      "expect": "redis.conf",
+      "stage": 0,
+      "output": "Name:         redis-config\nNamespace:    cart\nLabels:       <none>\nAnnotations:  <none>\n\nData\n====\nredis.conf:\n----\nmaxmemory 64mb\nmaxmemory-policy allkeys-lru\n\n\n\nBinaryData\n====\n\nEvents:  <none>"
+    }
+  ],
+  "trap": {
+    "command": "kubectl delete pod -l app=cart-cache",
+    "note": "A new pod starts with the same bad path and crashes the same way. The restart counter is back to 0, so it looks better for a minute.",
+    "output": "pod \"cart-cache-7554cb46b9-97nzd\" deleted"
+  },
+  "fix": [
+    "kubectl patch deployment cart-cache --type=json -p='[{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/args/0\",\"value\":\"/etc/redis/redis.conf\"}]'"
+  ],
+  "verify": [],
+  "pass": {
+    "description": "cart-cache runs with the right config path and has 1 ready pod.",
+    "checks": [
+      {
+        "resource": "deployment/cart-cache",
+        "jsonpath": "{.spec.template.spec.containers[0].args[0]}",
+        "equals": "/etc/redis/redis.conf"
+      },
+      {
+        "resource": "deployment/cart-cache",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/cart-cache",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/cart-cache",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "1"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The PR changed the start command to read /etc/redis/redis.cnf. The ConfigMap key is redis.conf, so that is the file name in the volume. Redis prints \"Fatal error, can't open config file '/etc/redis/redis.cnf': No such file or directory\" and exits with code 1. CrashLoopBackOff is only Kubernetes waiting longer and longer between restarts. It is never the cause.",
+    "fix": "Change the argument back to /etc/redis/redis.conf.",
+    "avoid": "Run the image with the real config in CI before the merge. One start is enough to catch a wrong path."
+  },
+  "lesson": "CrashLoopBackOff is a waiting room. The reason is in the logs of the container that already died."
+}

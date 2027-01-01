@@ -228,6 +228,10 @@
   "relatedTags": ["Terraform", "OpenTofu", "IaC", "Infrastructure", "Cloud", "DevOps"],
   "relatedLinks": [
     {
+      "label": "OpenTofu tofu init Advisory: Patch and Pin Your Modules",
+      "href": "/posts/opentofu-tofu-init-module-advisory"
+    },
+    {
       "label": "OpenTofu in 2026: Should You Switch from Terraform (and What It Actually Costs You)",
       "href": "/posts/opentofu-2026-switch-from-terraform"
     },

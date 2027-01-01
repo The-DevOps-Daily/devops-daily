@@ -1,0 +1,188 @@
+{
+  "id": "day12",
+  "day": 12,
+  "date": "2027-01-29",
+  "title": "/api works, /api/orders does not",
+  "brief": "After the move to a new Ingress, monitoring is green because /api returns 200. Every real call, like /api/orders, returns 404. The app logs show no requests at all. kubectl describe ingress shows the path and a healthy backend.",
+  "difficulty": "Intermediate",
+  "namespace": "gateway",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "orders-api",
+        "labels": {
+          "app": "orders-api"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "orders-api"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "orders-api"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "api",
+                "image": "python:3.12-alpine",
+                "command": ["python", "-u", "-c"],
+                "args": [
+                  "from http.server import BaseHTTPRequestHandler, HTTPServer\nclass H(BaseHTTPRequestHandler):\n    def do_GET(self):\n        self.send_response(200)\n        self.end_headers()\n        self.wfile.write(b\"orders api ok\\n\")\nHTTPServer((\"\", 8080), H).serve_forever()\n"
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8080
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "orders-api"
+      },
+      "spec": {
+        "selector": {
+          "app": "orders-api"
+        },
+        "ports": [
+          {
+            "port": 80,
+            "targetPort": 8080
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "Ingress",
+      "metadata": {
+        "name": "shop"
+      },
+      "spec": {
+        "ingressClassName": "traefik",
+        "rules": [
+          {
+            "host": "shop.example.com",
+            "http": {
+              "paths": [
+                {
+                  "path": "/api",
+                  "pathType": "Exact",
+                  "backend": {
+                    "service": {
+                      "name": "orders-api",
+                      "port": {
+                        "number": 80
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "ingress/shop",
+      "path": "{.spec.rules[0].http.paths[0].pathType}",
+      "current": "Exact",
+      "correct": "Prefix",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "curl -s http://shop.example.com/api",
+      "expect": "orders api ok",
+      "stage": 0,
+      "output": "orders api ok"
+    },
+    {
+      "command": "curl -s http://shop.example.com/api/orders",
+      "expect": "404 page not found",
+      "stage": 0,
+      "output": "404 page not found"
+    },
+    {
+      "command": "kubectl describe ingress shop",
+      "expect": "/api   orders-api:80",
+      "stage": 0,
+      "output": "Name:             shop\nLabels:           <none>\nNamespace:        gateway\nAddress:          172.18.0.3,172.18.0.4,172.18.0.5\nIngress Class:    traefik\nDefault backend:  <default>\nRules:\n  Host              Path  Backends\n  ----              ----  --------\n  shop.example.com\n                    /api   orders-api:80 (10.42.1.8:8080)\nAnnotations:        <none>\nEvents:             <none>"
+    },
+    {
+      "command": "kubectl get ingress shop -o yaml",
+      "expect": "pathType: Exact",
+      "stage": 0,
+      "output": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"Ingress\",\"metadata\":{\"annotations\":{},\"name\":\"shop\",\"namespace\":\"gateway\"},\"spec\":{\"ingressClassName\":\"traefik\",\"rules\":[{\"host\":\"shop.example.com\",\"http\":{\"paths\":[{\"backend\":{\"service\":{\"name\":\"orders-api\",\"port\":{\"number\":80}}},\"path\":\"/api\",\"pathType\":\"Exact\"}]}}]}}\n  creationTimestamp: \"2026-12-30T20:41:14Z\"\n  generation: 1\n  name: shop\n  namespace: gateway\n  resourceVersion: \"1203\"\n  uid: 0385bec4-3ef4-4d4e-8f5c-63ad13b5f607\nspec:\n  ingressClassName: traefik\n  rules:\n  - host: shop.example.com\n    http:\n      paths:\n      - backend:\n          service:\n            name: orders-api\n            port:\n              number: 80\n        path: /api\n        pathType: Exact\nstatus:\n  loadBalancer:\n    ingress:\n    - ip: 172.18.0.3\n    - ip: 172.18.0.4\n    - ip: 172.18.0.5"
+    }
+  ],
+  "trap": {
+    "command": "kubectl rollout restart deployment/orders-api",
+    "note": "The app never saw the request, so a restart changes nothing. The 404 comes from the ingress controller.",
+    "output": "deployment.apps/orders-api restarted"
+  },
+  "fix": [
+    "kubectl patch ingress shop --type=json -p='[{\"op\":\"replace\",\"path\":\"/spec/rules/0/http/paths/0/pathType\",\"value\":\"Prefix\"}]'"
+  ],
+  "verify": [
+    {
+      "command": "curl -s http://shop.example.com/api/orders",
+      "expect": "orders api ok",
+      "output": "orders api ok"
+    }
+  ],
+  "pass": {
+    "description": "The /api rule uses pathType Prefix, so /api/orders reaches orders-api.",
+    "checks": [
+      {
+        "resource": "ingress/shop",
+        "jsonpath": "{.spec.rules[0].http.paths[0].pathType}",
+        "equals": "Prefix"
+      },
+      {
+        "resource": "ingress/shop",
+        "jsonpath": "{.spec.rules[0].http.paths[0].path}",
+        "equals": "/api"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The rule has pathType: Exact, so it matches /api and nothing else. /api/orders has no rule, and the ingress controller answers with its own 404. kubectl describe ingress does not show the pathType, so the output looks perfect.",
+    "fix": "Change pathType to Prefix.",
+    "avoid": "Let the monitor call a real URL, not only the root of the API. And look at who sends the 404: the body \"404 page not found\" here comes from the controller."
+  },
+  "lesson": "Exact matches one path only. Prefix matches the path and everything under it. describe does not show you which one you have."
+}

@@ -133,6 +133,7 @@ describe('sync indicator', () => {
   it('names the synced types in plain words', () => {
     expect(listTypes(['roadmap', 'guide', 'checklist'])).toBe('roadmaps, guides and checklists');
     expect(listTypes(['interview'])).toBe('interview questions');
+    expect(listTypes(['sim', 'quiz'])).toBe('simulators and quizzes');
     expect(listTypes([])).toBe('this site');
   });
 

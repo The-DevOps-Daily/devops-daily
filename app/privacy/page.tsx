@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <div className="container px-4 py-8 mx-auto">
-      <PageHeader title="Privacy Policy" description="Last updated: November 30, 2026" />
+      <PageHeader title="Privacy Policy" description="Last updated: December 30, 2026" />
 
       <div className="max-w-4xl mx-auto prose dark:prose-invert">
         <h2>Introduction</h2>
@@ -98,6 +98,13 @@ export default function PrivacyPage() {
           </li>
         </ul>
 
+        <h3>Light or Dark Theme</h3>
+        <p>
+          When you choose the light or dark theme, we keep the choice in your browser and in a
+          cookie named <code>dd_theme</code> for devops-daily.com and its subdomains, so this Site
+          and DevOps Daily Pro show the same theme. It holds no personal data and lasts one year.
+        </p>
+
         <h3>Progress Sync for DevOps Daily Pro</h3>
         <p>
           When you sign in to DevOps Daily Pro at learning.devops-daily.com, it sets a small cookie
@@ -107,8 +114,9 @@ export default function PrivacyPage() {
           and plan to show in its account menu, and keeps that answer in your browser for a few
           minutes. For Pro members, the Site then saves your learning progress to your Pro account,
           so it follows you to other devices: roadmap topics (and the topic you opened last), guide
-          chapters read, checklist items ticked, exercise steps done and interview questions you
-          rated. You can export or delete it with your Pro account.
+          chapters read, checklist items ticked, exercise steps done, interview questions you rated,
+          learning path steps you marked done, simulators you finished and your best score on each
+          quiz. You can export or delete it with your Pro account.
         </p>
 
         <h2>Sponsor Link Clicks and Impressions</h2>

@@ -22,6 +22,7 @@ import { datasetPath, getAllDatasets } from '@/lib/datasets';
 import {
   getProductPages,
   getStaticCves,
+  isIndexedCve,
   isIndexedProduct,
   loadSnapshot,
 } from '@/lib/security/snapshot';
@@ -322,6 +323,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/flashcards',
     '/checklists',
     '/challenges',
+    '/challenges/kubernetes-30',
     '/interview-questions',
     '/advent-of-devops',
     '/advent-of-devops/certificate',
@@ -381,14 +383,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           },
         ]
       : []),
-    ...securityCves.map((cve) => ({
-      url: `${baseUrl}/security/cve/${cve.id}`,
-      ...withLastModified(cve.written ?? cve.modified),
-      changeFrequency: 'weekly' as const,
-      priority: 0.6,
-    })),
+    ...securityCves
+      .filter((cve) => isIndexedCve(cve, loadSnapshot()))
+      .map((cve) => ({
+        url: `${baseUrl}/security/cve/${cve.id}`,
+        ...withLastModified(cve.written ?? cve.modified),
+        changeFrequency: 'weekly' as const,
+        priority: 0.6,
+      })),
     ...getProductPages()
-      .filter(isIndexedProduct)
+      .filter((product) => isIndexedProduct(product))
       .map((product) => ({
         url: `${baseUrl}/security/products/${product.slug}`,
         ...withLastModified(

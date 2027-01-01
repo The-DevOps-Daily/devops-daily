@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ExercisesList } from '@/components/exercises-list';
 import { SponsorSidebar } from '@/components/sponsor-sidebar';
 import { getAllExercises, getExerciseStats } from '@/lib/exercises';
@@ -53,7 +54,18 @@ export default async function ExercisesPage() {
           { label: 'min avg. time', value: Math.round(stats.averageTime) },
         ]}
         aside={<HeroArt name="exercises" />}
-      />
+      >
+        <p className="ml-16 text-sm text-muted-foreground">
+          The habits behind these labs are in{' '}
+          <Link
+            href="/posts/devops-practices"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            10 DevOps practices and how to check your team does them
+          </Link>
+          .
+        </p>
+      </PageHero>
 
       <div className="py-8 container mx-auto px-4 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Main Content */}

@@ -1,0 +1,161 @@
+{
+  "id": "day16",
+  "day": 16,
+  "date": "2027-02-02",
+  "title": "ContainerCreating since lunch",
+  "brief": "The new edge-proxy pod has been in ContainerCreating for 2 hours. No restarts and no logs. The image is on the node already. The team thinks the network plugin is broken, because \"it is always the CNI when it hangs like this\". Last week the TLS Secret got a new name.",
+  "difficulty": "Beginner",
+  "namespace": "edge",
+  "nodes": [
+    {
+      "name": "control-plane",
+      "taints": ["node-role.kubernetes.io/control-plane:NoSchedule"],
+      "cpu": "4"
+    },
+    {
+      "name": "worker-1",
+      "cpu": "4"
+    },
+    {
+      "name": "worker-2",
+      "cpu": "4"
+    }
+  ],
+  "objects": [
+    {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "metadata": {
+        "name": "edge-cert"
+      },
+      "type": "Opaque",
+      "stringData": {
+        "tls.crt": "demo certificate",
+        "tls.key": "demo key"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "edge-proxy",
+        "labels": {
+          "app": "edge-proxy"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "edge-proxy"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "edge-proxy"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "nginx",
+                "image": "nginx:1.27",
+                "volumeMounts": [
+                  {
+                    "name": "tls",
+                    "mountPath": "/etc/tls",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "tls",
+                "secret": {
+                  "secretName": "edge-tls"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "faults": [
+    {
+      "object": "deployment/edge-proxy",
+      "path": "{.spec.template.spec.volumes[0].secret.secretName}",
+      "current": "edge-tls",
+      "correct": "edge-cert",
+      "step": 0
+    }
+  ],
+  "reveal": [
+    {
+      "command": "kubectl get pods",
+      "expect": "ContainerCreating",
+      "stage": 0,
+      "output": "NAME                          READY   STATUS              RESTARTS   AGE\nedge-proxy-684bcc9f9b-kwdnv   0/1     ContainerCreating   0          0s"
+    },
+    {
+      "command": "kubectl describe pod -l app=edge-proxy",
+      "expect": "MountVolume.SetUp failed for volume \"tls\" : secret \"edge-tls\" not found",
+      "stage": 0,
+      "output": "Name:             edge-proxy-684bcc9f9b-kwdnv\nNamespace:        edge\nPriority:         0\nService Account:  default\nNode:             worker-1/172.18.0.4\nStart Time:       Wed, 30 Dec 2026 20:42:11 +0000\nLabels:           app=edge-proxy\n                  pod-template-hash=684bcc9f9b\nAnnotations:      <none>\nStatus:           Pending\nIP:\nIPs:              <none>\nControlled By:    ReplicaSet/edge-proxy-684bcc9f9b\nContainers:\n  nginx:\n    Container ID:\n    Image:          nginx:1.27\n    Image ID:\n    Port:           <none>\n    Host Port:      <none>\n    State:          Waiting\n      Reason:       ContainerCreating\n    Ready:          False\n    Restart Count:  0\n    Environment:    <none>\n    Mounts:\n      /etc/tls from tls (ro)\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-wn6x9 (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   False\n  Initialized                 True\n  Ready                       False\n  ContainersReady             False\n  PodScheduled                True\nVolumes:\n  tls:\n    Type:        Secret (a volume populated by a Secret)\n    SecretName:  edge-tls\n    Optional:    false\n  kube-api-access-wn6x9:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   BestEffort\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason       Age   From               Message\n  ----     ------       ----  ----               -------\n  Normal   Scheduled    0s    default-scheduler  Successfully assigned edge/edge-proxy-684bcc9f9b-kwdnv to worker-1\n  Warning  FailedMount  0s    kubelet            MountVolume.SetUp failed for volume \"tls\" : secret \"edge-tls\" not found"
+    },
+    {
+      "command": "kubectl logs deploy/edge-proxy",
+      "expect": "is waiting to start: ContainerCreating",
+      "stage": 0,
+      "output": "Error from server (BadRequest): container \"nginx\" in pod \"edge-proxy-684bcc9f9b-kwdnv\" is waiting to start: ContainerCreating"
+    },
+    {
+      "command": "kubectl get secrets",
+      "expect": "edge-cert",
+      "stage": 0,
+      "output": "NAME        TYPE     DATA   AGE\nedge-cert   Opaque   2      1s"
+    }
+  ],
+  "trap": {
+    "command": "kubectl delete pod -l app=edge-proxy",
+    "note": "The next pod waits for the same missing Secret.",
+    "output": "pod \"edge-proxy-684bcc9f9b-kwdnv\" deleted"
+  },
+  "fix": [
+    "kubectl patch deployment edge-proxy -p '{\"spec\":{\"template\":{\"spec\":{\"volumes\":[{\"name\":\"tls\",\"secret\":{\"secretName\":\"edge-cert\"}}]}}}}'"
+  ],
+  "verify": [],
+  "pass": {
+    "description": "The volume uses the Secret edge-cert and the pod is ready.",
+    "checks": [
+      {
+        "resource": "deployment/edge-proxy",
+        "jsonpath": "{.spec.template.spec.volumes[0].secret.secretName}",
+        "equals": "edge-cert"
+      },
+      {
+        "resource": "deployment/edge-proxy",
+        "jsonpath": "{.status.readyReplicas}",
+        "equals": "1"
+      },
+      {
+        "resource": "deployment/edge-proxy",
+        "jsonpath": "{.status.unavailableReplicas}",
+        "equals": ""
+      },
+      {
+        "resource": "deployment/edge-proxy",
+        "jsonpath": "{.status.updatedReplicas}",
+        "equals": "1"
+      }
+    ]
+  },
+  "explanation": {
+    "why": "The pod mounts a Secret called edge-tls. The Secret is called edge-cert now. The kubelet cannot prepare the volume, so it never starts the container. It tries again and again, and the status stays ContainerCreating with no error in kubectl get pods.",
+    "fix": "Point the volume to the Secret edge-cert.",
+    "avoid": "Keep the Secret and the Deployment in one chart, so a rename changes both. Alert on pods that are not ready for more than 10 minutes, whatever the status is."
+  },
+  "lesson": "ContainerCreating for more than a minute or two usually means a volume, the network or a big image. The events say which one."
+}

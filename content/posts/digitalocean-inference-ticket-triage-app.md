@@ -351,7 +351,7 @@ A low temperature makes repeated classifications more consistent, while `max_com
 
 During testing for this tutorial, basic MiMo chat requests and `tool_choice: "auto"` both succeeded. The named forced-tool object returned an HTTP 500 through the serverless adapter. The repository therefore provides one tool, requires it in the system prompt, and uses `auto` for the API parameter.
 
-That behavior may change as the platform and model versions change. Keep the automated tests, but also run one small live request before publishing or deploying an update.
+That behavior may change as the platform and model versions change. Keep the automated tests, but also run one small live request before publishing or deploying an update. We later sent the same `tool_choice` options to eight models in [a tool-calling test on DigitalOcean Inference](/posts/digitalocean-inference-tool-calling-measured), and each option behaved differently from model to model.
 
 ### Call DigitalOcean from the backend
 

@@ -157,7 +157,7 @@ ERROR: Repository not found.
 fatal: Could not read from remote repository.
 ```
 
-`ssh -vT git@github.com-work` shows each key that `ssh` offers, in order.
+`ssh -vT git@github.com-work` shows each key that `ssh` offers, in order. If every key is refused and you get `Permission denied (publickey)`, see [how to debug Permission denied (publickey)](/posts/ssh-permission-denied-publickey) for the other causes.
 
 ## How Do I Create and Test an SSH Key for Git?
 
