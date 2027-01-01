@@ -79,6 +79,8 @@ Valkey keeps the core lean and ships those capabilities as separate modules, suc
 
 For the full side-by-side across licensing, performance, modules, and managed-service cost, the [Valkey vs Redis comparison](/comparisons/valkey-vs-redis) lays it out in a table.
 
+Valkey 9.2 (November 2026) added snapshots and replica syncs that do not fork the server. We measured what that saves in memory and costs in latency in [Valkey 9.2 forkless save, measured](/posts/valkey-forkless-save-measured).
+
 ## The AGPL question: does it actually affect you?
 
 This is the part that gets the most confused commentary, so be precise about it.
