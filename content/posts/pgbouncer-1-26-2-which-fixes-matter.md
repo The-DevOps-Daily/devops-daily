@@ -4,9 +4,9 @@ excerpt: 'PgBouncer 1.26.2 fixes ten CVEs, four of them rated critical. We mappe
 category:
   name: 'Security'
   slug: 'security'
-date: '2026-12-29'
-publishedAt: '2026-12-29T15:00:00Z'
-updatedAt: '2026-12-29T15:00:00Z'
+date: '2027-01-08'
+publishedAt: '2027-01-08T11:00:00Z'
+updatedAt: '2027-01-08T11:00:00Z'
 readingTime: '14 min read'
 author:
   name: 'DevOps Daily Team'
