@@ -7,6 +7,7 @@ import {
   Container,
   CalendarClock,
   Hash,
+  Webhook,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -32,6 +33,8 @@ export interface Tool {
   relatedSimulators?: string[];
   /** FAQ emitted as FAQPage schema for AI search / Google rich results */
   faqs?: ToolFaq[];
+  /** A tool a sponsor paid for: its name in lib/sponsors.ts and its go.devops-daily.com campaign. */
+  sponsor?: { name: string; campaign: string };
 }
 
 export const TOOLS: Tool[] = [
@@ -342,6 +345,58 @@ export const TOOLS: Tool[] = [
         question: 'Is my data uploaded anywhere?',
         answer:
           'No. SHA hashing uses the browser Web Crypto API and MD5 runs in JavaScript, both locally. Nothing leaves your machine.',
+      },
+    ],
+  },
+  {
+    slug: 'webhook-signature-checker',
+    title: 'Webhook Signature Checker (Svix and Standard Webhooks)',
+    shortTitle: 'Webhook Signatures',
+    description:
+      'Check Svix and Standard Webhooks signatures in your browser, plus Stripe and GitHub. See which part failed: secret, body, timestamp or signature.',
+    tagline:
+      'Paste the headers, raw body and secret of a delivery to see if the signature is valid, and if not, why.',
+    icon: Webhook,
+    keywords: [
+      'webhook signature',
+      'verify webhook',
+      'svix',
+      'standard webhooks',
+      'webhook-signature',
+      'whsec',
+      'hmac',
+      'stripe-signature',
+      'x-hub-signature-256',
+      'webhook security',
+    ],
+    category: 'security',
+    relatedSimulators: ['webhook-delivery-simulator'],
+    sponsor: { name: 'Svix', campaign: 'svix' },
+    faqs: [
+      {
+        question: 'Is my webhook secret sent to a server?',
+        answer:
+          'No. The page computes the HMAC with the Web Crypto API in your browser. The secret, body and headers never leave the page. Still, prefer test secrets over production ones in any web tool.',
+      },
+      {
+        question: 'How is a Standard Webhooks or Svix signature computed?',
+        answer:
+          'HMAC-SHA256 over `webhook-id.webhook-timestamp.body`, keyed with the base64-decoded part of the `whsec_` secret, then base64-encoded and sent as `v1,<signature>` in `webhook-signature`. Svix sends the same values in `svix-id`, `svix-timestamp` and `svix-signature`.',
+      },
+      {
+        question: 'Why does verification fail after I parse the JSON?',
+        answer:
+          'The signature covers the exact bytes that were sent. `JSON.stringify(JSON.parse(body))` can change whitespace, key order or number formatting, so the HMAC no longer matches. Verify the raw body first, then parse it.',
+      },
+      {
+        question: 'Why does the signature header contain more than one value?',
+        answer:
+          'During secret rotation the sender signs with the old and the new secret and sends both, separated by spaces. A receiver accepts the delivery if any one of them matches.',
+      },
+      {
+        question: 'What timestamp tolerance should I use?',
+        answer:
+          "The Standard Webhooks and Svix libraries reject a timestamp more than 5 minutes in the past or the future. Stripe's Node library also uses 5 minutes but only rejects old timestamps. A window stops a captured delivery from being replayed later, but not inside the window: for that, store the message ID and skip deliveries you already processed.",
       },
     ],
   },
