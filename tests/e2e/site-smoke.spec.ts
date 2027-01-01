@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 test('homepage renders in both themes without horizontal overflow', async ({ page }) => {
   for (const theme of ['light', 'dark']) {
+    // The shared dd_theme cookie wins over localStorage, so start each theme without it.
+    await page.context().clearCookies();
     await page.addInitScript((selectedTheme) => {
       localStorage.setItem('theme', selectedTheme);
       localStorage.setItem('cookie-consent', 'rejected');
@@ -74,6 +76,7 @@ test('quiz and flashcard samples answer and flip from the keyboard', async ({ pa
 test('index hero art loads the drawing for the active theme', async ({ page }) => {
   test.skip(test.info().project.name === 'mobile-chromium', 'Phones skip the hero art.');
   for (const theme of ['light', 'dark']) {
+    await page.context().clearCookies();
     await page.addInitScript((selected) => localStorage.setItem('theme', selected), theme);
     await page.goto('/quizzes');
     await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));

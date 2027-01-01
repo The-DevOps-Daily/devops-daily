@@ -16,6 +16,7 @@ import { GoLinkPageTag } from '@/components/go-link-page-tag';
 import { SponsorImpressions } from '@/components/sponsor-impressions';
 import { ProSyncLoader } from '@/components/pro-sync-loader';
 import { SAVE_PROMPT_HINT } from '@/lib/save-progress-prompt';
+import { THEME_HINT } from '@/lib/theme-cookie';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -136,6 +137,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <OrganizationSchema />
         <WebsiteSchema />
+        {/* The light/dark choice shared with DevOps Daily Pro, before the page paints. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_HINT }} />
         {/* Marks a signed-in reader before the page paints, so the header shows
             no "Sign in" flash (components/header/account-button.tsx). */}
         <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_HINT }} />

@@ -98,6 +98,13 @@ export default function PrivacyPage() {
           </li>
         </ul>
 
+        <h3>Light or Dark Theme</h3>
+        <p>
+          When you choose the light or dark theme, we keep the choice in your browser and in a
+          cookie named <code>dd_theme</code> for devops-daily.com and its subdomains, so this Site
+          and DevOps Daily Pro show the same theme. It holds no personal data and lasts one year.
+        </p>
+
         <h3>Progress Sync for DevOps Daily Pro</h3>
         <p>
           When you sign in to DevOps Daily Pro at learning.devops-daily.com, it sets a small cookie

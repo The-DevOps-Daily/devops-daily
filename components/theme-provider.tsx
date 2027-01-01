@@ -7,6 +7,7 @@ import {
   useTheme,
   type ThemeProviderProps,
 } from 'next-themes';
+import { themeFromCookie } from '@/lib/theme-cookie';
 import { embedThemeFromSearch, isGameEmbedPath } from '@/lib/games/embed-theme';
 
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
@@ -34,9 +35,32 @@ export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
       enableSystem
       forcedTheme={embed ? embedThemeFromSearch(search) : undefined}
     >
+      <FollowSharedTheme />
       {children}
     </NextThemesProvider>
   );
+}
+
+/**
+ * Picks up a choice made in DevOps Daily Pro while this page was in another tab
+ * or in the back/forward cache. A fresh load needs nothing: see THEME_HINT.
+ */
+function FollowSharedTheme() {
+  const { theme, setTheme } = useTheme();
+  React.useEffect(() => {
+    const follow = () => {
+      if (document.visibilityState !== 'visible') return;
+      const shared = themeFromCookie(document.cookie);
+      if (shared && shared !== theme) setTheme(shared);
+    };
+    window.addEventListener('pageshow', follow);
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      window.removeEventListener('pageshow', follow);
+      document.removeEventListener('visibilitychange', follow);
+    };
+  }, [theme, setTheme]);
+  return null;
 }
 
 /**
