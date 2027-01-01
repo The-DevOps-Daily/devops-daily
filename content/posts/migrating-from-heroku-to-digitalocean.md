@@ -831,6 +831,8 @@ Enable built-in CDN (free) for faster global delivery:
 # CDN endpoint: https://myapp-production.nyc3.cdn.digitaloceanspaces.com
 ```
 
+To serve the bucket from your own subdomain with HTTPS, follow our [Spaces CDN with a custom domain walkthrough](/posts/digitalocean-spaces-cdn-custom-domain).
+
 Benefits:
 - Free CDN (included in Spaces pricing)
 - Automatic TLS/SSL
