@@ -53,6 +53,15 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=8192
 
+      - name: Check the practice card in the static HTML
+        run: |
+          count=$(grep -rl --include='*.html' 'data-practice-card="end"' out/posts | wc -l)
+          echo "$count post pages have the practice card"
+          if [ "$count" -eq 0 ]; then
+            echo "::error title=No practice card::No built post page has the practice card."
+            exit 1
+          fi
+
       # Cloudflare Pages refuses a deployment with more than 20,000 files.
       - name: Count deploy files
         run: |
