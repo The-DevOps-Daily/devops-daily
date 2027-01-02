@@ -24,6 +24,8 @@ import { detailPageMetadata } from '@/lib/metadata-utils';
 import type { Metadata } from 'next';
 import { showsAffiliateDisclosure } from '@/lib/affiliate-links';
 import { PathBanner } from '@/components/learning-paths/path-banner';
+import { PracticeCard } from '@/components/pro/practice-card';
+import { practiceForPost } from '@/lib/pro/practice';
 
 // Disable dynamic params for static export
 export const dynamicParams = false;
@@ -79,6 +81,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const relatedPosts = await getRelatedPosts(post.slug, post.category?.slug || '', 6);
 
   const hasAffiliateLinks = showsAffiliateDisclosure(post);
+  const sponsored = Boolean(post.sponsorCampaign && post.sponsorCampaign !== 'house');
+  const practice = sponsored ? [] : practiceForPost(post);
 
   // Split related posts for main section and sidebar
   const mainRelatedPosts = relatedPosts.slice(0, 3);
@@ -155,14 +159,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
               )}
               <PostContent
                 content={post.content}
-                links={
-                  post.disclosure === false
-                    ? 'unpaid'
-                    : post.sponsorCampaign && post.sponsorCampaign !== 'house'
-                      ? 'sponsored'
-                      : 'default'
+                links={post.disclosure === false ? 'unpaid' : sponsored ? 'sponsored' : 'default'}
+                afterIntro={
+                  practice.length > 0 ? (
+                    <PracticeCard cards={practice} placement="intro" className="my-8" />
+                  ) : undefined
                 }
               />
+
+              <PracticeCard cards={practice} placement="end" className="mt-10" />
 
               <PathBanner type="post" slug={post.slug} className="mt-10" />
 

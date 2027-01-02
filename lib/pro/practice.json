@@ -1,0 +1,664 @@
+{
+  "schema": 1,
+  "tags": {
+    "502": "networking",
+    "docker": "docker",
+    "dockerfile": "docker",
+    "docker-compose": "docker",
+    "docker-networking": "docker",
+    "container": "docker",
+    "containers": "docker",
+    "containerization": "docker",
+    "buildkit": "docker",
+    "kubernetes": "kubernetes",
+    "k8s": "kubernetes",
+    "kubectl": "kubernetes",
+    "pods": "kubernetes",
+    "deployments": "kubernetes",
+    "ckad": "kubernetes",
+    "cka": "kubernetes",
+    "eks": "kubernetes",
+    "gke": "kubernetes",
+    "aks": "kubernetes",
+    "doks": "kubernetes",
+    "kubernetes-rbac": "kubernetes-rbac",
+    "rbac": "kubernetes-rbac",
+    "cks": "kubernetes-rbac",
+    "kubernetes-security": "kubernetes-rbac",
+    "service-accounts": "kubernetes-rbac",
+    "kubernetes-networking": "kubernetes-networking",
+    "ingress": "kubernetes-networking",
+    "ingress-controller": "kubernetes-networking",
+    "kubernetes-services": "kubernetes-networking",
+    "coredns": "kubernetes-networking",
+    "traefik": "kubernetes-networking",
+    "kubernetes-storage": "kubernetes-storage",
+    "persistent-volumes": "kubernetes-storage",
+    "pvc": "kubernetes-storage",
+    "storageclass": "kubernetes-storage",
+    "statefulset": "kubernetes-storage",
+    "statefulsets": "kubernetes-storage",
+    "helm": "helm",
+    "helm-charts": "helm",
+    "helm-chart": "helm",
+    "gitops": "gitops",
+    "argocd": "gitops",
+    "argo-cd": "gitops",
+    "flux": "gitops",
+    "fluxcd": "gitops",
+    "terraform": "terraform",
+    "opentofu": "terraform",
+    "infrastructure-as-code": "terraform",
+    "iac": "terraform",
+    "hcl": "terraform",
+    "terraform-state": "terraform",
+    "drift-detection": "terraform",
+    "linux": "linux",
+    "bash": "linux",
+    "shell": "linux",
+    "shell-scripting": "linux",
+    "command-line": "linux",
+    "terminal": "linux",
+    "ubuntu": "linux",
+    "debian": "linux",
+    "permissions": "linux",
+    "file-permissions": "linux",
+    "sysadmin": "linux",
+    "system-administration": "linux",
+    "systemd": "systemd",
+    "systemctl": "systemd",
+    "journalctl": "systemd",
+    "journald": "systemd",
+    "networking": "networking",
+    "ports": "networking",
+    "nginx": "networking",
+    "tcp": "networking",
+    "netstat": "networking",
+    "ss": "networking",
+    "lsof": "networking",
+    "dns": "networking",
+    "firewall": "networking",
+    "ufw": "networking",
+    "git": "git",
+    "version-control": "git",
+    "branching": "git",
+    "branches": "git",
+    "remote-branches": "git",
+    "commits": "git",
+    "git-history": "git",
+    "merge-conflicts": "merge-conflicts",
+    "merge": "merge-conflicts",
+    "merging": "merge-conflicts",
+    "rebase": "merge-conflicts",
+    "conflict-resolution": "merge-conflicts",
+    "ci-cd": "ci-cd",
+    "cicd": "ci-cd",
+    "github-actions": "ci-cd",
+    "gitlab-ci": "ci-cd",
+    "jenkins": "ci-cd",
+    "continuous-integration": "ci-cd",
+    "continuous-delivery": "ci-cd",
+    "continuous-deployment": "ci-cd",
+    "prometheus": "prometheus",
+    "promql": "prometheus",
+    "observability": "prometheus",
+    "monitoring": "prometheus",
+    "metrics": "prometheus",
+    "grafana": "prometheus",
+    "alerting": "prometheus",
+    "alertmanager": "prometheus",
+    "slo": "prometheus",
+    "slos": "prometheus",
+    "logs": "logs",
+    "loki": "logs",
+    "logql": "logs",
+    "logging": "logs",
+    "log-management": "logs",
+    "tracing": "tracing",
+    "opentelemetry": "tracing",
+    "otel": "tracing",
+    "tempo": "tracing",
+    "jaeger": "tracing",
+    "distributed-tracing": "tracing",
+    "traces": "tracing",
+    "postgres": "postgres",
+    "postgresql": "postgres",
+    "psql": "postgres",
+    "sql": "postgres",
+    "neon": "postgres",
+    "database": "postgres",
+    "databases": "postgres",
+    "troubleshooting": "troubleshooting",
+    "debugging": "troubleshooting",
+    "incident-response": "troubleshooting",
+    "on-call": "troubleshooting",
+    "incidents": "troubleshooting"
+  },
+  "topics": {
+    "docker": [
+      {
+        "id": "docker-terminal",
+        "kind": "simulator",
+        "title": "Docker simulator",
+        "summary": "Run containers, debug services, build images, and manage Compose stacks.",
+        "url": "https://learning.devops-daily.com/practice/docker-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=docker",
+        "free": true
+      },
+      {
+        "id": "docker-build",
+        "kind": "simulator",
+        "title": "Docker build lab",
+        "summary": "Write and repair Dockerfiles, use the cache, shrink an image with a multi-stage build, and connect containers.",
+        "url": "https://learning.devops-daily.com/practice/docker-build?utm_source=devops-daily&utm_medium=post-card&utm_campaign=docker",
+        "free": true
+      }
+    ],
+    "kubernetes": [
+      {
+        "id": "kubernetes-terminal",
+        "kind": "simulator",
+        "title": "Kubernetes terminal",
+        "summary": "Create workloads, expose Services, perform rollouts, and debug Pods with kubectl.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes",
+        "free": true
+      },
+      {
+        "id": "mission-crashloop",
+        "kind": "mission",
+        "title": "checkout in CrashLoopBackOff",
+        "summary": "The new checkout release never becomes ready: both Pods restart over and over.",
+        "url": "https://learning.devops-daily.com/practice/mission-crashloop?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes",
+        "free": true
+      },
+      {
+        "id": "kubernetes-rbac",
+        "kind": "simulator",
+        "title": "Kubernetes RBAC",
+        "summary": "Predict who can do what in a cluster, then see which binding granted it or why it did not.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-rbac?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes",
+        "free": true
+      }
+    ],
+    "kubernetes-rbac": [
+      {
+        "id": "kubernetes-rbac",
+        "kind": "simulator",
+        "title": "Kubernetes RBAC",
+        "summary": "Predict who can do what in a cluster, then see which binding granted it or why it did not.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-rbac?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-rbac",
+        "free": true
+      },
+      {
+        "id": "kubernetes-terminal",
+        "kind": "simulator",
+        "title": "Kubernetes terminal",
+        "summary": "Create workloads, expose Services, perform rollouts, and debug Pods with kubectl.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-rbac",
+        "free": true
+      }
+    ],
+    "kubernetes-networking": [
+      {
+        "id": "kubernetes-services",
+        "kind": "simulator",
+        "title": "Kubernetes Services",
+        "summary": "Expose Pods with ClusterIP, NodePort and LoadBalancer, then find out why a Service does not answer.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-services?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-networking",
+        "free": true
+      },
+      {
+        "id": "kubernetes-ingress",
+        "kind": "simulator",
+        "title": "Kubernetes Ingress",
+        "summary": "Route hosts and paths to Services, add HTTPS, and trace 404 and 502 errors to their cause.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-ingress?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-networking",
+        "free": true
+      },
+      {
+        "id": "kubernetes-terminal",
+        "kind": "simulator",
+        "title": "Kubernetes terminal",
+        "summary": "Create workloads, expose Services, perform rollouts, and debug Pods with kubectl.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-networking",
+        "free": true
+      }
+    ],
+    "kubernetes-storage": [
+      {
+        "id": "kubernetes-storage",
+        "kind": "simulator",
+        "title": "Kubernetes storage",
+        "summary": "Claim volumes, keep data when a Pod goes away, and fix a claim that stays Pending.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-storage?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-storage",
+        "free": true
+      },
+      {
+        "id": "kubernetes-terminal",
+        "kind": "simulator",
+        "title": "Kubernetes terminal",
+        "summary": "Create workloads, expose Services, perform rollouts, and debug Pods with kubectl.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=kubernetes-storage",
+        "free": true
+      }
+    ],
+    "helm": [
+      {
+        "id": "helm-terminal",
+        "kind": "simulator",
+        "title": "Helm terminal",
+        "summary": "Render, install, upgrade and roll back a chart, then repair a failed release and a broken template.",
+        "url": "https://learning.devops-daily.com/practice/helm-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=helm",
+        "free": true
+      },
+      {
+        "id": "kubernetes-terminal",
+        "kind": "simulator",
+        "title": "Kubernetes terminal",
+        "summary": "Create workloads, expose Services, perform rollouts, and debug Pods with kubectl.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=helm",
+        "free": true
+      }
+    ],
+    "gitops": [
+      {
+        "id": "argocd-terminal",
+        "kind": "simulator",
+        "title": "Argo CD terminal",
+        "summary": "Deploy from Git, read sync and health status, fix drift, and recover from a bad release.",
+        "url": "https://learning.devops-daily.com/practice/argocd-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=gitops",
+        "free": true
+      },
+      {
+        "id": "helm-terminal",
+        "kind": "simulator",
+        "title": "Helm terminal",
+        "summary": "Render, install, upgrade and roll back a chart, then repair a failed release and a broken template.",
+        "url": "https://learning.devops-daily.com/practice/helm-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=gitops",
+        "free": true
+      }
+    ],
+    "terraform": [
+      {
+        "id": "terraform-terminal",
+        "kind": "simulator",
+        "title": "Terraform terminal",
+        "summary": "Edit HCL, then init, plan, apply, change, and destroy AWS resources against a simulated state.",
+        "url": "https://learning.devops-daily.com/practice/terraform-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=terraform",
+        "free": true
+      },
+      {
+        "id": "real-terraform",
+        "kind": "real-lab",
+        "title": "Terraform on a real machine",
+        "summary": "The same six lessons as the Terraform simulator, with real terraform: init, plan, apply, change, state and destroy.",
+        "url": "https://learning.devops-daily.com/practice/real-terraform?utm_source=devops-daily&utm_medium=post-card&utm_campaign=terraform",
+        "free": false,
+        "freeSession": true
+      }
+    ],
+    "linux": [
+      {
+        "id": "linux-terminal",
+        "kind": "simulator",
+        "title": "Linux terminal",
+        "summary": "Navigate files, permissions, system resources, pipes, and redirection.",
+        "url": "https://learning.devops-daily.com/practice/linux-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=linux",
+        "free": true
+      },
+      {
+        "id": "mission-disk-full",
+        "kind": "mission",
+        "title": "Disk full on web-1",
+        "summary": "Orders are failing: orders-api logs \"no space left on device\" and the root disk is at 99%.",
+        "url": "https://learning.devops-daily.com/practice/mission-disk-full?utm_source=devops-daily&utm_medium=post-card&utm_campaign=linux",
+        "free": true
+      },
+      {
+        "id": "mission-service-config",
+        "kind": "mission",
+        "title": "inventory-api will not start",
+        "summary": "After this morning's config change, inventory-api fails on every start.",
+        "url": "https://learning.devops-daily.com/practice/mission-service-config?utm_source=devops-daily&utm_medium=post-card&utm_campaign=linux",
+        "free": true
+      },
+      {
+        "id": "real-linux",
+        "kind": "real-lab",
+        "title": "Linux on a real machine",
+        "summary": "The same six lessons as the simulator, on a real Linux box that starts just for you.",
+        "url": "https://learning.devops-daily.com/practice/real-linux?utm_source=devops-daily&utm_medium=post-card&utm_campaign=linux",
+        "free": false,
+        "freeSession": true
+      }
+    ],
+    "systemd": [
+      {
+        "id": "mission-service-config",
+        "kind": "mission",
+        "title": "inventory-api will not start",
+        "summary": "After this morning's config change, inventory-api fails on every start.",
+        "url": "https://learning.devops-daily.com/practice/mission-service-config?utm_source=devops-daily&utm_medium=post-card&utm_campaign=systemd",
+        "free": true
+      },
+      {
+        "id": "mission-port-in-use",
+        "kind": "mission",
+        "title": "Port 8080 is taken",
+        "summary": "The storefront service fails to start and nginx returns 502.",
+        "url": "https://learning.devops-daily.com/practice/mission-port-in-use?utm_source=devops-daily&utm_medium=post-card&utm_campaign=systemd",
+        "free": true
+      },
+      {
+        "id": "linux-terminal",
+        "kind": "simulator",
+        "title": "Linux terminal",
+        "summary": "Navigate files, permissions, system resources, pipes, and redirection.",
+        "url": "https://learning.devops-daily.com/practice/linux-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=systemd",
+        "free": true
+      }
+    ],
+    "networking": [
+      {
+        "id": "network-troubleshooting",
+        "kind": "simulator",
+        "title": "Network troubleshooting",
+        "summary": "Find out why a service cannot be reached: DNS lookups, the TCP handshake, ports, and firewall rules.",
+        "url": "https://learning.devops-daily.com/practice/network-troubleshooting?utm_source=devops-daily&utm_medium=post-card&utm_campaign=networking",
+        "free": true
+      },
+      {
+        "id": "mission-port-in-use",
+        "kind": "mission",
+        "title": "Port 8080 is taken",
+        "summary": "The storefront service fails to start and nginx returns 502.",
+        "url": "https://learning.devops-daily.com/practice/mission-port-in-use?utm_source=devops-daily&utm_medium=post-card&utm_campaign=networking",
+        "free": true
+      },
+      {
+        "id": "kubernetes-terminal",
+        "kind": "simulator",
+        "title": "Kubernetes terminal",
+        "summary": "Create workloads, expose Services, perform rollouts, and debug Pods with kubectl.",
+        "url": "https://learning.devops-daily.com/practice/kubernetes-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=networking",
+        "free": true
+      }
+    ],
+    "git": [
+      {
+        "id": "git-concepts",
+        "kind": "simulator",
+        "title": "Git concepts",
+        "summary": "Watch working files, staging, commits, branches, remotes, merges, and rebases move.",
+        "url": "https://learning.devops-daily.com/practice/git-concepts?utm_source=devops-daily&utm_medium=post-card&utm_campaign=git",
+        "free": true
+      },
+      {
+        "id": "git-merge-conflicts",
+        "kind": "simulator",
+        "title": "Git merge conflicts",
+        "summary": "Read conflict markers, resolve files, take a side, survive a rebase, and catch the clean merge that breaks the build.",
+        "url": "https://learning.devops-daily.com/practice/git-merge-conflicts?utm_source=devops-daily&utm_medium=post-card&utm_campaign=git",
+        "free": true
+      },
+      {
+        "id": "real-git",
+        "kind": "real-lab",
+        "title": "Git on a real repository",
+        "summary": "The same six lessons as the Git simulator, with real git on a real repository and a real remote.",
+        "url": "https://learning.devops-daily.com/practice/real-git?utm_source=devops-daily&utm_medium=post-card&utm_campaign=git",
+        "free": false,
+        "freeSession": true
+      },
+      {
+        "id": "real-git-merge",
+        "kind": "real-lab",
+        "title": "Git merge conflicts on real repositories",
+        "summary": "The same six lessons as the merge conflict simulator, on real repositories stopped in the middle of a merge or a rebase.",
+        "url": "https://learning.devops-daily.com/practice/real-git-merge?utm_source=devops-daily&utm_medium=post-card&utm_campaign=git",
+        "free": false,
+        "freeSession": true
+      }
+    ],
+    "merge-conflicts": [
+      {
+        "id": "git-merge-conflicts",
+        "kind": "simulator",
+        "title": "Git merge conflicts",
+        "summary": "Read conflict markers, resolve files, take a side, survive a rebase, and catch the clean merge that breaks the build.",
+        "url": "https://learning.devops-daily.com/practice/git-merge-conflicts?utm_source=devops-daily&utm_medium=post-card&utm_campaign=merge-conflicts",
+        "free": true
+      },
+      {
+        "id": "git-concepts",
+        "kind": "simulator",
+        "title": "Git concepts",
+        "summary": "Watch working files, staging, commits, branches, remotes, merges, and rebases move.",
+        "url": "https://learning.devops-daily.com/practice/git-concepts?utm_source=devops-daily&utm_medium=post-card&utm_campaign=merge-conflicts",
+        "free": true
+      },
+      {
+        "id": "real-git-merge",
+        "kind": "real-lab",
+        "title": "Git merge conflicts on real repositories",
+        "summary": "The same six lessons as the merge conflict simulator, on real repositories stopped in the middle of a merge or a rebase.",
+        "url": "https://learning.devops-daily.com/practice/real-git-merge?utm_source=devops-daily&utm_medium=post-card&utm_campaign=merge-conflicts",
+        "free": false,
+        "freeSession": true
+      }
+    ],
+    "ci-cd": [
+      {
+        "id": "cicd-pipeline",
+        "kind": "simulator",
+        "title": "CI/CD pipeline lab",
+        "summary": "Repair a GitHub Actions workflow: failed runs, a real test stage, caching, secrets, and a deploy gate.",
+        "url": "https://learning.devops-daily.com/practice/cicd-pipeline?utm_source=devops-daily&utm_medium=post-card&utm_campaign=ci-cd",
+        "free": true
+      },
+      {
+        "id": "docker-build",
+        "kind": "simulator",
+        "title": "Docker build lab",
+        "summary": "Write and repair Dockerfiles, use the cache, shrink an image with a multi-stage build, and connect containers.",
+        "url": "https://learning.devops-daily.com/practice/docker-build?utm_source=devops-daily&utm_medium=post-card&utm_campaign=ci-cd",
+        "free": true
+      },
+      {
+        "id": "git-merge-conflicts",
+        "kind": "simulator",
+        "title": "Git merge conflicts",
+        "summary": "Read conflict markers, resolve files, take a side, survive a rebase, and catch the clean merge that breaks the build.",
+        "url": "https://learning.devops-daily.com/practice/git-merge-conflicts?utm_source=devops-daily&utm_medium=post-card&utm_campaign=ci-cd",
+        "free": true
+      }
+    ],
+    "prometheus": [
+      {
+        "id": "promql-playground",
+        "kind": "simulator",
+        "title": "PromQL playground",
+        "summary": "Query sample Prometheus metrics: rates, sums, error ratios, latency percentiles, and alerts.",
+        "url": "https://learning.devops-daily.com/practice/promql-playground?utm_source=devops-daily&utm_medium=post-card&utm_campaign=prometheus",
+        "free": true
+      },
+      {
+        "id": "grafana-dashboards",
+        "kind": "simulator",
+        "title": "Grafana dashboards",
+        "summary": "Build panels from PromQL: pick the query, visualization, unit and thresholds, and fix panels that mislead.",
+        "url": "https://learning.devops-daily.com/practice/grafana-dashboards?utm_source=devops-daily&utm_medium=post-card&utm_campaign=prometheus",
+        "free": true
+      },
+      {
+        "id": "alert-rules-slos",
+        "kind": "simulator",
+        "title": "Alert rules and SLOs",
+        "summary": "Write an SLO and burn-rate alerts, replay each rule over an outage, a blip and a slow leak, and cut noisy pages.",
+        "url": "https://learning.devops-daily.com/practice/alert-rules-slos?utm_source=devops-daily&utm_medium=post-card&utm_campaign=prometheus",
+        "free": true
+      },
+      {
+        "id": "real-promql",
+        "kind": "real-lab",
+        "title": "PromQL on a real Prometheus",
+        "summary": "The same six lessons as the PromQL playground, on a real Prometheus 3 with the same recorded API metrics.",
+        "url": "https://learning.devops-daily.com/practice/real-promql?utm_source=devops-daily&utm_medium=post-card&utm_campaign=prometheus",
+        "free": false,
+        "freeSession": true
+      }
+    ],
+    "logs": [
+      {
+        "id": "logql-explorer",
+        "kind": "simulator",
+        "title": "Log search with LogQL",
+        "summary": "Search Loki logs from four apps, count errors, and follow a failed checkout to its root cause.",
+        "url": "https://learning.devops-daily.com/practice/logql-explorer?utm_source=devops-daily&utm_medium=post-card&utm_campaign=logs",
+        "free": true
+      }
+    ],
+    "tracing": [
+      {
+        "id": "trace-explorer",
+        "kind": "simulator",
+        "title": "Read a trace",
+        "summary": "Read trace waterfalls: find the slow span, spot N+1 queries, retries and hidden waits, and search with TraceQL.",
+        "url": "https://learning.devops-daily.com/practice/trace-explorer?utm_source=devops-daily&utm_medium=post-card&utm_campaign=tracing",
+        "free": true
+      }
+    ],
+    "postgres": [
+      {
+        "id": "sql-terminal",
+        "kind": "postgres-lab",
+        "title": "SQL terminal",
+        "summary": "Learn SQL against a real disposable PostgreSQL database.",
+        "url": "https://learning.devops-daily.com/practice/sql-terminal?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 35
+      },
+      {
+        "id": "postgres-index-tuning",
+        "kind": "postgres-lab",
+        "title": "Tune a slow query with an index",
+        "summary": "A common table has grown and a hot query is doing a sequential scan.",
+        "url": "https://learning.devops-daily.com/practice/postgres-index-tuning?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 15
+      },
+      {
+        "id": "postgres-add-constraint",
+        "kind": "postgres-lab",
+        "title": "Stop duplicate emails with a constraint",
+        "summary": "A table is accepting bad data. Lock it down without losing what is there.",
+        "url": "https://learning.devops-daily.com/practice/postgres-add-constraint?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 10
+      },
+      {
+        "id": "postgres-partial-index-queue",
+        "kind": "postgres-lab",
+        "title": "Index only the rows a job queue polls",
+        "summary": "A worker polls for a few pending jobs among many finished ones.",
+        "url": "https://learning.devops-daily.com/practice/postgres-partial-index-queue?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 15
+      },
+      {
+        "id": "postgres-orphans-and-foreign-key",
+        "kind": "postgres-lab",
+        "title": "Clean up orphans and add a foreign key",
+        "summary": "Orders point at customers that no longer exist.",
+        "url": "https://learning.devops-daily.com/practice/postgres-orphans-and-foreign-key?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 15
+      },
+      {
+        "id": "postgres-backfill-column",
+        "kind": "postgres-lab",
+        "title": "Backfill a column with a safe UPDATE",
+        "summary": "Some rows are missing a value. Fix the data in place.",
+        "url": "https://learning.devops-daily.com/practice/postgres-backfill-column?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 10
+      },
+      {
+        "id": "postgres-dedupe-then-unique",
+        "kind": "postgres-lab",
+        "title": "Remove duplicates, then make them impossible",
+        "summary": "A unique index will not build while duplicates exist. Clean the data first.",
+        "url": "https://learning.devops-daily.com/practice/postgres-dedupe-then-unique?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 20
+      },
+      {
+        "id": "postgres-revenue-report-view",
+        "kind": "postgres-lab",
+        "title": "Build a monthly revenue report as a view",
+        "summary": "Turn a reporting query into a view the dashboard can read.",
+        "url": "https://learning.devops-daily.com/practice/postgres-revenue-report-view?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true,
+        "minutes": 20
+      },
+      {
+        "id": "real-psql",
+        "kind": "real-lab",
+        "title": "psql on a real PostgreSQL server",
+        "summary": "A real PostgreSQL 16 server and psql on a machine that starts just for you.",
+        "url": "https://learning.devops-daily.com/practice/real-psql?utm_source=devops-daily&utm_medium=post-card&utm_campaign=postgres",
+        "free": false,
+        "freeSession": true
+      }
+    ],
+    "troubleshooting": [
+      {
+        "id": "mission-service-config",
+        "kind": "mission",
+        "title": "inventory-api will not start",
+        "summary": "After this morning's config change, inventory-api fails on every start.",
+        "url": "https://learning.devops-daily.com/practice/mission-service-config?utm_source=devops-daily&utm_medium=post-card&utm_campaign=troubleshooting",
+        "free": true
+      },
+      {
+        "id": "mission-disk-full",
+        "kind": "mission",
+        "title": "Disk full on web-1",
+        "summary": "Orders are failing: orders-api logs \"no space left on device\" and the root disk is at 99%.",
+        "url": "https://learning.devops-daily.com/practice/mission-disk-full?utm_source=devops-daily&utm_medium=post-card&utm_campaign=troubleshooting",
+        "free": true
+      },
+      {
+        "id": "mission-port-in-use",
+        "kind": "mission",
+        "title": "Port 8080 is taken",
+        "summary": "The storefront service fails to start and nginx returns 502.",
+        "url": "https://learning.devops-daily.com/practice/mission-port-in-use?utm_source=devops-daily&utm_medium=post-card&utm_campaign=troubleshooting",
+        "free": true
+      },
+      {
+        "id": "mission-crashloop",
+        "kind": "mission",
+        "title": "checkout in CrashLoopBackOff",
+        "summary": "The new checkout release never becomes ready: both Pods restart over and over.",
+        "url": "https://learning.devops-daily.com/practice/mission-crashloop?utm_source=devops-daily&utm_medium=post-card&utm_campaign=troubleshooting",
+        "free": true
+      },
+      {
+        "id": "incident-response",
+        "kind": "simulator",
+        "title": "Run an incident",
+        "summary": "Take the page, set a severity, send updates, bring the service back, and write the postmortem timeline.",
+        "url": "https://learning.devops-daily.com/practice/incident-response?utm_source=devops-daily&utm_medium=post-card&utm_campaign=troubleshooting",
+        "free": true
+      }
+    ]
+  }
+}
