@@ -45,13 +45,13 @@ export function PracticeCard({
         id={headingId}
         className={cn(
           'flex items-center gap-2 font-semibold text-foreground',
-          placement === 'end' && 'text-base'
+          placement === 'end' && 'text-base! tracking-normal!'
         )}
       >
         <Terminal aria-hidden className="h-4 w-4 shrink-0 text-primary" />
         {heading}
       </Heading>
-      <ul className="mt-1 divide-y divide-border">
+      <ul className="mt-1 list-none! divide-y divide-border pl-6!">
         {shown.map((card) => (
           <li
             key={card.id}
@@ -71,7 +71,7 @@ export function PracticeCard({
             </div>
             <a
               href={card.url}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-medium text-amber-700 hover:underline dark:text-primary"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-medium text-amber-700! hover:underline dark:text-primary!"
             >
               {card.kind === 'simulator' || card.kind === 'mission'
                 ? 'Open the simulator'
